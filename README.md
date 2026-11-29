@@ -1,68 +1,75 @@
-# Metaview
+# Metaview plugin for OpenCode
 
-Metaview recruiting interviews, transcripts, notes, candidates and reports in OpenCode, with Metaview's own MCP tools
-passed through. The plugin registers one Metaview MCP server per account alias and adds the contract's `status`,
-`probe` and `events_list` reads for the `metaview.conversations` source. It is built on
-[plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0.
+[![ci](https://github.com/we-the-rebel-alliance/metaview-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/metaview-plugin/actions/workflows/ci.yml)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/metaview-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/metaview-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/metaview-plugin/releases/latest)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
 
-## Requirements
+Metaview is the recruiting interview product: interviews, transcripts, AI notes, candidates, screening, sourcing, job
+posts and reports. This plugin connects OpenCode to Metaview through Metaview's own MCP server, so an agent can find
+and read that work and change it within the access you allow. It is for recruiters, hiring managers and interviewers who
+work in Metaview and OpenCode, and it serves several Metaview workspaces at once: one account alias per workspace, each
+with its own sign-in.
 
-- OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.1 only. Outside that range the plugin refuses to start with
-  `HOST_UNTESTED`, unless you set `allowUntestedHost`.
-- A Metaview account in a workspace where an admin has turned on **MCP integration**. Members also need **MCP for
-  non-admins** (Metaview: Workspace settings).
-- What you can read follows your Metaview role: admins see every conversation in the workspace, members their own and
-  those shared with them. Which tools appear depends on the Metaview products you have, and reports, AI fields and full
-  transcripts may need a paid Metaview plan.
+OpenCode holds the credentials in its MCP servers; this plugin holds no token. It adds three reads of its own on top of
+Metaview's tools: the conversations a collector follows as a cursor-based feed, the signed-in person a probe reports, and
+the status of every account.
 
-## Install
+## What it does
+
+- Find and read interviews, transcripts, summaries, AI notes, candidates, scorecards, reports, sourcing, screening,
+  sequences and job posts through Metaview's 68 MCP tools.
+- Follow new conversations as a cursor-based feed, a page of metadata per read.
+- Read the signed-in person and workspace with `probe`, and every account's state with `status`.
+- Prepare a candidate brief, a debrief or a finalist comparison with the `metaview-candidate-brief` skill, leaving
+  every hiring decision to the person.
+- Change Metaview through its own tools, with one access ceiling over every read and change.
+- Keep several Metaview workspaces apart, one alias per workspace, each with its own sign-in.
+
+## Highlights
+
+- **Metaview's own tools, unchanged.** Every one of the 68 tools is declared and classified: 43 read, 14 write, seven
+  send, three delete and one share.
+- **Metadata only.** A page carries a conversation's start, its candidate and interviewers by name and Metaview id, and a
+  link into Metaview; never a transcript, a summary, an email, a phone number or a scorecard.
+- **A cursor that never skips.** Its position is the pair of the conversation's start and its Metaview id, and a page
+  resumes strictly after that pair, so two conversations that share a start are never skipped at a page boundary.
+- **One account per alias.** `metaview` for the default, `metaview-<alias>` for the others, each signed in with
+  `/connect`.
+- **One ceiling for everything.** `all`, `ask-changes` or `read-only` covers the plugin's reads and Metaview's tools.
+- **No runtime dependencies.** The built entry is committed, so the install needs no build step.
+- **Provider text is data.** Every answer is marked `trust: "untrusted"`, and a conversation title never chooses the next
+  tool.
+- **Three skills, loaded at start.** `metaview` for reads, `metaview-candidate-brief` for interview prep and
+  `metaview-write` before a change.
+
+## 30-second start
+
+OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.1 only, and a Metaview workspace with MCP integration turned on by an admin.
 
 ```sh
+# install the plugin
 opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0
+opencode reload
+
+# open OpenCode, run /connect and choose metaview, then ask:
+# "What did my last three candidates say about the system design round?"
+opencode
 ```
 
-Run `opencode reload`, or restart OpenCode. Or add the plugin to `opencode.json` with the same spec:
+[Installation](docs/getting-started/installation.md) has the workspace settings, the several-workspace options and the
+sign-in check. [Quick start](docs/getting-started/quickstart.md) reads a conversation and a page of the feed.
 
-```json
-{ "plugins": [{ "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.0" }] }
-```
+## Documentation
 
-## Sign in
+The site is at **https://we-the-rebel-alliance.github.io/metaview-plugin/**.
 
-The first account is the MCP server `metaview`; every other alias gets its own server, `metaview-<alias>`. Run
-`/connect` and choose the server for the account, then open the link with `o` or Enter. In a terminal, run
-`opencode mcp auth metaview` (or `opencode mcp auth metaview-work`). No key is needed.
-
-## Accounts and options
-
-Configure the aliases in `opencode.json`; each signs in separately and can belong to a different Metaview workspace:
-
-```json
-{
-  "access": "all",
-  "accounts": { "work": {}, "personal": {} },
-  "allowUntestedHost": false
-}
-```
-
-Methods that take an account accept `account: "work"` or `account: "personal"`. With two aliases and no account, a call
-is refused with `ACCOUNT_REQUIRED`; an alias the plugin does not serve is `ACCOUNT_UNKNOWN`. The profile has no fields:
-Metaview decides the workspace at sign-in. See [Configuration](docs/configuration.md) for every option.
-
-## Access
-
-`access` is the ceiling. Metaview's own tools and the plugin's reads are separate permission actions, so a person can
-narrow either.
-
-| Value | Reads | Writes and sends |
-|---|---|---|
-| `"all"` (the default) | run | run |
-| `"ask-changes"` | run | ask first |
-| `"read-only"` | run | are off |
-
-The classes come from the manifest: a Metaview tool that sends or deletes something is `send` or `delete`, and asks
-under `"ask-changes"`. A rule of your own in an agent's `permissions` still wins for one tool. See
-[Capabilities](docs/capabilities.md) for each method's class.
+| Section | Pages |
+|---|---|
+| Getting started | [Installation](docs/getting-started/installation.md), [Quick start](docs/getting-started/quickstart.md) |
+| Guides | [Reading an interview](docs/guides/interviews.md), [Writing changes](docs/guides/changes.md), [Troubleshooting](docs/guides/troubleshooting.md) |
+| Reference | [Capabilities](docs/capabilities.md), [Configuration](docs/configuration.md), [Accounts](docs/accounts.md), [Automations](docs/automations.md), [Security](docs/security.md), [Errors](docs/reference/errors.md) |
+| Development | [Architecture](docs/development/architecture.md), [Testing](docs/development/testing.md), [CI](docs/development/ci.md), [Release](docs/development/release.md) |
 
 ## Capabilities
 
@@ -186,27 +193,35 @@ None.
 | `UNAVAILABLE` | the provider could not be reached |
 <!-- /generated:errors -->
 
-## Troubleshooting
+## Development
 
-| Symptom | Next step |
-|---|---|
-| `NEEDS_SIGN_IN` | Run `/connect` and choose the account's server, `metaview` or `metaview-<alias>`, then try again. |
-| `ACCOUNT_REQUIRED` | Pass `account: "<alias>"`; the error lists the aliases. |
-| `ACCOUNT_UNKNOWN` | Use an alias from `status.accounts`, or add it under `accounts` in `opencode.json`. |
-| `CURSOR_INVALID` | Read again without the cursor, or pass the cursor with the account and `reports` scope that issued it. |
-| `PERMISSION_DENIED` | Check `access` and the agent's own rules; a deny is final, and a read-only plugin refuses every change. |
-| `HOST_UNTESTED` | Install OpenCode 2.4.1, or set `allowUntestedHost` deliberately. |
-| `RATE_LIMITED` | Wait a minute, then retry the same call. |
-| `UNAVAILABLE` | Check `status` and the account's server in `/mcps`; a server that needs sign-in is `NEEDS_SIGN_IN`. |
+Node 24, and Python 3 for the docs site.
 
-`status` reports the plugin's version, OpenCode host, every alias's state and one next step. It reads no conversation.
+```sh
+npm ci --ignore-scripts
+npm run check
 
-## Docs
+python3 -m venv .cache/docs-venv
+.cache/docs-venv/bin/pip install -r docs/requirements.txt
+.cache/docs-venv/bin/mkdocs build --strict
+```
 
-- [Capabilities](docs/capabilities.md)
-- [Configuration](docs/configuration.md)
-- [Accounts](docs/accounts.md)
-- [Automations](docs/automations.md)
-- [Architecture](docs/architecture.md)
-- [Security](docs/security.md)
-- [plugin-contract](https://github.com/we-the-rebel-alliance/plugin-contract)
+`npm run check` runs what CI runs: lint, typecheck, the bundle, the tests, `plugin-kit check` and
+`plugin-kit docs --check`. The `docs` job builds this site with `mkdocs build --strict`; the required `ci` check needs
+both jobs and fails unless each succeeded, so a site that does not build cannot merge. `.cache` is outside the tree
+`plugin-kit check` scans, and Git ignores it. [CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the
+manifest-first order for a new capability and the release steps.
+
+## Release
+
+Releases are tags, not npm packages. A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with
+the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` section. The owner pushes the tag after
+`master`'s CI passed; the release workflow checks that the tag names the version, runs the gate, packs the tarball with
+the conformance report and `SHA256SUMS`, and creates the GitHub Release. A consumer pins the release tag,
+`github:we-the-rebel-alliance/metaview-plugin#v0.0.0`; a later release pins its own tag.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
+Unofficial; not affiliated with Metaview.

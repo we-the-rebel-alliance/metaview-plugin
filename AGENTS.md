@@ -28,6 +28,8 @@ or make a change.
 |---|---|
 | `npm ci` | installs dev tooling only; there are no runtime dependencies |
 | `npm run check` | lint, typecheck, bundle, the tests, `plugin-kit check` and `plugin-kit docs --check` |
+| `python3 -m venv .cache/docs-venv && .cache/docs-venv/bin/pip install -r docs/requirements.txt` | installs the docs site's pinned dependencies |
+| `.cache/docs-venv/bin/mkdocs build --strict` | builds the docs site as the `docs` job does |
 | `npm run lint` | `biome check .`: the lint gate |
 | `npm run bundle` | builds `dist/index.js` with esbuild; the built `dist/` is committed |
 | `npx plugin-kit check` | the conformance gate: T0, T1, docs, forbidden patterns, no bundled kit |
@@ -50,7 +52,8 @@ src/manifest.ts           reads package.json capabilities and checks it with the
 test/                     unit tests, the fake Metaview server and the recorded fixture replay
 fixtures/conformance.json the recorded conformance answers the kit replays
 skills/                   metaview, metaview-candidate-brief, metaview-write
-docs/                     capabilities, configuration, accounts, automations, architecture, security
+mkdocs.yml                the MkDocs site on Material, with its Markdown extensions and nav
+docs/                     the site: index, getting-started/, guides/, the reference pages and development/
 scripts/build.mjs         builds dist/index.js with esbuild
 scripts/record-fixture.mjs rebuilds the fake server's recorded fixture
 ```
