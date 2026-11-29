@@ -12,7 +12,24 @@ npm run check
 ```
 
 `npm run check` runs the lint, typecheck, bundle, tests, `plugin-kit check` and `plugin-kit docs --check`. It needs
-Node 24. The tests use Node's own test runner.
+Node 24. The tests use Node's own test runner. CI runs the same gate in the `check` job and builds the docs site in the
+`docs` job; the required `ci` check needs both.
+
+## The docs site
+
+The site is MkDocs on Material, in `mkdocs.yml` and `docs/`. The virtual environment lives in `.cache`, outside the tree
+`plugin-kit check` scans, and Git ignores it.
+
+```sh
+python3 -m venv .cache/docs-venv
+.cache/docs-venv/bin/pip install -r docs/requirements.txt
+.cache/docs-venv/bin/mkdocs build --strict
+```
+
+Every page is in the `nav`: `mkdocs build --strict` fails on one that is not, and on a relative link that does not
+resolve. The generated sections come from the manifest, so run `npx plugin-kit docs` after a manifest change and commit
+the result. `test/unit/repository-style.test.ts` holds the README's sections, the site, the workflows, every relative
+link and the repository style's legacy words.
 
 ## Change the plugin
 

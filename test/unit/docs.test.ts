@@ -59,10 +59,16 @@ test("a guide does not link a repository path on the main branch", () => {
 })
 
 test("docs/ exists with every file the standard names", () => {
-  for (const file of ["capabilities", "configuration", "accounts", "automations", "architecture", "security"]) {
+  for (const file of ["capabilities", "configuration", "accounts", "automations", "security"]) {
     assert.ok(
       readdirSync(new URL("docs/", root)).includes(`${file}.md`),
       `docs/${file}.md is missing`,
+    )
+  }
+  for (const file of ["architecture", "testing", "ci", "release"]) {
+    assert.ok(
+      readdirSync(new URL("docs/development/", root)).includes(`${file}.md`),
+      `docs/development/${file}.md is missing`,
     )
   }
 })
