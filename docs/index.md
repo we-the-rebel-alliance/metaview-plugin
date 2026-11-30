@@ -25,6 +25,7 @@ content is one of Metaview's own tools, under that tool's permission rule.
 
 | Goal | Page |
 |---|---|
+| Read what this repository is for, publishes and runs as | [Contract](reference/contract.md) |
 | Install the plugin and sign in | [Installation](getting-started/installation.md) |
 | Ask the first question | [Quick start](getting-started/quickstart.md) |
 | Read an interview and prepare a brief | [Reading an interview](guides/interviews.md) |
