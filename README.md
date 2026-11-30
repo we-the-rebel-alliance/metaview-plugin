@@ -26,6 +26,25 @@ the status of every account.
 - Change Metaview through its own tools, with one access ceiling over every read and change.
 - Keep several Metaview workspaces apart, one alias per workspace, each with its own sign-in.
 
+## Contract
+
+- **For:** anyone who works with Metaview interviews in OpenCode: find and read interviews, transcripts, AI notes,
+  candidates, scorecards, reports, sourcing, screening, sequences and job posts through Metaview's 68 tools; follow
+  new conversations as a metadata feed; read the signed-in person and workspace; and keep several workspaces apart
+  with one sign-in each.
+- **Not for:** the contract between a plugin and its host, which `plugin-contract` holds; OpenCode's engine, sign-in
+  and MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
+  experience, which Metaview holds. This repository is Metaview's tools and three metadata reads for an OpenCode
+  session alone, not an MCP server or a client library for other software to import.
+- **Publishes:** a GitHub Release for each `v<version>` tag with the packed plugin tarball (manifest capabilities
+  version 1, on plugin-contract v0), its conformance report (plugin-contract v0) and `SHA256SUMS`; nothing to npm.
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0, pinned in `package-lock.json` at commit
+  `f7f0e011f6c036766e721ead9d4d902587e04c44`; OpenCode's `@opencode/plugin` 2.4.1 host API, pinned exactly in
+  `devDependencies`, with hosts from 2.4.1 to below 2.5.0 accepted and 2.4.1 tested; and Metaview's MCP server at
+  `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
+- **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
+  its curated plugin pin. `deploy` does not run it.
+
 ## Highlights
 
 - **Metaview's own tools, unchanged.** Every one of the 68 tools is declared and classified: 43 read, 14 write, seven
@@ -68,7 +87,7 @@ The site is at **https://we-the-rebel-alliance.github.io/metaview-plugin/**.
 |---|---|
 | Getting started | [Installation](docs/getting-started/installation.md), [Quick start](docs/getting-started/quickstart.md) |
 | Guides | [Reading an interview](docs/guides/interviews.md), [Writing changes](docs/guides/changes.md), [Troubleshooting](docs/guides/troubleshooting.md) |
-| Reference | [Capabilities](docs/capabilities.md), [Configuration](docs/configuration.md), [Accounts](docs/accounts.md), [Automations](docs/automations.md), [Security](docs/security.md), [Errors](docs/reference/errors.md) |
+| Reference | [Contract](docs/reference/contract.md), [Capabilities](docs/capabilities.md), [Configuration](docs/configuration.md), [Accounts](docs/accounts.md), [Automations](docs/automations.md), [Security](docs/security.md), [Errors](docs/reference/errors.md) |
 | Development | [Architecture](docs/development/architecture.md), [Testing](docs/development/testing.md), [CI](docs/development/ci.md), [Release](docs/development/release.md) |
 
 ## Capabilities

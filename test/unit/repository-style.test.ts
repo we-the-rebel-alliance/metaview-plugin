@@ -33,7 +33,18 @@ function prose(text: string): string {
     .replace(/`[^`\n]*`/g, "")
 }
 
-const SECTIONS = ["What it does", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
+
+/** The five labelled lines of a Contract section, in the standard's order, with their text. */
+function contract(text: string): { label: string; text: string }[] {
+  const section = /^#{1,6}\s+Contract\s*$([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/m.exec(text)
+  if (section === null) return []
+  return CONTRACT.map((label) => {
+    const line = new RegExp(`^\\s*[-*]\\s+\\*\\*${label}:\\*\\*(.*)$`, "m").exec(section[1] ?? "")
+    return { label, text: line?.[1]?.trim() ?? "" }
+  })
+}
 
 // The standard's legacy words that this repository may name, as scripts/repository-check matches them, plus the
 // README's own ban on history. The other products' names are left to the organisation's own check, because a plugin is
@@ -89,6 +100,17 @@ test("the README has the standard's sections, in order, under a title that is no
   const title = /^#\s+(.+)$/m.exec(text)
   if (title === null) assert.fail("the README has a title")
   assert.equal(title[1], "Metaview plugin for OpenCode")
+})
+
+test("the README and the docs page carry the contract's five lines, in order", () => {
+  const readme = contract(read("README.md"))
+  assert.deepEqual(readme.map((line) => line.label), CONTRACT)
+  for (const line of readme) assert.notEqual(line.text, "", line.label)
+  assert.ok(exists("docs/reference/contract.md"))
+  const page = contract(read("docs/reference/contract.md"))
+  assert.deepEqual(page.map((line) => line.label), CONTRACT)
+  for (const line of page) assert.notEqual(line.text, "", line.label)
+  assert.ok(read("mkdocs.yml").includes("- Contract: reference/contract.md"))
 })
 
 test("no legacy word appears in the metadata files or in docs/", () => {
