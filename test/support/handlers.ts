@@ -1,4 +1,5 @@
 /** The handlers, driven through their real entry, with the fake Metaview server and a fixed clock. */
+import "./data.ts"
 import { accountsOf } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Bus } from "@we-the-rebel-alliance/plugin-contract/bus"
 import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register"
@@ -36,7 +37,7 @@ export function runtimeWith(hostOptions: FakeOptions, options: Readonly<Record<s
 }
 
 /** The call context a handler sees, as `register` builds it. */
-function callFor(account: string, overrides: Partial<MethodCall> = {}): MethodCall {
+export function callFor(account: string, overrides: Partial<MethodCall> = {}): MethodCall {
   return {
     sessionID: "ses_test",
     agent: "build",
