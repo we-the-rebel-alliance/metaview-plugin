@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.0.1 (2026-12-01)
+
+The plugin's code, its tests, its OpenCode range and its dependencies are unchanged from 0.0.0, and no change below
+breaks an install.
+
+- `README.md`, which ships in the tarball, takes the standard's sections: what the plugin does, its contract, its
+  highlights and a 30-second start, and pins `v0.0.1` in its install line.
+- The README states the repository's contract: who the plugin is for and not for, what it publishes and consumes, and
+  who runs it.
+
 ## 0.0.0 (2026-11-25)
 
 Metaview is an OpenCode plugin on plugin-contract v0. It registers Metaview's MCP server once per account alias
