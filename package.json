@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/metaview-plugin",
-  "version": "0.0.0",
+  "version": "0.0.1",
   "description": "Metaview recruiting interviews, transcripts, notes, candidates and reports, with Metaview's own MCP tools passed through.",
   "keywords": [
     "opencode",

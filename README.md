@@ -68,7 +68,7 @@ OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.1 only, and a Metaview workspace with M
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.1
 opencode reload
 
 # open OpenCode, run /connect and choose metaview, then ask:
@@ -237,7 +237,7 @@ Releases are tags, not npm packages. A release is prepared in one pull request, 
 the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` section. The owner pushes the tag after
 `master`'s CI passed; the release workflow checks that the tag names the version, runs the gate, packs the tarball with
 the conformance report and `SHA256SUMS`, and creates the GitHub Release. A consumer pins the release tag,
-`github:we-the-rebel-alliance/metaview-plugin#v0.0.0`; a later release pins its own tag.
+`github:we-the-rebel-alliance/metaview-plugin#v0.0.1`; a later release pins its own tag.
 
 ## Licence
 
