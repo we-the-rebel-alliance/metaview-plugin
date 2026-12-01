@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.0.2 (2026-12-01)
+
+The plugin's methods, its OpenCode range and its runtime dependencies are unchanged from 0.0.1, and no change below
+breaks an install.
+
+- The plugin adopts plugin-contract v0.1.1: a status list records an account's sign-in, sign-out or new sign-in need as
+  one event in the contract's envelope, and a state that has not changed writes nothing.
+- The development tree resolves `cross-spawn` to 7.1.2, past GHSA-ghv9-86vm-4v8m; `dist/` does not carry it.
+- A release's `SHA256SUMS` names each file by its bare name, so `sha256sum -c SHA256SUMS` passes in the folder a person
+  downloads.
+
 ## 0.0.1 (2026-12-01)
 
 The plugin's code, its tests, its OpenCode range and its dependencies are unchanged from 0.0.0, and no change below
