@@ -4,9 +4,13 @@
  * `statusAnswer` from the contract assembles the whole answer: the manifest's name and host range, the installed
  * version, the running host, one entry per alias, the account problems setup recorded and what the call's
  * `unguardedAgents()` answered. A failed agent list is one more problem inside `statusAnswer`, so this handler has no
- * try/catch and keeps no state between `register` and the call.
+ * try/catch and keeps no state between `register` and the call, apart from the account recorder's last state per alias.
+ *
+ * Every status list goes to the contract's account recorder, so an account that signs in, signs out or needs a sign-in
+ * writes its one event in the contract's event envelope. The recorder is built once per registration, so a state that
+ * has not changed writes nothing.
  */
-import { accountStatuses, redactReason, STATUS_SCHEMA, statusAnswer, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountStatuses, createAccountTelemetry, redactReason, STATUS_SCHEMA, statusAnswer, type AccountSignal } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
 import { manifest } from "../manifest.ts"
 import { EMPTY } from "./shared.ts"
@@ -24,6 +28,7 @@ function reasonOf(error: unknown): string {
 
 /** `status`: the plugin's identity, host, state, one entry per alias, unguarded agents and a next step. */
 export function statusHandler(runtime: HandlerRuntime): MethodHandler {
+  const accountEvents = createAccountTelemetry(manifest, { version: runtime.version })
   return {
     description: "Read the plugin's version, OpenCode host, account states and any next step. It reads no conversation.",
     input: EMPTY,
@@ -38,11 +43,13 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
           signals[account.alias] = codeOf(error) === "NEEDS_SIGN_IN" ? { state: "needs_sign_in" } : { state: "error", reason: reasonOf(error) }
         }
       }
+      const statuses = accountStatuses(runtime.accounts, signals)
+      accountEvents.record(statuses)
       return statusAnswer({
         manifest,
         version: runtime.version,
         hostVersion: runtime.hostVersion,
-        accounts: accountStatuses(runtime.accounts, signals),
+        accounts: statuses,
         problems: [...runtime.problems],
         unguardedAgents: await call.unguardedAgents(),
       })
