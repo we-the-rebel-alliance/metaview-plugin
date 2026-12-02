@@ -1,12 +1,10 @@
 // The repository reads to the organisation's repository style: the README's sections in order, the MkDocs site whose
-// nav resolves and holds every page, the docs dependencies pinned, the docs job that the required check needs, the
-// Pages workflow held to the default branch, the Release's SHA256SUMS naming bare files, every relative link resolving,
+// nav resolves and holds every page, the docs dependencies pinned, the reusable CI, docs publish and release workflows
+// pinned to the reviewed commit, the required ci check needing the reusable plugin CI, every relative link resolving,
 // and none of the standard's legacy words in prose. A published package named as its identifier in code formatting is
 // allowed, so prose() removes inline code before the legacy words are matched.
 import assert from "node:assert/strict"
-import { execFileSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { tmpdir } from "node:os"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { test } from "node:test"
 import { fileURLToPath } from "node:url"
@@ -66,19 +64,30 @@ const HISTORY: readonly (readonly [RegExp, string])[] = [
 ]
 const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"]
 
-interface Step {
-  readonly run?: string
-}
+/** The organisation's reusable workflows, and the commit the organisation reviewed. */
+const REUSABLE = "we-the-rebel-alliance/.github/.github/workflows"
+const PIN = "494b0603415be54b4028b4c33e4f64b1a3d98266"
 
 interface Job {
+  readonly name?: string
   readonly "runs-on"?: string
   readonly needs?: string | readonly string[]
   readonly if?: string
-  readonly steps?: readonly Step[]
+  readonly permissions?: Record<string, string>
+  readonly uses?: string
+  readonly with?: Record<string, unknown>
+  readonly steps?: readonly { readonly run?: string }[]
 }
 
 interface Workflow {
-  readonly on?: { readonly push?: { readonly branches?: readonly string[] } }
+  readonly on?: {
+    readonly pull_request?: unknown
+    readonly merge_group?: unknown
+    readonly workflow_dispatch?: unknown
+    readonly push?: { readonly branches?: readonly string[]; readonly tags?: readonly string[] }
+  }
+  readonly permissions?: Record<string, string>
+  readonly concurrency?: { readonly group?: string; readonly "cancel-in-progress"?: boolean | string }
   readonly jobs?: Record<string, Job | undefined>
 }
 
@@ -99,23 +108,8 @@ function job(workflow: Workflow, name: string): Job {
 /** A workflow parsed from its YAML. */
 const workflow = (path: string): Workflow => parseYaml(read(path)) as Workflow
 
-/** The `run` scripts of a workflow's steps, in order across its jobs. */
-function stepScripts(path: string): string[] {
-  return Object.values(workflow(path).jobs ?? {}).flatMap((job) =>
-    (job?.steps ?? []).map((step) => step.run ?? ""),
-  )
-}
-
-/** The first line of any step script that matches the pattern, trimmed, with the script's place in the workflow. */
-function findLine(path: string, pattern: RegExp): { readonly at: number; readonly line: string } | undefined {
-  const scripts = stepScripts(path)
-  for (const [at, script] of scripts.entries()) {
-    for (const line of script.split("\n")) {
-      if (pattern.test(line.trim())) return { at, line: line.trim() }
-    }
-  }
-  return undefined
-}
+/** A GitHub Actions expression as the workflow's YAML carries it. */
+const expression = (body: string): string => "$" + "{{ " + body + " }}"
 
 test("the README has the standard's sections, in order, under a title that is not a package name", () => {
   const text = prose(read("README.md"))
@@ -189,81 +183,58 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
   }
 })
 
-test("the docs job builds the site on the public runner and the ci check needs it", () => {
+test("the ci workflow calls the reusable plugin CI and the required ci check needs it", () => {
   const ci = workflow(".github/workflows/ci.yml")
-  const docsJob = job(ci, "docs")
-  assert.equal(docsJob["runs-on"], "boxd-public")
-  assert.match(JSON.stringify(docsJob.steps), /mkdocs build --strict/)
-  assert.match(JSON.stringify(docsJob.steps), /docs\/requirements\.txt/)
-
-  const checkJob = job(ci, "check")
-  assert.equal(checkJob["runs-on"], "boxd-public")
-  const steps = JSON.stringify(checkJob.steps)
-  for (const step of ["npm run lint", "npm run typecheck", "npm test", "npx plugin-kit check", "npx plugin-kit docs --check"]) {
-    assert.ok(steps.includes(step), step)
+  assert.ok(ci.on !== undefined)
+  for (const trigger of ["pull_request", "merge_group"]) {
+    assert.ok(trigger in ci.on, `ci runs on ${trigger}`)
   }
+  assert.deepEqual(ci.on.push?.branches, ["master"])
+  assert.deepEqual(ci.concurrency, {
+    group: `ci-${expression("github.workflow")}-${expression("github.ref")}`,
+    "cancel-in-progress": expression("github.ref != 'refs/heads/master'"),
+  })
+
+  const plugin = job(ci, "plugin")
+  // A called workflow's checks report as `<caller> / <callee>`, so the caller must not be named ci.
+  assert.notEqual(plugin.name, "ci")
+  assert.equal(plugin.uses, `${REUSABLE}/reusable-plugin-ci.yml@${PIN}`)
+  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true })
 
   const aggregate = job(ci, "ci")
-  assert.deepEqual(needsOf(aggregate).sort(), ["check", "docs"])
+  assert.deepEqual(needsOf(aggregate), ["plugin"])
   // Without this condition a failed needed job skips ci, and a skipped required check passes.
   assert.equal(aggregate.if, "always()")
-  const aggregateSteps = JSON.stringify(aggregate.steps)
-  assert.ok(aggregateSteps.includes("needs.docs.result"))
-  assert.ok(aggregateSteps.includes("needs.check.result"))
-  assert.ok(aggregateSteps.includes("exit 1"))
-  // The names are not the guard: the step must compare each result with success and exit 1 on anything else.
-  const aggregateText = read(".github/workflows/ci.yml")
-  assert.match(aggregateText, /"\$DOCS_RESULT" != "success"/)
-  assert.match(aggregateText, /"\$CHECK_RESULT" != "success"/)
+  assert.equal(aggregate["runs-on"], "boxd-public")
+  const text = read(".github/workflows/ci.yml")
+  assert.match(text, /needs\.\*\.result/)
+  assert.match(text, /"\$result" != "success"/)
+  assert.match(text, /exit 1/)
 })
 
-test("a second workflow publishes the site to GitHub Pages only on a push to master", () => {
+test("the docs workflow calls the reusable pages publish, from master only", () => {
   const pages = workflow(".github/workflows/docs.yml")
-  const build = job(pages, "build")
-  assert.equal(build["runs-on"], "boxd-public")
-  assert.match(JSON.stringify(build.steps), /mkdocs build --strict/)
-  assert.match(JSON.stringify(build.steps), /upload-pages-artifact/)
-  const deploy = job(pages, "deploy")
-  assert.deepEqual(needsOf(deploy), ["build"])
-  // A manual run from another branch builds the site; it must not publish it.
-  assert.equal(deploy.if, "github.event_name == 'push' && github.ref == 'refs/heads/master'")
-  assert.ok(pages.on?.push?.branches?.includes("master"), "the workflow runs on a push to master")
+  assert.ok("workflow_dispatch" in (pages.on ?? {}))
+  assert.deepEqual(pages.on?.push?.branches, ["master"])
+  assert.deepEqual(pages.permissions, { contents: "read" })
+
+  const published = job(pages, "pages")
+  assert.equal(published.uses, `${REUSABLE}/reusable-docs-publish.yml@${PIN}`)
+  assert.deepEqual(published.permissions, { pages: "write", "id-token": "write" })
+  assert.deepEqual(published.with, { runner: "boxd-public" })
 })
 
-test("the Release's SHA256SUMS names bare files, so sha256sum -c passes on a download", () => {
-  const write = findLine(".github/workflows/release.yml", /sha256sum\b.*> .*SHA256SUMS\)?$/)
-  assert.ok(write !== undefined, "release.yml writes no SHA256SUMS")
-  assert.equal(
-    write.line,
-    "(cd release && sha256sum ./*.tgz ./conformance.json > SHA256SUMS)",
-    "release.yml writes SHA256SUMS with a folder in each name",
-  )
-  const check = findLine(".github/workflows/release.yml", /sha256sum -c SHA256SUMS\)?$/)
-  assert.ok(check !== undefined, "release.yml does not check SHA256SUMS")
-  assert.equal(check.line, "(cd release && sha256sum -c SHA256SUMS)", "release.yml checks SHA256SUMS somewhere else")
-  assert.ok(check.at > write.at, "release.yml checks SHA256SUMS before it writes them")
+test("the Release is the reusable plugin release, pinned, with contents: write", () => {
+  const release = workflow(".github/workflows/release.yml")
+  assert.deepEqual(release.on?.push?.tags, ["v*"])
+  assert.deepEqual(release.permissions, { contents: "read" })
 
-  const directory = mkdtempSync(join(tmpdir(), "release-sums-"))
-  const download = mkdtempSync(join(tmpdir(), "release-download-"))
-  try {
-    mkdirSync(join(directory, "release"))
-    writeFileSync(join(directory, "release", "metaview-plugin-0.0.0.tgz"), "the tarball")
-    writeFileSync(join(directory, "release", "conformance.json"), "{}\n")
-    execFileSync("bash", ["-c", `set -euo pipefail\n${write.line}\n${check.line}`], { cwd: directory, stdio: "pipe" })
-    const sums = readFileSync(join(directory, "release", "SHA256SUMS"), "utf8").trim().split("\n")
-    assert.equal(sums.length, 2, "SHA256SUMS does not name both release files")
-    for (const line of sums) {
-      const name = line.split(/\s+/).slice(1).join(" ")
-      assert.match(name, /^\.\/[^/]+$/, `SHA256SUMS names ${name}, not a file beside it`)
-    }
-    for (const file of ["metaview-plugin-0.0.0.tgz", "conformance.json", "SHA256SUMS"]) {
-      copyFileSync(join(directory, "release", file), join(download, file))
-    }
-    execFileSync("sha256sum", ["-c", "SHA256SUMS"], { cwd: download, stdio: "pipe" })
-  } finally {
-    rmSync(directory, { recursive: true, force: true })
-    rmSync(download, { recursive: true, force: true })
-  }
+  const published = job(release, "release")
+  assert.equal(published.uses, `${REUSABLE}/reusable-plugin-release.yml@${PIN}`)
+  assert.deepEqual(published.permissions, { contents: "write" })
+  assert.deepEqual(published.with, { runner: "boxd-public" })
+  // The reusable release writes bare-filename SHA256SUMS; the caller stages no files of its own.
+  assert.doesNotMatch(read(".github/workflows/release.yml"), /sha256sum|npm pack|gh release create/)
 })
 
 test("every relative link in the README and in docs/ resolves", () => {
