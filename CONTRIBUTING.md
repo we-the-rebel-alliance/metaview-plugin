@@ -1,8 +1,9 @@
 # Contributing
 
-The plugin follows [the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/plugin-standard.md);
-where this file is silent, the standard and [the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/contract.md)
-decide.
+The plugin follows
+[the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md);
+where this file is silent, the standard and
+[the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md) decide.
 
 ## Set up
 
@@ -12,8 +13,8 @@ npm run check
 ```
 
 `npm run check` runs the lint, typecheck, bundle, tests, `plugin-kit check` and `plugin-kit docs --check`. It needs
-Node 24. The tests use Node's own test runner. CI runs the same gate in the `check` job and builds the docs site in the
-`docs` job; the required `ci` check needs both.
+Node 24. The tests use Node's own test runner. CI runs the same gate and builds the docs site through the organisation's
+reusable plugin CI in the `plugin` job; the required `ci` check needs `plugin`.
 
 ## The docs site
 

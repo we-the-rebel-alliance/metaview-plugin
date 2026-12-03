@@ -14,15 +14,16 @@ A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, wit
 - the `CHANGELOG.md` section;
 - `npx plugin-kit docs` if the manifest changed.
 
-The owner pushes the tag after `master`'s CI passed. The release workflow then:
+The owner pushes the tag after `master`'s CI passed. The release workflow calls the organisation's reusable plugin
+release, pinned to the commit the organisation reviewed. It:
 
-1. checks that the tag names the package's version;
-2. runs `npm run check`;
-3. writes the conformance report and packs the tarball;
-4. writes `SHA256SUMS` from inside `release/`, so each sum names its file by bare name, and checks the files against it;
-5. creates the GitHub Release with the tarball, `conformance.json` and `SHA256SUMS`.
+1. checks that the tag is on `master` and names the package's version;
+2. writes the conformance report from the committed `dist/` and packs the tarball;
+3. writes `SHA256SUMS` from inside `release/`, so each sum names its file by bare name, and checks the files against it;
+4. creates a non-draft GitHub Release with the tarball, `conformance.json` and `SHA256SUMS`.
 
-Each sum names the file beside it, so `sha256sum -c SHA256SUMS` passes in the folder a person downloads.
+It does not run the gate: a tag goes on a commit whose `ci` passed. Each sum names the file beside it, so
+`sha256sum -c SHA256SUMS` passes in the folder a person downloads.
 
 Only the owner decides a release; an agent never pushes a tag on its own.
 

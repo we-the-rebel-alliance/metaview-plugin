@@ -183,6 +183,16 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
   }
 })
 
+test("the organisation's defaults are not copied here", () => {
+  const copied = [
+    ".github/ISSUE_TEMPLATE/bug.yml",
+    ".github/ISSUE_TEMPLATE/feature.yml",
+    ".github/PULL_REQUEST_TEMPLATE.md",
+    "SECURITY.md",
+  ].filter(exists)
+  assert.deepEqual(copied, [], "the organisation's defaults live once, in .github")
+})
+
 test("the ci workflow calls the reusable plugin CI and the required ci check needs it", () => {
   const ci = workflow(".github/workflows/ci.yml")
   assert.ok(ci.on !== undefined)
