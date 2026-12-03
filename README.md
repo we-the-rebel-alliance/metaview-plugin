@@ -225,19 +225,21 @@ python3 -m venv .cache/docs-venv
 .cache/docs-venv/bin/mkdocs build --strict
 ```
 
-`npm run check` runs what CI runs: lint, typecheck, the bundle, the tests, `plugin-kit check` and
-`plugin-kit docs --check`. The `docs` job builds this site with `mkdocs build --strict`; the required `ci` check needs
-both jobs and fails unless each succeeded, so a site that does not build cannot merge. `.cache` is outside the tree
-`plugin-kit check` scans, and Git ignores it. [CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the
-manifest-first order for a new capability and the release steps.
+`npm run check` runs the same code gate as CI: lint, typecheck, the bundle, the tests, `plugin-kit check` and
+`plugin-kit docs --check`. The reusable plugin CI's `plugin / docs` check builds this site with `mkdocs build --strict`,
+and the required `ci` check needs `plugin` and fails unless every check it reports succeeded, so a site that does not
+build cannot merge. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the manifest-first order for a new capability and the
+release steps.
 
 ## Release
 
 Releases are tags, not npm packages. A release is prepared in one pull request, `chore(release): prepare vX.Y.Z`, with
 the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` section. The owner pushes the tag after
-`master`'s CI passed; the release workflow checks that the tag names the version, runs the gate, packs the tarball with
-the conformance report and `SHA256SUMS`, and creates the GitHub Release. A consumer pins the release tag,
-`github:we-the-rebel-alliance/metaview-plugin#v0.0.2`; a later release pins its own tag.
+`master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
+is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
+creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.2`; a later release pins its own tag.
 
 ## Licence
 

@@ -48,11 +48,11 @@ record` redacts credentials, emails, phone numbers and home directories before i
 ## The contract pin
 
 `package.json` pins the contract to the release tag
-`github:we-the-rebel-alliance/plugin-contract#v0.1.1`, and moves the pin with the contract's release. Never copy a
-contract module into this repository.
+`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.1.1`, and moves the pin with the contract's
+release. Never copy a contract module into this repository.
 
 The committed `package-lock.json` records the contract's repository over `git+https`, so a fresh `npm ci` needs no SSH
-key. Keep it that way; CI also rewrites an `ssh://git@github.com/` URL to HTTPS for an older lockfile.
+key. Keep it that way; the reusable CI also rewrites an `ssh://git@github.com/` URL to HTTPS for an older lockfile.
 
 ## The docs site
 

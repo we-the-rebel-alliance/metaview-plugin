@@ -1,0 +1,8 @@
+# Labels this repository's workflows name that GitHub does not host. The reusable workflows ask for one of the org's
+# runners (decision 0025), and actionlint refuses a label it does not know unless it is named here.
+self-hosted-runner:
+  labels:
+    - boxd
+    - boxd-public
+    - boxd-windows
+    - boxd-deploy
