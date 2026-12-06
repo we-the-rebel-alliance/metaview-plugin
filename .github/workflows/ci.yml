@@ -12,7 +12,7 @@ name: ci
 # every one succeeded. A failed or skipped job therefore fails the required check, instead of skipping it green.
 #
 # It runs locally too: npm ci --ignore-scripts && npm run check, mkdocs build --strict with docs/requirements.txt, and
-# scripts/check-brand.sh --self-test followed by scripts/check-brand.sh.
+# bash scripts/check-brand.sh --self-test followed by bash scripts/check-brand.sh.
 
 on:
   pull_request:
@@ -47,8 +47,8 @@ jobs:
       - name: The brand guard fails on a planted name and passes the tree
         run: |
           set -euo pipefail
-          ./scripts/check-brand.sh --self-test
-          ./scripts/check-brand.sh
+          bash scripts/check-brand.sh --self-test
+          bash scripts/check-brand.sh
 
   docs:
     name: docs

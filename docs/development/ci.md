@@ -18,7 +18,7 @@ therefore fails `ci`, instead of skipping it green.
 | `plugin / docs` | `mkdocs build --strict` with the pinned requirements in `docs/requirements.txt` |
 | `plugin / actionlint` | actionlint 1.7.12 over every workflow, with the org's runner labels |
 | `plugin / install` | installs OpenCode 2.4.1 and the pushed commit as a plugin, then proves the package carries `dist/index.js` |
-| `brand` | `scripts/check-brand.sh --self-test` fails on a planted name, then the guard passes the tree |
+| `brand` | `bash scripts/check-brand.sh --self-test` fails on a planted name, then the guard passes the tree |
 | `docs` | `mkdocs build --strict` with the pinned requirements in `docs/requirements.txt` |
 | `ci` | the aggregate required check; it needs `brand`, `docs` and `plugin`, and fails unless every one succeeded |
 

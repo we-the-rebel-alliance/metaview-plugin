@@ -275,7 +275,7 @@ test("the ci workflow calls the reusable plugin CI and the required ci check nee
 
   const brand = job(ci, "brand")
   assert.equal(brand["runs-on"], "boxd-public")
-  assert.ok(brand.steps?.some((step) => step.run?.includes("./scripts/check-brand.sh --self-test") && step.run?.includes("./scripts/check-brand.sh")))
+  assert.ok(brand.steps?.some((step) => step.run?.includes("bash scripts/check-brand.sh --self-test") && step.run?.includes("bash scripts/check-brand.sh")))
 
   const docs = job(ci, "docs")
   assert.equal(docs["runs-on"], "boxd-public")
