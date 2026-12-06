@@ -227,8 +227,9 @@ python3 -m venv .cache/docs-venv
 
 `npm run check` runs the same code gate as CI: lint, typecheck, the bundle, the tests, `plugin-kit check` and
 `plugin-kit docs --check`. The reusable plugin CI's `plugin / docs` check builds this site with `mkdocs build --strict`,
-and the required `ci` check needs `plugin` and fails unless every check it reports succeeded, so a site that does not
-build cannot merge. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
+and the required `ci` check needs `brand`, `docs` and `plugin` and fails unless every check it reports succeeded, so a
+site that does not build cannot merge, and neither can one that names a product brand. `.cache` is outside the tree
+`plugin-kit check` scans, and Git ignores it.
 [CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the manifest-first order for a new capability and the
 release steps.
 

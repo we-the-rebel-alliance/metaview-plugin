@@ -66,6 +66,25 @@ jobs:
           echo "$RUNNER_TEMP/docs/bin" >> "$GITHUB_PATH"
       - name: Build the site
         run: mkdocs build --strict --site-dir "$RUNNER_TEMP/site"
+      - name: The built site carries its faces and asks no font host
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/site"
+          for face in OpenMono-Regular.woff2 OpenMono-Italic.woff2 OpenMono-SemiBold.woff2 OpenMono-Bold.woff2; do
+            test -f "$site/fonts/openmono/$face"
+          done
+          test -f "$site/fonts/openmono/OFL.txt"
+          test -f "$site/fonts/inter/InterVariable.woff2"
+          test -f "$site/fonts/inter/InterVariable-Italic.woff2"
+          test -f "$site/fonts/inter/OFL.txt"
+          grep -q -- '--md-code-font: "OpenMono"' "$site/stylesheets/extra.css"
+          grep -q -- '--md-text-font: "Inter"' "$site/stylesheets/extra.css"
+          hosts='fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net'
+          package='font''source'
+          if grep -R -I -E -q "$hosts|$package" "$site"; then
+            echo "a built page names a font host" >&2
+            exit 1
+          fi
 
   ci:
     name: ci

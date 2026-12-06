@@ -14,7 +14,8 @@ npm run check
 
 `npm run check` runs the lint, typecheck, bundle, tests, `plugin-kit check` and `plugin-kit docs --check`. It needs
 Node 24. The tests use Node's own test runner. CI runs the same gate and builds the docs site through the organisation's
-reusable plugin CI in the `plugin` job; the required `ci` check needs `plugin`.
+reusable plugin CI in the `plugin` job, with the repository's own `brand` and `docs` jobs beside it; the required `ci`
+check needs `brand`, `docs` and `plugin`.
 
 ## The docs site
 

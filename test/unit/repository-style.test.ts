@@ -61,8 +61,17 @@ function contract(text: string): { label: string; text: string }[] {
 // The standard's legacy words that this repository may name, as scripts/repository-check matches them, plus the
 // README's own ban on history. The other products' names are left to the organisation's own check, because a plugin is
 // host-neutral and the kit refuses an app name in its code.
+//
+// The product names this repository must not carry are decoded from base64, so this file carries none of them. The
+// first two are matched anywhere, because a compound or camelCase name still names the product; the third is matched at
+// a word edge, because an ordinary word such as `prune` contains its letters.
+const productNames = Buffer.from("amVsbHkgdG9xYW4gcnVuZQ==", "base64").toString("utf8").split(" ")
+const firstProduct = productNames[0] ?? ""
+const secondProduct = productNames[1] ?? ""
+const thirdProduct = productNames[2] ?? ""
+const oldDeploy = `hey${firstProduct}-deploy`
 const LEGACY: readonly (readonly [RegExp, string])[] = [
-  [/(?<!@)\bjoe-broadhead\/(?:opencode-[a-z0-9-]+|messaging|heyjelly-deploy|[a-z0-9-]+-plugin)\b/, "an old repository path"],
+  [new RegExp(`(?<!@)\\bjoe-broadhead\\/(?:opencode-[a-z0-9-]+|messaging|${oldDeploy}|[a-z0-9-]+-plugin)\\b`), "an old repository path"],
   [/(?<![\w/@])opencode-mem(?:ory)?\b/, "opencode-mem"],
   [/@joe-broadhead\/[a-z0-9-]+/, "a package name outside code"],
   [/\bParley\b/, "Parley"],
@@ -88,7 +97,7 @@ interface Job {
   readonly permissions?: Record<string, string>
   readonly uses?: string
   readonly with?: Record<string, unknown>
-  readonly steps?: readonly { readonly run?: string }[]
+  readonly steps?: readonly { readonly name?: string; readonly run?: string }[]
 }
 
 interface Workflow {
@@ -196,40 +205,56 @@ test("the MkDocs site is Material, with every page in the nav and every requirem
   }
 })
 
-test("the site sets code in self-hosted OpenMono, with the theme's loader off", () => {
+test("the site sets code in self-hosted OpenMono and text in Inter, with the theme's loader off", () => {
   const mkdocs = read("mkdocs.yml")
   assert.match(mkdocs, /^\s{2}font: false$/m)
   assert.doesNotMatch(mkdocs, /^\s{4}(?:text|code):/m)
 
-  const faces = ["OpenMono-Regular.woff2", "OpenMono-Italic.woff2", "OpenMono-SemiBold.woff2", "OpenMono-Bold.woff2"]
-  const attribution = read("docs/fonts/openmono/ATTRIBUTION.md")
-  for (const face of faces) {
-    const path = `docs/fonts/openmono/${face}`
-    assert.ok(exists(path), path)
-    const digest = createHash("sha256").update(readBytes(path)).digest("hex")
-    assert.ok(attribution.includes(face) && attribution.includes(digest), `${face} is pinned by its SHA-256`)
+  const openmono = ["OpenMono-Regular.woff2", "OpenMono-Italic.woff2", "OpenMono-SemiBold.woff2", "OpenMono-Bold.woff2"]
+  const inter = ["InterVariable.woff2", "InterVariable-Italic.woff2"]
+  for (const [directory, faces] of [
+    ["openmono", openmono],
+    ["inter", inter],
+  ] as const) {
+    const attribution = read(`docs/fonts/${directory}/ATTRIBUTION.md`)
+    for (const face of faces) {
+      const path = `docs/fonts/${directory}/${face}`
+      assert.ok(exists(path), path)
+      const digest = createHash("sha256").update(readBytes(path)).digest("hex")
+      assert.ok(attribution.includes(face) && attribution.includes(digest), `${face} is pinned by its SHA-256`)
+    }
+    assert.ok(exists(`docs/fonts/${directory}/OFL.txt`), `${directory} keeps its licence`)
+    assert.ok(exists(`docs/fonts/${directory}/ATTRIBUTION.md`), `${directory} keeps its attribution`)
   }
-  assert.ok(exists("docs/fonts/openmono/OFL.txt"))
-  assert.ok(exists("docs/fonts/openmono/ATTRIBUTION.md"))
-  assert.ok(exists("docs/fonts/inter/InterVariable.woff2"))
-  assert.ok(exists("docs/fonts/inter/InterVariable-Italic.woff2"))
 
   const css = read("docs/stylesheets/extra.css")
+  for (const [directory, faces] of [
+    ["openmono", openmono],
+    ["inter", inter],
+  ] as const) {
+    for (const face of faces) assert.ok(css.includes(`url("../fonts/${directory}/${face}")`), `${face} has an @font-face`)
+  }
   assert.match(css, /--md-code-font:\s*"OpenMono"/)
-  assert.match(css, /url\("\.\.\/fonts\/openmono\/OpenMono-Regular\.woff2"\)/)
-  for (const path of pagesIn(docs)) {
-    assert.doesNotMatch(prose(read(path)), /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net|fontsource/)
+  assert.match(css, /--md-text-font:\s*"Inter"/)
+  assert.match(css, /font-feature-settings:\s*"kern",\s*"calt"/)
+
+  // The raw files are read, not prose: a font host or a font package in a comment or a code span is still a request.
+  const fontHost = /fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net|fontsource/i
+  const fontPackage = /(?:^|[\s"'@/])(?:@fontsource|typeface-|fontsource-)/m
+  const scanned = [...filesIn(docs).filter((path) => /\.(?:md|css|ya?ml|html|js)$/i.test(path)), "mkdocs.yml", "README.md", "package.json"]
+  for (const path of scanned) {
+    assert.doesNotMatch(read(path), fontHost, `${path} names no font host`)
+    assert.doesNotMatch(read(path), fontPackage, `${path} names no font package`)
   }
 })
 
-test("no page, stylesheet or bundle names a product brand", () => {
-  // The names are kept encoded here so the guard itself carries none of them.
-  const brands = Buffer.from("amVsbHkgdG9xYW4gcnVuZQ==", "base64").toString("utf8").split(" ")
-  const pattern = new RegExp(`\\b(?:${brands.join("|")})\\b`, "gi")
+test("no file, path or bundle names a product brand", () => {
+  const pattern = new RegExp(`${firstProduct}|${secondProduct}|(?:^|[^a-z0-9])${thirdProduct}s?(?:[^a-z0-9]|$)`, "gi")
+  const binary = /\.(?:woff2|png|jpe?g|gif|ico|pdf)$/i
   const found: string[] = []
-  const text = /\.(?:md|ts|mts|js|mjs|cjs|json|ya?ml|css|html|txt|sh)$/
   for (const path of filesIn(root)) {
-    if (!text.test(path)) continue
+    for (const match of path.matchAll(pattern)) found.push(`${path}: the path (${match[0]})`)
+    if (binary.test(path)) continue
     const body = readFileSync(join(root, path), "utf8")
     for (const match of body.matchAll(pattern)) found.push(`${path}: ${match[0]}`)
   }
@@ -280,6 +305,11 @@ test("the ci workflow calls the reusable plugin CI and the required ci check nee
   const docs = job(ci, "docs")
   assert.equal(docs["runs-on"], "boxd-public")
   assert.ok(docs.steps?.some((step) => step.run?.includes("mkdocs build --strict")))
+  const builtSite = docs.steps?.find((step) => step.name === "The built site carries its faces and asks no font host")
+  assert.ok(builtSite?.run?.includes("OpenMono-Regular.woff2"))
+  assert.ok(builtSite?.run?.includes('--md-code-font: "OpenMono"'))
+  assert.ok(builtSite?.run?.includes('--md-text-font: "Inter"'))
+  assert.ok(builtSite?.run?.includes("font''source"))
 
   const aggregate = job(ci, "ci")
   assert.deepEqual(needsOf(aggregate), ["brand", "docs", "plugin"])
@@ -300,6 +330,7 @@ test("the docs workflow publishes to Pages with pinned actions, from master only
 
   const build = job(pages, "build")
   assert.equal(build["runs-on"], "boxd-public")
+  assert.deepEqual(build.permissions, { contents: "read", pages: "write" })
   const text = read(".github/workflows/docs.yml")
   assert.match(text, /actions\/configure-pages@[0-9a-f]{40} # v6\.0\.0/)
   assert.match(text, /actions\/upload-pages-artifact@[0-9a-f]{40} # v5\.0\.0/)
