@@ -68,7 +68,7 @@ OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.1 only, and a Metaview workspace with M
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.2
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0
 opencode reload
 
 # open OpenCode, run /connect and choose metaview, then ask:
@@ -227,8 +227,9 @@ python3 -m venv .cache/docs-venv
 
 `npm run check` runs the same code gate as CI: lint, typecheck, the bundle, the tests, `plugin-kit check` and
 `plugin-kit docs --check`. The reusable plugin CI's `plugin / docs` check builds this site with `mkdocs build --strict`,
-and the required `ci` check needs `plugin` and fails unless every check it reports succeeded, so a site that does not
-build cannot merge. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
+and the required `ci` check needs `brand`, `docs` and `plugin` and fails unless every check it reports succeeded, so a
+site that does not build cannot merge, and neither can one that names a product brand. `.cache` is outside the tree
+`plugin-kit check` scans, and Git ignores it.
 [CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the manifest-first order for a new capability and the
 release steps.
 
@@ -239,7 +240,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.2`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.0`; a later release pins its own tag.
 
 ## Licence
 

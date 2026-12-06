@@ -38,7 +38,7 @@ If Metaview's tools are absent, run `/connect` and choose the account's server; 
 2. Snapshot: role, current company and tenure, location. Notice period or work authorisation only if discussed, with
    the round it came from.
 3. Covered so far: one line per round (interviewer, date, link) and what it tested.
-4. Signal so far, with each point linked; contradictions between rounds; scorecard claims the transcript doesn't support.
+4. Signal so far, with each point linked; contradictions between rounds; scorecard claims the transcript does not support.
 5. Gaps this round should fill.
 6. 6-10 questions tied to the candidate's own claims ("you said you led the migration at 12:40; what did you own?").
 7. The candidate's side: their questions, timeline, other processes.

@@ -4,11 +4,15 @@ name: ci
 # every workflow and `install` proves the pushed commit installs in OpenCode. It is pinned to the commit the
 # organisation reviewed, and it runs on the org's public runner, `boxd-public` (decision 0025).
 #
-# A called workflow reports its checks as `<caller> / <callee>`, so the calling job is `plugin`, not `ci`. The required
-# check is the top-level `ci` job: it needs `plugin`, runs with `if: always()`, and fails unless it succeeded. A failed
-# or skipped job therefore fails the required check, instead of skipping it green.
+# The `brand` job runs the repository's own brand guard, and the `docs` job builds the site strictly here, so the
+# required check names both as jobs it needs.
 #
-# It runs locally too: npm ci --ignore-scripts && npm run check, and mkdocs build --strict with docs/requirements.txt.
+# A called workflow reports its checks as `<caller> / <callee>`, so the calling job is `plugin`, not `ci`. The required
+# check is the top-level `ci` job: it needs `brand`, `docs` and `plugin`, runs with `if: always()`, and fails unless
+# every one succeeded. A failed or skipped job therefore fails the required check, instead of skipping it green.
+#
+# It runs locally too: npm ci --ignore-scripts && npm run check, mkdocs build --strict with docs/requirements.txt, and
+# bash scripts/check-brand.sh --self-test followed by bash scripts/check-brand.sh.
 
 on:
   pull_request:
@@ -32,12 +36,62 @@ jobs:
       runner: boxd-public
       install: true
 
+  brand:
+    name: brand
+    runs-on: boxd-public
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The brand guard fails on a planted name and passes the tree
+        run: |
+          set -euo pipefail
+          bash scripts/check-brand.sh --self-test
+          bash scripts/check-brand.sh
+
+  docs:
+    name: docs
+    runs-on: boxd-public
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the pinned docs tools
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/docs"
+          "$RUNNER_TEMP/docs/bin/pip" install --disable-pip-version-check -r docs/requirements.txt
+          echo "$RUNNER_TEMP/docs/bin" >> "$GITHUB_PATH"
+      - name: Build the site
+        run: mkdocs build --strict --site-dir "$RUNNER_TEMP/site"
+      - name: The built site carries its faces and asks no font host
+        run: |
+          set -euo pipefail
+          site="$RUNNER_TEMP/site"
+          for face in OpenMono-Regular.woff2 OpenMono-Italic.woff2 OpenMono-SemiBold.woff2 OpenMono-Bold.woff2; do
+            test -f "$site/fonts/openmono/$face"
+          done
+          test -f "$site/fonts/openmono/OFL.txt"
+          test -f "$site/fonts/inter/InterVariable.woff2"
+          test -f "$site/fonts/inter/InterVariable-Italic.woff2"
+          test -f "$site/fonts/inter/OFL.txt"
+          grep -q -- '--md-code-font: "OpenMono"' "$site/stylesheets/extra.css"
+          grep -q -- '--md-text-font: "Inter"' "$site/stylesheets/extra.css"
+          hosts='fonts\.googleapis\.com|fonts\.gstatic\.com|use\.typekit\.net|fonts\.bunny\.net'
+          package='font''source'
+          if grep -R -I -E -q "$hosts|$package" "$site"; then
+            echo "a built page names a font host" >&2
+            exit 1
+          fi
+
   ci:
     name: ci
     # Fail closed: a skipped job is not a pass for a required check, so the aggregate always runs and compares the
     # result of each job it needs.
     if: always()
-    needs: [plugin]
+    needs: [brand, docs, plugin]
     runs-on: boxd-public
     timeout-minutes: 5
     steps:

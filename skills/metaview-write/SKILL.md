@@ -91,7 +91,7 @@ automatically at their deadline, and `manage_sequence` with `set_enabled: true` 
 ## Full-replace traps
 
 An update replaces, not merges: `manage_note_template` `sections`, `manage_sequence` `steps`, and ICP and plan updates
-drop whatever you don't pass. Show the before and after, then make the call.
+drop whatever you do not pass. Show the before and after, then make the call.
 
 ## Slow changes
 

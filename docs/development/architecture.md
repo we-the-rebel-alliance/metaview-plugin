@@ -10,7 +10,7 @@
 | Handlers | `src/handlers/` | one handler per plugin method: the input, the answer schema, the description and the work; the 68 vendor tools have no handler |
 | Provider | `src/provider/client.ts` | the two Metaview MCP tools the plugin reads, and the page and probe normalisation |
 
-The entry is deliberately thin. `register` from the contract wires doors 1–3 for the plugin's own methods: one agent
+The entry is deliberately thin. `register` from the contract wires doors 1 to 3 for the plugin's own methods: one agent
 tool per plugin method in the `metaview` namespace, the same tools in Code Mode, one RPC registration under `metaview`,
 the permission assertions on `<alias>:<operation>`, the access rules inserted into every agent and the bus writer
 (empty, because the manifest declares no event). The 68 `mcp:` rows are the vendor server's tools: the plugin declares
@@ -35,7 +35,7 @@ registration, for the plugin's skills.
 hold a token and does not call an HTTP API: it finds the account's MCP tool through `ctx.tool.list()` and executes it
 through OpenCode's own executor, so the vendor tool's permission rule applies too.
 
-- `get_user_context` names the signed-in owner: the participant id, else the user id, else the organization id, with
+- `get_user_context` names the signed-in owner: the participant id, else the user id, else the organisation id, with
   the workspace's name as its label.
 - `search_conversations` lists the conversations in a window, filtered on `default:start_time` with a relative `after`
   and sorted oldest first. `default:start_time`, `default:candidate` and `default:interviewer` become the event's time
