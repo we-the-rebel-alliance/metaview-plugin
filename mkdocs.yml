@@ -39,9 +39,8 @@ theme:
     - toc.follow
   icon:
     repo: fontawesome/brands/github
-  font:
-    text: Inter
-    code: JetBrains Mono
+  # Every face is served from `docs/fonts/`: the theme's own loader would ask Google Fonts, so it is off.
+  font: false
 
 plugins:
   - search
