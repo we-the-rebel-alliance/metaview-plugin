@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/metaview-plugin 0.0.2. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/metaview-plugin 0.0.0. Built by scripts/build.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -105,11 +105,11 @@ var require_visit = __commonJS({
     function visit(node2, visitor) {
       const visitor_ = initVisitor(visitor);
       if (identity.isDocument(node2)) {
-        const cd = visit_(null, node2.contents, visitor_, Object.freeze([node2]));
+        const cd = visit_(null, node2.contents, visitor_, /* @__PURE__ */ Object.freeze([node2]));
         if (cd === REMOVE)
           node2.contents = null;
       } else
-        visit_(null, node2, visitor_, Object.freeze([]));
+        visit_(null, node2, visitor_, /* @__PURE__ */ Object.freeze([]));
     }
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
@@ -122,7 +122,7 @@ var require_visit = __commonJS({
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path = Object.freeze(path.concat(node2));
+          path = /* @__PURE__ */ Object.freeze(path.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
             const ci = visit_(i, node2.items[i], visitor, path);
             if (typeof ci === "number")
@@ -135,7 +135,7 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path = Object.freeze(path.concat(node2));
+          path = /* @__PURE__ */ Object.freeze(path.concat(node2));
           const ck = visit_("key", node2.key, visitor, path);
           if (ck === BREAK)
             return BREAK;
@@ -153,11 +153,11 @@ var require_visit = __commonJS({
     async function visitAsync(node2, visitor) {
       const visitor_ = initVisitor(visitor);
       if (identity.isDocument(node2)) {
-        const cd = await visitAsync_(null, node2.contents, visitor_, Object.freeze([node2]));
+        const cd = await visitAsync_(null, node2.contents, visitor_, /* @__PURE__ */ Object.freeze([node2]));
         if (cd === REMOVE)
           node2.contents = null;
       } else
-        await visitAsync_(null, node2, visitor_, Object.freeze([]));
+        await visitAsync_(null, node2, visitor_, /* @__PURE__ */ Object.freeze([]));
     }
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP;
@@ -170,7 +170,7 @@ var require_visit = __commonJS({
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node2)) {
-          path = Object.freeze(path.concat(node2));
+          path = /* @__PURE__ */ Object.freeze(path.concat(node2));
           for (let i = 0; i < node2.items.length; ++i) {
             const ci = await visitAsync_(i, node2.items[i], visitor, path);
             if (typeof ci === "number")
@@ -183,7 +183,7 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node2)) {
-          path = Object.freeze(path.concat(node2));
+          path = /* @__PURE__ */ Object.freeze(path.concat(node2));
           const ck = await visitAsync_("key", node2.key, visitor, path);
           if (ck === BREAK)
             return BREAK;
@@ -5570,7 +5570,7 @@ var require_cst_visit = __commonJS({
     function visit(cst, visitor) {
       if ("type" in cst && cst.type === "document")
         cst = { start: cst.start, value: cst.value };
-      _visit(Object.freeze([]), cst, visitor);
+      _visit(/* @__PURE__ */ Object.freeze([]), cst, visitor);
     }
     visit.BREAK = BREAK;
     visit.SKIP = SKIP;
@@ -5602,7 +5602,7 @@ var require_cst_visit = __commonJS({
         const token = item2[field2];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path.concat([[field2, i]])), token.items[i], visitor);
+            const ci = _visit(/* @__PURE__ */ Object.freeze(path.concat([[field2, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -11681,7 +11681,7 @@ var $ZodReadonly = /* @__PURE__ */ $constructor("$ZodReadonly", (inst, def) => {
 });
 function handleReadonlyResult(payload) {
   if (!payload.memo)
-    payload.value = Object.freeze(payload.value);
+    payload.value = /* @__PURE__ */ Object.freeze(payload.value);
   return payload;
 }
 function leafPattern(schema) {
@@ -16788,7 +16788,7 @@ function validator(name, schema) {
 
 // node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-277ZEV32.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
-var SHAPED = Object.freeze([
+var SHAPED = /* @__PURE__ */ Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
   ["api key", /(?<![A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}/g, (match) => /\d/.test(match.slice(3)) && /[A-Za-z]/.test(match.slice(3))],
   ["api key", /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/g],
@@ -16920,7 +16920,7 @@ function catalogueEvent(catalogue, type, version3) {
   return catalogueEvents(catalogue).find((event) => event.type === type && event.version === version3);
 }
 function declared(event) {
-  return Object.freeze({ ...event, fields: Object.freeze({ ...event.fields }) });
+  return /* @__PURE__ */ Object.freeze({ ...event, fields: /* @__PURE__ */ Object.freeze({ ...event.fields }) });
 }
 var CALL_FIELDS = {
   method: { class: "metadata" },
@@ -16937,7 +16937,7 @@ var ACCOUNT_FIELDS = {
   state: { class: "metadata" },
   reason: { class: "metadata", optional: true }
 };
-var TELEMETRY_CATALOGUE = Object.freeze([
+var TELEMETRY_CATALOGUE = /* @__PURE__ */ Object.freeze([
   declared({
     type: "plugin.read",
     version: 1,
@@ -17346,43 +17346,6 @@ import { hostname as hostname3, userInfo } from "node:os";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-var TOQAN_BRAND = Object.freeze({
-  name: "toqan",
-  markLight: `<svg width="677" height="167" viewBox="0 0 677 167" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g>
-<g>
-<g>
-<path d="M0 71.2373L24.4406 24.3855C46.8143 8.03559 69.9957 3.10318 100.57 0L143.686 50.3413L127.389 103.084C105.446 121.638 88.0581 126.883 57.4088 136.608C29.6789 113.217 16.416 99.1845 0 71.2373Z" fill="#FF4D4D"/>
-<path d="M116.516 73.128C101.029 91.0842 84.5566 101.809 62.7337 104.537C46.5882 95.3604 30.8943 62.8018 30.8943 62.8018C42.1187 39.5911 58.3983 33.0644 85.1073 24.5084C85.1073 24.5084 121.249 64.9531 116.516 73.128Z" fill="#C20000"/>
-</g>
-<g>
-<path d="M226.257 130.923C211.457 130.923 200.857 122.523 200.857 104.123V34.1231H181.657V26.9231C199.057 25.5231 205.257 21.9231 207.057 0.723145H215.257V25.1231L242.657 23.9231L243.257 34.1231H215.257V104.723C215.257 116.523 221.657 120.923 229.657 120.923C233.857 120.923 237.857 120.323 241.457 117.723L242.257 125.123C239.257 127.923 233.657 130.923 226.257 130.923Z" fill="#211D1D"/>
-<path d="M297.423 130.923C268.423 130.923 247.423 108.123 247.423 76.9231C247.423 45.9231 268.423 23.1231 297.423 23.1231C326.623 23.1231 347.623 45.9231 347.623 76.9231C347.623 108.123 326.623 130.923 297.423 130.923ZM297.423 121.923C317.423 121.923 332.223 103.123 332.223 76.9231C332.223 50.5231 317.423 31.9231 297.423 31.9231C277.623 31.9231 262.823 50.7231 262.823 76.9231C262.823 103.323 277.623 121.923 297.423 121.923Z" fill="#211D1D"/>
-<path d="M441.909 166.323V107.723C435.709 122.523 421.509 130.923 406.909 130.923C379.509 130.923 360.509 108.523 360.509 76.9231C360.509 45.7232 381.709 23.1231 409.909 23.1231C423.109 23.1231 436.109 28.7231 443.109 37.7231L449.109 24.1231H456.309V155.323L463.309 164.723V166.323H441.909ZM409.509 120.123C426.109 120.123 439.709 107.523 441.909 87.9231V57.1231C439.109 41.9231 426.509 31.9231 410.909 31.9231C390.109 31.9231 376.109 51.1231 376.109 76.7232C376.109 101.723 389.109 120.123 409.509 120.123Z" fill="#211D1D"/>
-<path d="M507.743 130.923C488.343 130.923 475.343 119.923 475.343 103.123C475.343 85.7231 488.143 75.7232 510.743 71.1232L543.143 64.9231V57.5231C543.143 40.5231 532.943 31.7231 518.743 31.7231C503.943 31.7231 492.543 41.1231 492.143 58.3231L477.743 54.3231C479.943 36.7231 495.343 23.1231 518.943 23.1231C542.343 23.1231 557.343 36.1231 557.343 58.9231V118.123L564.343 127.323V128.923H543.143V107.723C536.343 122.323 524.143 130.923 507.743 130.923ZM543.143 92.7232V73.1231L515.143 78.7231C499.143 82.3231 490.543 89.7232 490.543 102.123C490.543 113.323 498.543 120.523 511.343 120.523C528.543 120.523 539.543 107.923 543.143 92.7232Z" fill="#211D1D"/>
-<path d="M578.715 128.923V127.323L585.715 118.323V39.1231L578.715 29.3231V27.7231L599.915 24.1231V46.3231C606.115 32.1231 618.715 23.1231 634.115 23.1231C654.515 23.1231 669.115 35.7231 669.115 58.3231V118.323L676.115 127.323V128.923H647.715V127.323L654.715 118.323V60.1231C654.715 42.7231 645.115 34.3231 631.115 34.3231C616.315 34.3231 603.515 45.9231 599.915 64.1231V118.323L606.915 127.323V128.923H578.715Z" fill="#211D1D"/>
-</g>
-</g>
-</g>
-</svg>`,
-  markDark: `<svg width="677" height="167" viewBox="0 0 677 167" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g>
-<g>
-<g>
-<path d="M0 71.2373L24.4406 24.3855C46.8143 8.03559 69.9957 3.10318 100.57 0L143.686 50.3413L127.389 103.084C105.446 121.638 88.0581 126.883 57.4088 136.608C29.6789 113.217 16.416 99.1845 0 71.2373Z" fill="#FF4D4D"/>
-<path d="M116.516 73.128C101.029 91.0842 84.5566 101.809 62.7337 104.537C46.5882 95.3604 30.8943 62.8018 30.8943 62.8018C42.1187 39.5911 58.3983 33.0644 85.1073 24.5084C85.1073 24.5084 121.249 64.9531 116.516 73.128Z" fill="#C20000"/>
-</g>
-<g>
-<path d="M226.257 130.923C211.457 130.923 200.857 122.523 200.857 104.123V34.1231H181.657V26.9231C199.057 25.5231 205.257 21.9231 207.057 0.723145H215.257V25.1231L242.657 23.9231L243.257 34.1231H215.257V104.723C215.257 116.523 221.657 120.923 229.657 120.923C233.857 120.923 237.857 120.323 241.457 117.723L242.257 125.123C239.257 127.923 233.657 130.923 226.257 130.923Z" fill="#F4F1EC"/>
-<path d="M297.423 130.923C268.423 130.923 247.423 108.123 247.423 76.9231C247.423 45.9231 268.423 23.1231 297.423 23.1231C326.623 23.1231 347.623 45.9231 347.623 76.9231C347.623 108.123 326.623 130.923 297.423 130.923ZM297.423 121.923C317.423 121.923 332.223 103.123 332.223 76.9231C332.223 50.5231 317.423 31.9231 297.423 31.9231C277.623 31.9231 262.823 50.7231 262.823 76.9231C262.823 103.323 277.623 121.923 297.423 121.923Z" fill="#F4F1EC"/>
-<path d="M441.909 166.323V107.723C435.709 122.523 421.509 130.923 406.909 130.923C379.509 130.923 360.509 108.523 360.509 76.9231C360.509 45.7232 381.709 23.1231 409.909 23.1231C423.109 23.1231 436.109 28.7231 443.109 37.7231L449.109 24.1231H456.309V155.323L463.309 164.723V166.323H441.909ZM409.509 120.123C426.109 120.123 439.709 107.523 441.909 87.9231V57.1231C439.109 41.9231 426.509 31.9231 410.909 31.9231C390.109 31.9231 376.109 51.1231 376.109 76.7232C376.109 101.723 389.109 120.123 409.509 120.123Z" fill="#F4F1EC"/>
-<path d="M507.743 130.923C488.343 130.923 475.343 119.923 475.343 103.123C475.343 85.7231 488.143 75.7232 510.743 71.1232L543.143 64.9231V57.5231C543.143 40.5231 532.943 31.7231 518.743 31.7231C503.943 31.7231 492.543 41.1231 492.143 58.3231L477.743 54.3231C479.943 36.7231 495.343 23.1231 518.943 23.1231C542.343 23.1231 557.343 36.1231 557.343 58.9231V118.123L564.343 127.323V128.923H543.143V107.723C536.343 122.323 524.143 130.923 507.743 130.923ZM543.143 92.7232V73.1231L515.143 78.7231C499.143 82.3231 490.543 89.7232 490.543 102.123C490.543 113.323 498.543 120.523 511.343 120.523C528.543 120.523 539.543 107.923 543.143 92.7232Z" fill="#F4F1EC"/>
-<path d="M578.715 128.923V127.323L585.715 118.323V39.1231L578.715 29.3231V27.7231L599.915 24.1231V46.3231C606.115 32.1231 618.715 23.1231 634.115 23.1231C654.515 23.1231 669.115 35.7231 669.115 58.3231V118.323L676.115 127.323V128.923H647.715V127.323L654.715 118.323V60.1231C654.715 42.7231 645.115 34.3231 631.115 34.3231C616.315 34.3231 603.515 45.9231 599.915 64.1231V118.323L606.915 127.323V128.923H578.715Z" fill="#F4F1EC"/>
-</g>
-</g>
-</g>
-</svg>`
-});
 var DEFAULT_ALIAS = "default";
 var ALIAS_PATTERN = /^[a-z][a-z0-9]{0,31}$/;
 function isAlias(value) {
