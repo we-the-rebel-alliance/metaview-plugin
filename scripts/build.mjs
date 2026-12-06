@@ -23,6 +23,9 @@ await build({
   target: "node24",
   external: ["@opencode/*"],
   legalComments: "none",
+  // The contract's sign-in page carries a default brand this plugin never uses. Marking the initialiser pure lets the
+  // bundle drop it, so the plugin ships no brand of its own or anyone else's.
+  pure: ["Object.freeze"],
   logLevel: "warning",
   // The YAML parser is CommonJS and reads `process` with require(); the bundle is ESM, so give it a real require.
   banner: { js: `import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);\n// ${pkg.name} ${pkg.version}. Built by scripts/build.mjs; do not edit.` },
