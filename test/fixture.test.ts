@@ -8,7 +8,7 @@ import { manifest, packageName } from "../src/manifest.ts"
 import { run, runtimeFor } from "./support/handlers.ts"
 
 interface RecordedCase {
-  readonly name: string
+  readonly case: string
   readonly input: Readonly<Record<string, unknown>>
   readonly expect?: unknown
   readonly answer?: unknown
@@ -51,15 +51,15 @@ test("every recorded page is what the handlers answer today", async () => {
       await assert.rejects(
         () => run(runtime, "events_list", input, account),
         (error: unknown) => error instanceof SourceError && error.message === item.refuses,
-        item.name,
+        item.case,
       )
       continue
     }
     const answer = await run(runtime, "events_list", input, account)
-    assert.deepEqual(answer, item.answer, item.name)
+    assert.deepEqual(answer, item.answer, item.case)
     if (source === undefined) throw new Error("the manifest declares no metaview.conversations source")
     const accepted = acceptAnswer(source, account, answer)
-    if (!accepted.ok) throw new Error(`${item.name}: ${accepted.failure.message}`)
+    if (!accepted.ok) throw new Error(`${item.case}: ${accepted.failure.message}`)
   }
 })
 

@@ -28,7 +28,7 @@
     "metaview.conversations": {
       "cases": [
         {
-          "name": "a work page",
+          "case": "a work page",
           "input": {
             "source": "conversations",
             "account": "work",
@@ -172,7 +172,7 @@
           }
         },
         {
-          "name": "a personal page",
+          "case": "a personal page",
           "input": {
             "source": "conversations",
             "account": "personal",
@@ -256,7 +256,7 @@
           }
         },
         {
-          "name": "only the confirmed report",
+          "case": "only the confirmed report",
           "input": {
             "source": "conversations",
             "account": "work",
@@ -350,7 +350,7 @@
           }
         },
         {
-          "name": "an empty window",
+          "case": "an empty window",
           "input": {
             "source": "conversations",
             "account": "work",
@@ -373,7 +373,7 @@
           }
         },
         {
-          "name": "another account's cursor is refused",
+          "case": "another account's cursor is refused",
           "input": {
             "source": "conversations",
             "account": "personal",
@@ -383,7 +383,7 @@
           "refuses": "CURSOR_INVALID: the cursor belongs to another plugin, source, account or scope. Next step: Read again without the cursor to start a fresh window."
         },
         {
-          "name": "an unknown source is refused",
+          "case": "an unknown source is refused",
           "input": {
             "source": "other",
             "account": "work"
@@ -413,7 +413,7 @@
     "emitted": [],
     "status": {
       "name": "metaview",
-      "version": "0.0.0",
+      "version": "0.0.3",
       "host": {
         "version": "2.4.1",
         "range": ">=2.4.1 <2.5.0",
