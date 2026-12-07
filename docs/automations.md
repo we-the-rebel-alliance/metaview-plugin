@@ -6,7 +6,7 @@ An events source is read on an OpenCode timer automation with a cursor in the au
 <!-- generated:automations -->
 | Source | Method | Provider floor | Suggested | Signals |
 |---|---|---|---|---|
-| `metaview.conversations` | `tools.metaview.events_list` | — | 15 min | — |
+| `metaview.conversations` | `tools.metaview.events_list` | none | 15 min | none |
 <!-- /generated:automations -->
 
 ## The recipe

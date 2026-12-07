@@ -6,7 +6,7 @@ The options and their defaults, generated from `capabilities.options`.
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `access` | `all` \| `ask-changes` \| `read-only` | `"all"` | How much the plugin's methods and Metaview's pass-through tools may do. |
-| `accounts` | object | — | One profile per account alias; each alias has its own Metaview MCP server and sign-in. |
+| `accounts` | object | none | One profile per account alias; each alias has its own Metaview MCP server and sign-in. |
 | `allowUntestedHost` | boolean | `false` | Start outside the tested OpenCode range. |
 <!-- /generated:configuration -->
 
