@@ -48,22 +48,22 @@ const fixture = {
   sources: {
     [source.id]: {
       cases: [
-        { name: "a work page", input: { source: sourceName, account: "work", since }, expect: "page", answer: workPage },
-        { name: "a personal page", input: { source: sourceName, account: "personal", since }, expect: "page", answer: personalPage },
+        { case: "a work page", input: { source: sourceName, account: "work", since }, expect: "page", answer: workPage },
+        { case: "a personal page", input: { source: sourceName, account: "personal", since }, expect: "page", answer: personalPage },
         {
-          name: "only the confirmed report",
+          case: "only the confirmed report",
           input: { source: sourceName, account: "work", since, scope: { reports: ["rpt-research"] } },
           expect: "page",
           answer: scopedPage,
         },
-        { name: "an empty window", input: { source: sourceName, account: "work", since: "2026-11-24T00:00:00.000Z" }, expect: "empty", answer: emptyPage },
+        { case: "an empty window", input: { source: sourceName, account: "work", since: "2026-11-24T00:00:00.000Z" }, expect: "empty", answer: emptyPage },
         {
-          name: "another account's cursor is refused",
+          case: "another account's cursor is refused",
           input: { source: sourceName, account: "personal", cursor: workPage.cursor },
           expect: "CURSOR_INVALID",
           refuses: cursorRefusal,
         },
-        { name: "an unknown source is refused", input: { source: "other", account: "work" }, expect: "SOURCE_UNKNOWN", refuses: sourceRefusal },
+        { case: "an unknown source is refused", input: { source: "other", account: "work" }, expect: "SOURCE_UNKNOWN", refuses: sourceRefusal },
       ],
       probe: { input: { source: sourceName, account: "work" }, answer: probe },
     },

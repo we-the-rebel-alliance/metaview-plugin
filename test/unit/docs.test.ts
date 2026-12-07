@@ -26,13 +26,13 @@ function installSpecs(text: string): (string | undefined)[] {
   return [...text.matchAll(/github:we-the-rebel-alliance\/metaview-plugin(#[A-Za-z0-9.<>_-]+)?/g)].map((match) => match[1])
 }
 
-test("every install line names exactly the v0.0.0 tag", () => {
+test("every install line names exactly the v0.0.3 tag", () => {
   let installs = 0
   for (const file of guides) {
     for (const ref of installSpecs(read(file))) {
       installs++
       assert.ok(ref !== undefined, `${file}: an install spec is untagged`)
-      assert.equal(ref, "#v0.0.0", `${file}: ${ref} is not #v0.0.0`)
+      assert.equal(ref, "#v0.0.3", `${file}: ${ref} is not #v0.0.3`)
     }
   }
   assert.ok(installs > 0, "no guide names an install spec")
@@ -45,10 +45,10 @@ test("the README states the tested OpenCode range and the tested release", () =>
   assert.ok(readme.includes("tested on 2.4.1"))
 })
 
-test("the changelog carries the 0.0.0 section, and the package version is 0.0.0", () => {
+test("the changelog carries the 0.0.3 section, and the package version is 0.0.3", () => {
   const changelog = read("CHANGELOG.md")
-  assert.match(changelog, /^## 0\.0\.0 \(2026-12-06\)$/m)
-  assert.equal(version, "0.0.0")
+  assert.match(changelog, /^## \[0\.0\.3\] \(2026-12-07\)$/m)
+  assert.equal(version, "0.0.3")
 })
 
 test("the contract pin is one tag and one commit wherever the repository names it", () => {
