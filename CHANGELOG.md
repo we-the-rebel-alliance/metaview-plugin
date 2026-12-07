@@ -16,3 +16,5 @@ Metaview is an OpenCode plugin on plugin-contract v0. It registers Metaview's MC
 - Every write is Metaview's own MCP tool, under its own permission action. The manifest declares no actions and no bus
   events, as the contract's D12 says for a plugin whose writes are pass-through tools.
 - The documentation site is set in self-hosted OpenMono for code and Inter for text, with no external font request.
+- The plugin pins plugin-contract v0.4.0, commit `842ab9885458dc39c6264066802e19542062bbd2`, over `git+https://`, and
+  bundles the runtime modules it uses into `dist/index.js`.
