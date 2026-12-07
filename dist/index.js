@@ -7370,14 +7370,14 @@ var require_dist = __commonJS({
 // src/index.ts
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7IFDQ5VZ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DL5S7ICK.js
 var __defProp2 = Object.defineProperty;
 var __export = (target, all) => {
   for (var name in all)
     __defProp2(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-3PZMFHR5.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JDJYIB3A.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -16756,7 +16756,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-3UCOASPL.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZLROGXFB.js
 function pathText(path) {
   if (path.length === 0) return "the value";
   return path.map((part, index) => typeof part === "number" ? `[${part}]` : index === 0 ? String(part) : `.${String(part)}`).join("");
@@ -16786,7 +16786,7 @@ function validator(name, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-Z7XT3CXX.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2NZIV6XM.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
 var SHAPED = /* @__PURE__ */ Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
@@ -16903,7 +16903,7 @@ function secretKinds(text5) {
   return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WGFDYKNG.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-NUAOVA2P.js
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, fchmodSync, fstatSync, fsyncSync, ftruncateSync, mkdirSync, openSync, readFileSync, readSync, writeSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -17341,7 +17341,7 @@ function createEventLog(options) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HBXGYKYP.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-6SGGT6ZK.js
 import { hostname as hostname3, userInfo } from "node:os";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -17725,7 +17725,7 @@ function createAccountTelemetry(manifest2, wiring) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-EJ4VASOF.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-3JYN2K7M.js
 import { createHash as createHash2 } from "node:crypto";
 var MAX_CURSOR_LENGTH = 1024;
 var CURSOR_VERSION = 2;
@@ -17772,7 +17772,7 @@ function decodeBoundCursor(binding, cursor) {
   return { ok: true, state };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-5QBEWW23.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FS3ENH24.js
 import { createHash as createHash3 } from "node:crypto";
 var MANIFEST_VERSION = 1;
 var OPENCODE_RANGE = ">=2.4.1 <2.5.0";
@@ -18398,7 +18398,7 @@ function eventsListResult(identity, events2, cursor, more, extras = {}) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-NRPKN35X.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4HSQ6CYT.js
 var text3 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
@@ -18556,7 +18556,7 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-THSZZGBK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2Y2SAKPR.js
 var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function paramSchemaOf(spec) {
   if (!plain2(spec)) return void 0;
@@ -18576,7 +18576,7 @@ function paramSchemaProblems(spec, what) {
   return [];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-3LIKDARL.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4UPL5KKJ.js
 import { createHash as createHash4 } from "node:crypto";
 function canonicalJson(value) {
   return write(value, /* @__PURE__ */ new Set());
@@ -19102,7 +19102,7 @@ function maxBytesOf(source2) {
   return source2.maxBytes ?? MAX_BYTES_DEFAULT;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-KRRFMNSL.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-XVN4GSDU.js
 var BUS_EVENTS2 = ["changed", "status", "account"];
 var BUS_STATES = ["ready", "needs_sign_in", "error"];
 var REASON_MAX2 = 160;
@@ -19179,7 +19179,7 @@ function checkBusData(name, event, value) {
   return checked2.ok ? { ok: true, value: checked2.value } : checked2;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YNKCSFQZ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-GI324UNY.js
 import { createHash as createHash5 } from "node:crypto";
 var GRANT_TYP = "plugin-contract-act+jwt";
 var GRANT_ALG = "Ed25519";
@@ -19370,7 +19370,7 @@ function canonicalScope2(scope2) {
   return out;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7NYUQGVU.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-47PWTUDC.js
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { TextDecoder } from "node:util";
 import { verify as verifySignature } from "node:crypto";
@@ -19793,7 +19793,7 @@ async function verifyGrant(request) {
   return { ok: true, kid, claims: verified };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-I4B53ZPW.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-6D6GHXBF.js
 var plain4 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function shortfallOf(value) {
   if (!plain4(value)) return void 0;
@@ -19805,7 +19805,7 @@ function shortfallOf(value) {
   return { what: redactReason(what), fix, ...signIn === void 0 ? {} : { signIn } };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-SUW6TLCZ.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZHJZQUR2.js
 var ACCESS_LEVELS = ["all", "ask-changes", "read-only"];
 var DEFAULT_ACCESS = "all";
 function accessLevel(options = {}) {
@@ -20392,8 +20392,23 @@ var FAILED = {
   additionalProperties: false
 };
 var plain42 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+function trustedSchema(source2) {
+  const schema = { ...source2 };
+  Object.defineProperty(schema, "~standard", {
+    enumerable: false,
+    value: {
+      version: 1,
+      vendor: "plugin-contract",
+      validate(value) {
+        const checked2 = validate2(source2, value);
+        return checked2.ok ? { value: checked2.value } : { issues: checked2.problems.map((message2) => ({ message: message2 })) };
+      }
+    }
+  });
+  return schema;
+}
 function strictEnvelope(input) {
-  const schema = {
+  return trustedSchema({
     type: "object",
     properties: {
       sessionID: { type: "string", minLength: 1 },
@@ -20403,19 +20418,7 @@ function strictEnvelope(input) {
     },
     required: ["sessionID", "input"],
     additionalProperties: false
-  };
-  Object.defineProperty(schema, "~standard", {
-    enumerable: false,
-    value: {
-      version: 1,
-      vendor: "plugin-contract",
-      validate(value) {
-        const checked2 = validate2(schema, value);
-        return checked2.ok ? { value: checked2.value } : { issues: checked2.problems.map((message2) => ({ message: message2 })) };
-      }
-    }
   });
-  return schema;
 }
 function grantAct(environment, entry) {
   return environment.manifest.actions.find((action2) => action2.commit === entry.name)?.id ?? methodAction(environment.name, entry.name);
@@ -20564,7 +20567,7 @@ async function installRpc(context, environment, level, wiring, bus) {
   const methods = {};
   const handlers = {};
   for (const entry of environment.entries) {
-    methods[entry.name] = { input: strictEnvelope(entry.input), output: entry.output, errors: { failed: FAILED } };
+    methods[entry.name] = { input: strictEnvelope(entry.input), output: trustedSchema(entry.output), errors: { failed: FAILED } };
     handlers[entry.name] = (raw, call) => invoke(context, environment, level, entry, wiring, raw, call, freshAsks, bus);
   }
   const events2 = Object.fromEntries(Object.entries(busEvents(environment.name)).filter(([event]) => Object.hasOwn(environment.manifest.events, event)));
