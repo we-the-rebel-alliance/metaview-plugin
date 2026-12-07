@@ -6,10 +6,20 @@ import { readFileSync } from "node:fs"
 import { test } from "node:test"
 
 interface Lockfile {
-  readonly packages: Record<string, { readonly version?: string }>
+  readonly packages: Record<string, { readonly version?: string; readonly resolved?: string }>
 }
 
 const lock = JSON.parse(readFileSync(new URL("../../package-lock.json", import.meta.url), "utf8")) as Lockfile
+
+test("plugin-contract resolves over git+https from the tag's commit", () => {
+  const entry = lock.packages["node_modules/@we-the-rebel-alliance/plugin-contract"]
+  assert.ok(entry !== undefined, "the lockfile resolves plugin-contract")
+  assert.equal(entry.version, "0.4.1")
+  assert.match(
+    entry.resolved ?? "",
+    /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/,
+  )
+})
 
 test("the lockfile resolves no cross-spawn inside GHSA-ghv9-86vm-4v8m", () => {
   const copies = Object.entries(lock.packages).filter(
