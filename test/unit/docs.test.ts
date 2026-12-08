@@ -1,23 +1,28 @@
 import assert from "node:assert/strict"
 import { readFileSync, readdirSync } from "node:fs"
 import { test } from "node:test"
-import { version } from "../../src/manifest.ts"
+import { manifest, version } from "../../src/manifest.ts"
 
 const root = new URL("../../", import.meta.url)
+
+const tested = manifest.plugin.host.tested
 
 function read(path: string): string {
   return readFileSync(new URL(path, root), "utf8")
 }
 
-function markdown(directory: string): string[] {
+/** Every file below `directory` whose name ends in one of `suffixes`, as a path from the repository root. */
+function walk(directory: string, suffixes: readonly string[]): string[] {
   const found: string[] = []
   for (const entry of readdirSync(new URL(directory, root), { withFileTypes: true })) {
     const path = `${directory}/${entry.name}`
-    if (entry.isDirectory()) found.push(...markdown(path))
-    else if (entry.name.endsWith(".md")) found.push(path)
+    if (entry.isDirectory()) found.push(...walk(path, suffixes))
+    else if (suffixes.some((suffix) => entry.name.endsWith(suffix))) found.push(path)
   }
   return found
 }
+
+const markdown = (directory: string): string[] => walk(directory, [".md"])
 
 const guides = ["README.md", "CONTRIBUTING.md", ...markdown("docs")]
 
@@ -41,8 +46,30 @@ test("every install line names exactly the v0.0.4 tag", () => {
 
 test("the README states the tested OpenCode range and the tested release", () => {
   const readme = read("README.md")
-  assert.ok(readme.includes(">=2.4.1 <2.5.0"))
-  assert.ok(readme.includes("tested on 2.4.5"))
+  assert.ok(readme.includes(manifest.plugin.host.opencode))
+  for (const release of tested) assert.ok(readme.includes(`tested on ${release}`), release)
+})
+
+test("no file names an untested OpenCode release as the host this repository tests", () => {
+  // A host label goes stale when the tested release moves, as it did from 2.4.1 to 2.4.5: the range keeps 2.4.1 as its
+  // floor, so a plain search for 2.4.1 finds the range too. Only a release that claims to be tested or started fails.
+  const files = [
+    "README.md",
+    "AGENTS.md",
+    "CONTRIBUTING.md",
+    "test/fixtures/README.md",
+    ...markdown("docs"),
+    ...walk("test", [".ts"]),
+  ]
+  const stale: string[] = []
+  for (const file of files) {
+    const text = read(file)
+    for (const match of text.matchAll(/OpenCode (\d+\.\d+\.\d+) host|tested on (\d+\.\d+\.\d+)|version: "(\d+\.\d+\.\d+)"|@opencode\/plugin@(\d+\.\d+\.\d+)|(\d+\.\d+\.\d+) host/g)) {
+      const release = match[1] ?? match[2] ?? match[3] ?? match[4] ?? match[5] ?? ""
+      if (!tested.includes(release)) stale.push(`${file}: ${release}`)
+    }
+  }
+  assert.deepEqual(stale, [])
 })
 
 test("the changelog carries the 0.0.4 section, and the package version is 0.0.4", () => {

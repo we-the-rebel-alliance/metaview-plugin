@@ -8,7 +8,7 @@
 import type { Plugin } from "@opencode/plugin"
 import { registerAccounts, type AccountsRegistration } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
-import { mcpServerUrl } from "./provider/client.ts"
+import { MCP_URL } from "./provider/client.ts"
 
 /** The context part registration needs: the two transforms a plugin's setup context has. */
 export type AccountsContext = Pick<Plugin.Context, "integration" | "mcp">
@@ -18,6 +18,6 @@ export function registerMcpAccounts(context: AccountsContext, manifest: Manifest
   return registerAccounts(context, {
     manifest,
     options,
-    server: () => ({ type: "remote", url: mcpServerUrl(), oauth: {} }),
+    server: () => ({ type: "remote", url: MCP_URL, oauth: {} }),
   })
 }

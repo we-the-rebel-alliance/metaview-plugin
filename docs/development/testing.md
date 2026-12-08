@@ -28,9 +28,12 @@ npm run check
 | `test/fixture.test.ts` | every recorded conformance answer replays through the handlers without drift |
 | `test/manifest.test.ts` | the package name, the 71-method table by class, the 68 pass-through tools against the recorded tool list, the source and the handler table |
 | `test/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
-| `test/host/skills.test.ts` | every `skills/*/SKILL.md` is registered on the real OpenCode 2.4.5 host |
+| `test/host/skills.test.ts` | every `skills/*/SKILL.md` is registered, and every alias's server, on the real OpenCode 2.4.5 host |
+| `test/host/events.test.ts` | `events_list` answers over the RPC door, past the page schema's pattern keywords |
+| `test/account-events.test.ts` | a changed account writes its one event and an unchanged status writes none |
 | `test/pack/pack.test.ts` | the packed tarball's files, an install with scripts disabled and the server entry it exports |
-| `test/unit/docs.test.ts` | the install tag, the tested range in the README, the changelog and the docs layout |
+| `test/unit/docs.test.ts` | the install tag, the tested range and release wherever they are named, the changelog and the docs layout |
+| `test/unit/lockfile.test.ts` | the contract's `git+https` pin and no `cross-spawn` inside GHSA-ghv9-86vm-4v8m |
 | `test/unit/notice.test.ts` | every package in the bundle has its heading and licence text in NOTICE |
 | `test/unit/skills.test.ts` | the frontmatter of every skill, every YAML block form and a malformed file's refusal |
 | `test/unit/repository-style.test.ts` | the README's sections and links, the docs site and its jobs, and no legacy word |

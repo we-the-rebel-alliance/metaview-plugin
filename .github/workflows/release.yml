@@ -2,8 +2,9 @@ name: Release
 
 # The organisation's reusable plugin release: a tag v<package.json version> on a master commit makes a non-draft
 # GitHub Release from the committed dist/, with the packed package, the conformance report and bare-filename
-# SHA256SUMS. It checks that the tag is on the default branch and names the package's version. It is pinned to the
-# commit the organisation reviewed.
+# `SHA256SUMS`. It checks that the tag is on the default branch and names the package's version, and it checks the
+# release files against the sums with `sha256sum -c SHA256SUMS` before it publishes, so a download that fails the
+# check never reaches a Release. It is pinned to the commit the organisation reviewed.
 #
 # Nothing is published to npm: a consumer pins the tag, github:we-the-rebel-alliance/metaview-plugin#v<version>, and
 # the committed dist/ is what that tag installs, with no build. Only the owner decides a release; an agent never pushes

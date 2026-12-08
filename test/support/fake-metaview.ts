@@ -10,14 +10,10 @@ import type { ProviderHost } from "../../src/provider/client.ts"
 export const NOW = Date.parse("2026-11-25T09:00:00.000Z")
 
 export interface FakeOptions {
-  /** The aliases the fake server serves. */
-  readonly accounts?: readonly string[]
   /** The MCP server's state, as `ctx.mcp.list()` reports it. */
   readonly serverState?: "connected" | "needs_auth" | "pending" | "disabled" | "failed"
   /** Tool ids to leave out, as `metaview-work_search_conversations`. */
   readonly omit?: readonly string[]
-  /** The tool list itself, and the MCP server list, may not be read. */
-  readonly unreadable?: boolean
   /** `search_conversations` fails with this message. */
   readonly failSearch?: string
   /** Serve two conversations that share one start, for the cursor's total order. */
@@ -51,15 +47,6 @@ interface Conversation {
 }
 
 const IDENTITIES: Readonly<Record<string, Record<string, unknown>>> = {
-  default: {
-    organization_id: 1,
-    workspace_name: "Northwind Recruiting",
-    user_id: 100,
-    participant_id: "8d1f5c7e-0000-4000-8000-000000000100",
-    is_admin: false,
-    is_paying_plan: true,
-    data_access: "You can see all conversations in the organization.",
-  },
   work: {
     organization_id: 1,
     workspace_name: "Northwind Recruiting",
@@ -188,7 +175,7 @@ const MULTI_REPORT: readonly Conversation[] = [
   },
 ]
 
-const CONVERSATIONS: Readonly<Record<string, readonly Conversation[]>> = { default: [], work: WORK, personal: PERSONAL }
+const CONVERSATIONS: Readonly<Record<string, readonly Conversation[]>> = { work: WORK, personal: PERSONAL }
 
 const row = (conversation: Conversation): Record<string, unknown> => ({
   id: conversation.id,
@@ -235,13 +222,13 @@ function search(conversations: readonly Conversation[], input: Record<string, un
 
 /** The plugin's structural provider host, backed by the fake Metaview server. */
 export function fakeHost(options: FakeOptions = {}): ProviderHost {
-  const accounts = options.accounts ?? ["work", "personal"]
+  const accounts = ["work", "personal"] as const
   const state = options.serverState ?? "connected"
   const omit = new Set(options.omit ?? [])
 
   // A server that is not connected lists no tools, as OpenCode lists an MCP server's tools only once it is connected.
   const tools = state === "connected" ? accounts.flatMap((account) => {
-    const server = account === "default" ? "metaview" : `metaview-${account}`
+    const server = `metaview-${account}`
     const tool = (name: string, execute: (input: Record<string, unknown>) => unknown) => ({
       id: `${server}_${name}`,
       name,
@@ -261,10 +248,7 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
       ...(omit.has(`${server}_get_user_context`)
         ? []
         : [
-            tool("get_user_context", () => {
-              const identity = IDENTITIES[account]
-              return identity ?? { workspace_name: `Fake ${account}`, participant_id: `fake-${account}` }
-            }),
+            tool("get_user_context", () => IDENTITIES[account]),
           ]),
       ...(omit.has(`${server}_search_conversations`)
         ? []
@@ -280,17 +264,13 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
 
   const host = {
     tool: {
-      list: async () => {
-        if (options.unreadable === true) throw new Error("the tool list is unreadable")
-        return tools
-      },
+      list: async () => tools,
     },
     mcp: {
       list: async () => {
-        if (options.unreadable === true) throw new Error("the server list is unreadable")
         return {
           data: accounts.map((account) => ({
-            name: account === "default" ? "metaview" : `metaview-${account}`,
+            name: `metaview-${account}`,
             status:
               state === "connected"
                 ? { status: "connected" as const }

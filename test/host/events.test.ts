@@ -1,5 +1,5 @@
 /**
- * The RPC door on the real OpenCode 2.4.1 host, for the one output schema with pattern keywords.
+ * The RPC door on the real OpenCode 2.4.5 host, for the one output schema with pattern keywords.
  *
  * `events_list` answers `PAGE_SCHEMA`, whose cursor carries `pattern` keywords. Before plugin-contract v0.4.1 the RPC
  * door refused that answer as `rpc.invalid_output`; v0.4.1 attaches the Standard Schema validator and the same call
@@ -100,7 +100,7 @@ async function definitionOf() {
   return definition
 }
 
-test("events_list answers over the RPC door on OpenCode 2.4.1, past the page schema's pattern keywords", { timeout: 120_000 }, async () => {
+test("events_list answers over the RPC door on OpenCode 2.4.5, past the page schema's pattern keywords", { timeout: 120_000 }, async () => {
   const definition = await definitionOf()
   // The kit passes a plugin's options through a proxy; the SDK's own config carries no per-plugin options, so this
   // wrapper gives the plugin its one signed-in alias.
@@ -119,7 +119,7 @@ test("events_list answers over the RPC door on OpenCode 2.4.1, past the page sch
   const host = (await OpenCode.create({
     plugins: [vendor, configured],
     config: { directory: root },
-    app: { name: "opencode", version: "2.4.1" },
+    app: { name: "opencode", version: "2.4.5" },
     log: { level: "error", emit: () => undefined },
   })) as unknown as RpcHost
   try {
