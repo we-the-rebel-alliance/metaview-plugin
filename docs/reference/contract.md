@@ -22,16 +22,16 @@ asks every repository to state the same five lines; this page is the full versio
   - `SHA256SUMS`, the SHA-256 digest of each file in the release.
 
   Nothing is published to npm; a consumer installs the tarball or pins the tag, as
-  `github:we-the-rebel-alliance/metaview-plugin#v0.0.3` does. The docs site is published separately to GitHub Pages
+  `github:we-the-rebel-alliance/metaview-plugin#v0.0.4` does. The docs site is published separately to GitHub Pages
   from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor:
 
-  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.4.1,
-    pinned in `package-lock.json` to commit `ae5b758c92cc6652d8738ce130b766026cfbbabd`. It is a development
+  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.4.3,
+    pinned in `package-lock.json` to commit `a1c2ddc6f4337d061285081cb70a884ce8891f90`. It is a development
     dependency; the runtime modules the plugin uses are bundled into `dist/index.js`.
-  - OpenCode's `@opencode/plugin` 2.4.1 host API, pinned exactly in `devDependencies`; the plugin accepts hosts from
-    2.4.1 to below 2.5.0 and is tested on 2.4.1.
+  - OpenCode's `@opencode/plugin` 2.4.5 host API, pinned exactly in `devDependencies`; the plugin accepts hosts from
+    2.4.1 to below 2.5.0 and is tested on 2.4.5.
   - Metaview's MCP server at `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
@@ -41,5 +41,5 @@ asks every repository to state the same five lines; this page is the full versio
 
 From `plugin-contract` it takes the manifest shape, the accounts module, the error table, the event and cursor model
 and the one `register` call, all bundled at build time. From OpenCode it takes only the public `@opencode/plugin`
-2.4.1 API. From Metaview it takes the vendor's 68 MCP tools and two read operations over the MCP server. It imports no
+2.4.5 API. From Metaview it takes the vendor's 68 MCP tools and two read operations over the MCP server. It imports no
 app or host internals and has no runtime dependency.

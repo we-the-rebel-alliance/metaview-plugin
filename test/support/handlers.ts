@@ -22,7 +22,7 @@ export function runtimeFor(options: Readonly<Record<string, unknown>> = OPTIONS,
   return {
     plugin: manifest.plugin.name,
     version,
-    hostVersion: "2.4.1",
+    hostVersion: "2.4.5",
     accounts: plan.value.accounts,
     problems: [],
     provider: createProvider(host, { plugin: manifest.plugin.name, package: packageName }),

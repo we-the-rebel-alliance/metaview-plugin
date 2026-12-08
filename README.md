@@ -38,9 +38,9 @@ the status of every account.
   session alone, not an MCP server or a client library for other software to import.
 - **Publishes:** a GitHub Release for each `v<version>` tag with the packed plugin tarball (manifest capabilities
   version 1, on plugin-contract v0), its conformance report (plugin-contract v0) and `SHA256SUMS`; nothing to npm.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.4.1, pinned in `package-lock.json` at commit
-  `ae5b758c92cc6652d8738ce130b766026cfbbabd`; OpenCode's `@opencode/plugin` 2.4.1 host API, pinned exactly in
-  `devDependencies`, with hosts from 2.4.1 to below 2.5.0 accepted and 2.4.1 tested; and Metaview's MCP server at
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.4.3, pinned in `package-lock.json` at commit
+  `a1c2ddc6f4337d061285081cb70a884ce8891f90`; OpenCode's `@opencode/plugin` 2.4.5 host API, pinned exactly in
+  `devDependencies`, with hosts from 2.4.1 to below 2.5.0 accepted and 2.4.5 tested; and Metaview's MCP server at
   `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
   its curated plugin pin. `deploy` does not run it.
@@ -64,11 +64,11 @@ the status of every account.
 
 ## 30-second start
 
-OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.1 only, and a Metaview workspace with MCP integration turned on by an admin.
+OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.5 only, and a Metaview workspace with MCP integration turned on by an admin.
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.3
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.4
 opencode reload
 
 # open OpenCode, run /connect and choose metaview, then ask:
@@ -203,7 +203,7 @@ None.
 | `INPUT_INVALID` | the input does not match the method's schema |
 | `SOURCE_UNKNOWN` | the plugin declares no such source |
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
-| `PERMISSION_DENIED` | the person's grant does not cover the call |
+| `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
 | `PLAN_USED` | the plan was already used by an earlier commit |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
@@ -240,7 +240,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.3`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.4`; a later release pins its own tag.
 
 ## Licence
 

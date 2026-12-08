@@ -87,7 +87,7 @@ const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SE
 
 /** The organisation's reusable workflows, and the commit the organisation reviewed. */
 const REUSABLE = "we-the-rebel-alliance/.github/.github/workflows"
-const PIN = "494b0603415be54b4028b4c33e4f64b1a3d98266"
+const PIN = "9845d9676dc7424f09171cec82ebefa97e77b88a"
 
 interface Job {
   readonly name?: string
