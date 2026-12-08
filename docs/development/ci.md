@@ -17,7 +17,7 @@ therefore fails `ci`, instead of skipping it green.
 | `plugin / check` | the whole gate: lint, typecheck, the bundle and the committed-dist freshness check, the tests, conformance, docs drift and the forbidden scan |
 | `plugin / docs` | `mkdocs build --strict` with the pinned requirements in `docs/requirements.txt` |
 | `plugin / actionlint` | actionlint 1.7.12 over every workflow, with the org's runner labels |
-| `plugin / install` | installs OpenCode 2.4.1 and the pushed commit as a plugin, then proves the package carries `dist/index.js` |
+| `plugin / install` | installs OpenCode 2.4.5 and the pushed commit as a plugin, then proves the package carries `dist/index.js` |
 | `brand` | `bash scripts/check-brand.sh --self-test` fails on a planted name, then the guard passes the tree |
 | `docs` | `mkdocs build --strict` with the pinned requirements in `docs/requirements.txt`, then the built-site check: the OpenMono and Inter faces, both licences, `--md-code-font: "OpenMono"`, `--md-text-font: "Inter"`, and no font host in any built file |
 | `ci` | the aggregate required check; it needs `brand`, `docs` and `plugin`, and fails unless every one succeeded |
