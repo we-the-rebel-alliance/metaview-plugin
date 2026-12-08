@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+The OpenCode 2.4.5 polish: no method, schema, source or action changes.
+
+- **Docs and skills:** every hand-written host label names 2.4.5, not the 2.4.1 the plugin tested before. The
+  `test/unit/docs.test.ts` gate now reads the tested release from the manifest and fails on any file that calls an
+  untested release the host this repository tests, so the labels cannot drift again.
+- **Dead code:** `MCP_URL` is the one endpoint string, used directly instead of through a one-line `mcpServerUrl()`
+  wrapper; exports with no reader outside their own file are internal now; the fake server drops an unused alias and
+  the option that selected it.
+- **Dead docs:** `docs/automations.md` describes the page the handlers answer, and the test tables in
+  `docs/development/testing.md` and `AGENTS.md` name the host and account-event suites that exist.
+- **Release:** the `release.yml` header states the `sha256sum -c SHA256SUMS` check the reusable release runs before it
+  publishes, so the organisation's repository check reads the workflow as verified.
+- **Dashes:** the `src/index.ts` header writes "doors 1 to 3", not an en dash.
+
 ## [0.0.4] (2026-12-08)
 
 Runs on OpenCode 2.4.5 and plugin-contract v0.4.3, on the reviewed organisation workflows.

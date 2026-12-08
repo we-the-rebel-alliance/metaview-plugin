@@ -39,7 +39,7 @@ or make a change.
 | `npx plugin-kit release <version>` | checks a release tag locally; the lead cuts releases, and agents never tag or publish |
 
 The tests use Node 24's own test runner. `npm run check` needs the built `dist/`, so it bundles before the kit runs.
-`test/host/skills.test.ts` starts the real 2.4.1 host and proves every `skills/*/SKILL.md` is registered.
+`test/host/skills.test.ts` starts the real 2.4.5 host and proves every `skills/*/SKILL.md` is registered.
 
 ## Layout
 
@@ -80,7 +80,7 @@ scripts/record-fixture.mjs rebuilds the fake server's recorded fixture
 8. **Greenfield:** no compatibility code, legacy paths, deprecated aliases, dead code or app-specific code. Delete
    rather than deprecate.
 9. **One provider endpoint**, named once in `src/provider/`.
-10. **Public OpenCode API only** (`@opencode/plugin` 2.4.1); the kit's forbidden list is final.
+10. **Public OpenCode API only** (`@opencode/plugin` 2.4.5); the kit's forbidden list is final.
 
 ## Contract wiring
 
@@ -115,7 +115,12 @@ scripts/record-fixture.mjs rebuilds the fake server's recorded fixture
 - `test/fixture.test.ts` replays `fixtures/conformance.json` through the handlers, so a changed answer fails the test
   instead of drifting from the recording. `npm run fixtures` rebuilds it; a real deployment replaces it with
   `npx plugin-kit record`.
+- `test/unit/` holds the repository's own gates: the install tag and the host release, the lockfile, NOTICE, the skills
+  and the repository style.
 - `test/host.test.ts` proves the tested range and the clean `HOST_UNTESTED` refusal.
+- `test/host/skills.test.ts` and `test/host/events.test.ts` run the bundle on the real 2.4.5 host: the skills, every
+  alias's MCP server, the three methods and the RPC door.
+- `test/account-events.test.ts` proves a changed account writes its one event and an unchanged status writes none.
 - `test/manifest.test.ts` proves the package name, the 71 methods by class, the 68 pass-through tools against the
   recorded tool list, the source and that the handler table matches `methods`.
 

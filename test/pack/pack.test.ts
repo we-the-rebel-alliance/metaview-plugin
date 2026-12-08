@@ -1,6 +1,6 @@
 // The packed tarball: exactly the files whitelist, an install with scripts disabled, and the server entry it exports.
 //
-// `opencode plugin add` 2.4.1 accepts a registry or Git specifier only, not a local path, so this test installs the
+// `opencode plugin add` 2.4.5 accepts a registry or Git specifier only, not a local path, so this test installs the
 // tarball with npm and loads the installed entry. `plugin-kit check`'s T1 starts the same bundle in the real host.
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
@@ -56,7 +56,7 @@ test("the installed tarball exports the plugin's one server entry", { timeout: 3
   const project = join(work, "project")
   mkdirSync(project)
   writeFileSync(join(project, "package.json"), JSON.stringify({ name: "metaview-pack-project", private: true, type: "module" }))
-  run("npm", ["install", join(work, pack().filename), "@opencode/plugin@2.4.1", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"], project)
+  run("npm", ["install", join(work, pack().filename), "@opencode/plugin@2.4.5", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"], project)
   const installed = join(project, "node_modules", "@we-the-rebel-alliance", "metaview-plugin")
   const pkg = JSON.parse(readFileSync(join(installed, "package.json"), "utf8")) as { version?: unknown; dependencies?: unknown; capabilities?: { plugin?: { name?: unknown } } }
   assert.equal(pkg.version, "0.0.4")

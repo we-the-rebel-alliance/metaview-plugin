@@ -42,8 +42,8 @@ export const SOURCE_ID = "metaview.conversations"
 export const SCOPE_KEYS = ["reports"] as const
 
 /** The two Metaview MCP tools this plugin reads, without the server prefix. */
-export const CONTEXT_TOOL = "get_user_context"
-export const SEARCH_TOOL = "search_conversations"
+const CONTEXT_TOOL = "get_user_context"
+const SEARCH_TOOL = "search_conversations"
 
 /** Metaview requires a rationale on every tool call. It names no person and no conversation. */
 const RATIONALE = "List the recruiting conversations this signed-in account may read for its own timeline."
@@ -52,11 +52,6 @@ const RATIONALE = "List the recruiting conversations this signed-in account may 
 const RAW_LIMIT = 50
 const MAX_PAGES = 10
 const MAX_SCOPE_REPORTS = 20
-
-/** The MCP server URL for one account. Metaview serves every alias at the same endpoint. */
-export function mcpServerUrl(): string {
-  return MCP_URL
-}
 
 /** What one provider call knows about its caller, as `register` gives a handler. */
 export interface ProviderCall {
@@ -72,12 +67,12 @@ export interface ProviderCall {
 export type ProviderHost = Pick<Plugin.Context, "tool" | "mcp">
 
 /** The signed-in account, as `get_user_context` names it. */
-export interface Identity {
+interface Identity {
   readonly owner: Owner
 }
 
 /** One page's inputs: the resolved account, the parsed request, the clock and the caller. */
-export interface PageRequest {
+interface PageRequest {
   readonly account: string
   readonly request: EventsListRequest
   readonly now: number
@@ -108,7 +103,7 @@ function text(value: unknown): string | undefined {
 }
 
 /** The data of a tool result: its structured output, or its text content parsed as JSON. */
-export function resultData(result: { readonly output?: unknown; readonly content?: unknown }): unknown {
+function resultData(result: { readonly output?: unknown; readonly content?: unknown }): unknown {
   if (plain(result.output) || Array.isArray(result.output)) return result.output
   const body =
     typeof result.output === "string"

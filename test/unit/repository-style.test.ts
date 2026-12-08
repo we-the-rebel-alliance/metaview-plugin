@@ -352,8 +352,14 @@ test("the Release is the reusable plugin release, pinned, with contents: write",
   assert.equal(published.uses, `${REUSABLE}/reusable-plugin-release.yml@${PIN}`)
   assert.deepEqual(published.permissions, { contents: "write" })
   assert.deepEqual(published.with, { runner: "boxd-public" })
-  // The reusable release writes bare-filename SHA256SUMS; the caller stages no files of its own.
-  assert.doesNotMatch(read(".github/workflows/release.yml"), /sha256sum|npm pack|gh release create/)
+  // The reusable release builds, verifies and publishes the files; the caller runs no release step of its own. Prose
+  // may name the verification, as the header does, so only the workflow's own jobs and steps are read.
+  const releaseText = read(".github/workflows/release.yml")
+  const steps = Object.values(release.jobs ?? {}).flatMap((entry) => entry?.steps ?? [])
+  assert.deepEqual(steps, [], "the caller runs no step of its own")
+  for (const line of releaseText.split("\n").filter((each) => !each.trimStart().startsWith("#"))) {
+    assert.doesNotMatch(line, /sha256sum|npm pack|gh release create/, line)
+  }
 })
 
 test("every relative link in the README and in docs/ resolves", () => {

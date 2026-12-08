@@ -29,12 +29,12 @@ function section(name: string): RegExp {
 }
 
 /** The packages a NOTICE does not name, in the order they were found. */
-export function missingNoticeSections(notice: string, packages: readonly string[]): string[] {
+function missingNoticeSections(notice: string, packages: readonly string[]): string[] {
   return packages.filter((name) => !section(name).test(notice))
 }
 
 /** A package's licence text, trimmed exactly as the NOTICE writes it. */
-export function licenseText(name: string): string {
+function licenseText(name: string): string {
   const directory = join(root, "node_modules", name)
   const file = readdirSync(directory).find((entry) => /^(licen[cs]e|copying)(\.|$)/i.test(entry))
   if (file === undefined) throw new Error(`${name} ships no licence file`)
@@ -42,7 +42,7 @@ export function licenseText(name: string): string {
 }
 
 /** Every package this bundle actually inlines, including packages inlined by a bundled dist. */
-export async function bundledPackages(): Promise<string[]> {
+async function bundledPackages(): Promise<string[]> {
   const result = await build({
     absWorkingDir: root,
     entryPoints: [{ in: join(root, "src", "index.ts"), out: "index" }],

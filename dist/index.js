@@ -20847,9 +20847,6 @@ var RATIONALE = "List the recruiting conversations this signed-in account may re
 var RAW_LIMIT = 50;
 var MAX_PAGES = 10;
 var MAX_SCOPE_REPORTS = 20;
-function mcpServerUrl() {
-  return MCP_URL;
-}
 var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var rowsOf = (value) => Array.isArray(value) ? value.filter(plain6) : plain6(value) ? [value] : [];
 function text4(value) {
@@ -21166,7 +21163,7 @@ function registerMcpAccounts(context, manifest2, options) {
   return registerAccounts(context, {
     manifest: manifest2,
     options,
-    server: () => ({ type: "remote", url: mcpServerUrl(), oauth: {} })
+    server: () => ({ type: "remote", url: MCP_URL, oauth: {} })
   });
 }
 
