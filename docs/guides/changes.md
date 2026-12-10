@@ -44,7 +44,7 @@ never infers one from a fit band, a score or an AI field.
 ## Permission rules
 
 Every method has an action, `metaview.<method>`, on a resource `<alias>:<operation>`; a rule for `work` never reaches
-`personal`'s tools. Metaview's tools are permitted per alias as `metaview_<tool>` for `default` and
+`personal`'s tools. Metaview's tools are permitted per alias as `metaview_<tool>` for the first account and
 `metaview-<alias>_<tool>` for the others. The generated rules are inserted after each agent's base allow, and `status`
 names any agent that lacks them.
 

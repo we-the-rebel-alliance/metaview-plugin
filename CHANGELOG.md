@@ -2,24 +2,7 @@
 
 ## Unreleased
 
-### Greenfield sweep
-
-No method, schema, source or action changes.
-
-- **Dead evidence:** `test/fixtures/provenance.json` is deleted. No test, script, kit or document read it; its one
-  claim, that the tool list was captured on 2.2.6, is already in `test/fixtures/live-tools.json` and in
-  `test/manifest.test.ts`, and the release gate it named does not exist. `test/fixtures/README.md` and
-  `docs/development/architecture.md` no longer point at it.
-- **Dead config:** `/reports/` is gone from `.gitignore`, and `reports` from the repository-style test's skip list. No
-  script or kit writes a `reports/` directory since the v0 rebuild; it was the old copied conformance report's folder.
-- **Dead export:** `src/accounts.ts` no longer declares its own `AccountsContext`; it imports the contract's type, so
-  there is one definition and no local copy.
-- **Docs true to the code:** the account prefix is described as `metaview_` for `default`, not "the first account", in
-  `docs/accounts.md`, `docs/configuration.md`, `docs/guides/changes.md` and the two skills; `docs/development/ci.md`
-  says Pages is on and the site is served, and `AGENTS.md` names `src/skills.ts` in the layout and the owner as the one
-  who cuts releases.
-
-### OpenCode 2.4.5 polish
+The OpenCode 2.4.5 polish: no method, schema, source or action changes.
 
 - **Docs and skills:** every hand-written host label names 2.4.5, not the 2.4.1 the plugin tested before. The
   `test/unit/docs.test.ts` gate now reads the tested release from the manifest and fails on any file that calls an
