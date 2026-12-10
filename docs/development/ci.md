@@ -34,8 +34,8 @@ The gate is the same one a person runs locally with `npm ci --ignore-scripts && 
   [Release](release.md).
 - `docs` runs on a push to `master`, or by hand. It builds the site with the pinned tools and publishes it to GitHub
   Pages through `actions/configure-pages`, `actions/upload-pages-artifact` and `actions/deploy-pages`, each pinned by
-  commit. Its deploy job carries the condition, so a manual run from another branch builds and stops. The master turns
-  Pages on; until then the site is not served.
+  commit. Its deploy job carries the condition, so a manual run from another branch builds and stops. Pages is on for
+  this repository, so a push to `master` serves the site at its `site_url`.
 
 ## Pull requests
 

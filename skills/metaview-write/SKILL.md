@@ -21,7 +21,7 @@ another's.
 The plugin's `access` setting decides. At `"all"` (the default) every tool runs without asking, and your sentence is the
 only notice the user gets. `"ask-changes"` asks before every non-read tool; `"read-only"` turns them off. A rule in the
 agent's own `permissions` wins for one tool, and the action carries the account's server prefix: `metaview_<tool>` for
-the first account, `metaview-work_<tool>` for `work`:
+the `default` account, `metaview-work_<tool>` for `work`:
 
 ```json
 { "action": "metaview-work_manage_candidate_sequence", "resource": "*", "effect": "ask" }
