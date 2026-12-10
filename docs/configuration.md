@@ -33,7 +33,7 @@ The options and their defaults, generated from `capabilities.options`.
 ## Narrow one tool
 
 A rule in an agent's own `permissions` wins for one action. Metaview's tools are permitted per alias, as
-`metaview_<tool>` for the first account and `metaview-<alias>_<tool>` for the others. The plugin's own methods are
+`metaview_<tool>` for `default` and `metaview-<alias>_<tool>` for the others. The plugin's own methods are
 `metaview.<method>`.
 
 ```json
