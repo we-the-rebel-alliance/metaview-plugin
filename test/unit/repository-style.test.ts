@@ -30,7 +30,7 @@ function pagesIn(directory: string): string[] {
 /** Every file in the repository, except the installed tree, the built site and the caches. */
 function filesIn(directory: string): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    if (["node_modules", "site", ".cache", ".git", "reports"].includes(entry.name)) return []
+    if (["node_modules", "site", ".cache", ".git"].includes(entry.name)) return []
     const path = join(directory, entry.name)
     if (entry.isDirectory()) return filesIn(path)
     return [relative(root, path)]
