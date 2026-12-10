@@ -36,7 +36,7 @@ or make a change.
 | `npm run docs` | regenerates the generated doc sections from the manifest |
 | `npm run fixtures` | rebuilds the fake Metaview server's recorded conformance fixture |
 | `npx plugin-kit record --account <alias>` | records and redacts a fixture from a real signed-in account |
-| `npx plugin-kit release <version>` | checks a release tag locally; the lead cuts releases, and agents never tag or publish |
+| `npx plugin-kit release <version>` | checks a release tag locally; the owner cuts releases, and agents never tag or publish |
 
 The tests use Node 24's own test runner. `npm run check` needs the built `dist/`, so it bundles before the kit runs.
 `test/host/skills.test.ts` starts the real 2.4.5 host and proves every `skills/*/SKILL.md` is registered.
@@ -49,6 +49,7 @@ src/accounts.ts           the mcp mechanism: one server per alias, through the c
 src/handlers/             one file per method: status, probe, events_list
 src/provider/             Metaview's two read tools, executed through OpenCode's tool domain
 src/manifest.ts           reads package.json capabilities and checks it with the contract
+src/skills.ts             reads skills/<name>/SKILL.md and registers each with the host
 test/                     unit tests, the fake Metaview server and the recorded fixture replay
 fixtures/conformance.json the recorded conformance answers the kit replays
 skills/                   metaview, metaview-candidate-brief, metaview-write
