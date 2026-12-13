@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Contract pin:** `plugin-contract` moves to `v0.5.0`, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, passing
+  `{ telemetry: { version } }` to `register(...)`.
+
 The OpenCode 2.4.5 polish: no method, schema, source or action changes.
 
 - **Docs and skills:** every hand-written host label names 2.4.5, not the 2.4.1 the plugin tested before. The
