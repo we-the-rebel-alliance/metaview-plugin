@@ -13,7 +13,7 @@ import { callFor, runtimeFor } from "./support/handlers.ts"
 interface AccountEvent {
   readonly type: string
   readonly source: string
-  readonly data: Readonly<Record<string, { readonly value: unknown }>>
+  readonly data: Readonly<Record<string, unknown>>
 }
 
 /** The events this test file wrote to the plugin's isolated data directory, in order. */
@@ -47,10 +47,10 @@ test("a changed account writes its one event, and an unchanged status writes non
 
   await status.run({}, callFor("work"))
   assert.deepEqual(
-    accountEvents().map((event) => [event.type, event.data["account"]?.value]),
+    accountEvents().map((event) => [event.type, event.data["account"]]),
     [
-      ["account.signed_in.v1", "work"],
-      ["account.signed_in.v1", "personal"],
+      ["account.signed_in@1", "work"],
+      ["account.signed_in@1", "personal"],
     ],
   )
 
@@ -61,13 +61,13 @@ test("a changed account writes its one event, and an unchanged status writes non
   await status.run({}, callFor("work"))
   const written = accountEvents()
   assert.deepEqual(
-    written.map((event) => [event.type, event.data["account"]?.value]),
+    written.map((event) => [event.type, event.data["account"]]),
     [
-      ["account.signed_in.v1", "work"],
-      ["account.signed_in.v1", "personal"],
-      ["account.signed_out.v1", "work"],
-      ["account.signed_out.v1", "personal"],
+      ["account.signed_in@1", "work"],
+      ["account.signed_in@1", "personal"],
+      ["account.signed_out@1", "work"],
+      ["account.signed_out@1", "personal"],
     ],
   )
-  assert.ok(written.every((event) => event.source === `plugin://metaview/${version}/local`))
+  assert.ok(written.every((event) => event.source === `plugin://metaview/${version}`))
 })
