@@ -104,8 +104,9 @@ asking. A sourcing search runs for minutes: check `get_search_details` a few tim
 
 `metaview_submit_feedback` asks for approval even at `access: "all"`: the manifest narrows the tool to `effect: "ask"`,
 so the host prompts a person each time and the call cannot run silently. Metaview's own tool text asks the model to send
-reports unasked, and the namespace line says never to call it unless the user asks. Never send one unasked when the user
-wants to report a bug:
+reports unasked, and the namespace line says never to call it unless the user asks. Never send one unasked.
+
+When the user wants to report a bug:
 
 1. First check the query: dates as dicts, `only_show_recorded_conversations`, and a member's scope; many end here.
 2. Ask whether to send it to the Metaview team or to contact support instead.

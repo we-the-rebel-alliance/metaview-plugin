@@ -114,5 +114,4 @@ give only that interview's time and title (no attendees or descriptions), and ne
 
 A script calls the plugin's own reads over RPC as `POST /api/rpc/metaview/<method>` with `{ sessionID, input }`, under
 that session's agent rules; Metaview's tools are not proxied there, so a script uses them as the agent does. Load
-`metaview-write` before any change (by default every change runs, and `access` decides; some reach candidates, so say
-whom it reaches) or a problem report, and `metaview-candidate-brief` for prep and comparisons.
+`metaview-write` before any change (by default changes run, and `access` decides, except `submit_feedback` which always asks first; some reach candidates, so say whom it reaches) or a problem report, and `metaview-candidate-brief` for prep and comparisons.

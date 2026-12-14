@@ -36,6 +36,7 @@ npm run check
 | `test/unit/lockfile.test.ts` | the contract's `git+https` pin and no `cross-spawn` inside GHSA-ghv9-86vm-4v8m |
 | `test/unit/notice.test.ts` | every package in the bundle has its heading and licence text in NOTICE |
 | `test/unit/skills.test.ts` | the frontmatter of every skill, every YAML block form and a malformed file's refusal |
+| `test/unit/policy.test.ts` | `submit_feedback` emits `effect: "ask"` at `all` and `ask-changes`, and `deny` at `read-only` |
 | `test/unit/repository-style.test.ts` | the README's sections and links, the docs site and its jobs, and no legacy word |
 
 ## Fixtures
