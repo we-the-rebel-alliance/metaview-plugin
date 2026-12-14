@@ -18,10 +18,11 @@ another's.
 
 ## What asks
 
-The plugin's `access` setting decides. At `"all"` (the default) every tool runs without asking, and your sentence is the
-only notice the user gets. `"ask-changes"` asks before every non-read tool; `"read-only"` turns them off. A rule in the
-agent's own `permissions` wins for one tool, and the action carries the account's server prefix: `metaview_<tool>` for
-the first account, `metaview-work_<tool>` for `work`:
+The plugin's `access` setting decides. At `"all"` (the default) every tool runs without asking, with one exception:
+`submit_feedback` carries `effect: "ask"` in the manifest, so a person approves it even at `"all"`.
+`"ask-changes"` asks before every non-read tool; `"read-only"` turns them off. A rule in the agent's own `permissions`
+wins for one tool, and the action carries the account's server prefix: `metaview_<tool>` for the first account,
+`metaview-work_<tool>` for `work`:
 
 ```json
 { "action": "metaview-work_manage_candidate_sequence", "resource": "*", "effect": "ask" }
@@ -101,8 +102,10 @@ asking. A sourcing search runs for minutes: check `get_search_details` a few tim
 
 ## Reporting a problem to Metaview
 
-`metaview_submit_feedback` is allowed like every other tool at `access: "all"`, and Metaview's own tool text asks the
-model to send reports unasked; the namespace line says never to call it unless the user asks. Never send one unasked.
+`metaview_submit_feedback` asks for approval even at `access: "all"`: the manifest narrows the tool to `effect: "ask"`,
+so the host prompts a person each time and the call cannot run silently. Metaview's own tool text asks the model to send
+reports unasked, and the namespace line says never to call it unless the user asks. Never send one unasked.
+
 When the user wants to report a bug:
 
 1. First check the query: dates as dicts, `only_show_recorded_conversations`, and a member's scope; many end here.

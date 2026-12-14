@@ -5,29 +5,31 @@ a GitHub-hosted runner, and every action is pinned by commit.
 
 ## The required check
 
-`ci` is the one required check, and it fails closed. The `plugin` job calls the organisation's reusable plugin CI,
-pinned to the commit the organisation reviewed. Its checks report as `plugin / check`, `plugin / docs`,
-`plugin / actionlint` and `plugin / install`, and its own aggregate as `plugin / ci`. The `brand` job runs the
-repository's own brand guard, and the `docs` job builds the site strictly. The top-level `ci` job needs `brand`, `docs`
-and `plugin`, runs with `if: always()`, and fails unless every result it needs succeeded. A failed or skipped job
-therefore fails `ci`, instead of skipping it green.
+`ci` is the one required check, and it fails closed. The `plugin` job calls the organisation's reusable plugin CI at
+`master` on OpenCode 2.5.1. Its checks report as `plugin / check`, `plugin / docs`, `plugin / actionlint` and
+`plugin / install`, and its own aggregate as `plugin / ci`. The `brand` job runs the repository's own brand guard, the
+`docs` job builds the site strictly, and `repo-check` calls the organisation's repository standards check. The top-level
+`ci` job needs `brand`, `docs`, `plugin` and `repo-check`, runs with `if: always()`, and fails unless every result it
+needs succeeded. A failed or skipped job therefore fails `ci`, instead of skipping it green.
 
 | Check | Runs |
 |---|---|
 | `plugin / check` | the whole gate: lint, typecheck, the bundle and the committed-dist freshness check, the tests, conformance, docs drift and the forbidden scan |
 | `plugin / docs` | `mkdocs build --strict` with the pinned requirements in `docs/requirements.txt` |
 | `plugin / actionlint` | actionlint 1.7.12 over every workflow, with the org's runner labels |
-| `plugin / install` | installs OpenCode 2.4.5 and the pushed commit as a plugin, then proves the package carries `dist/index.js` |
+| `plugin / install` | installs OpenCode 2.5.1 and the pushed commit as a plugin, then proves the package carries `dist/index.js` |
 | `brand` | `bash scripts/check-brand.sh --self-test` fails on a planted name, then the guard passes the tree |
 | `docs` | `mkdocs build --strict` with the pinned requirements in `docs/requirements.txt`, then the built-site check: the OpenMono and Inter faces, both licences, `--md-code-font: "OpenMono"`, `--md-text-font: "Inter"`, and no font host in any built file |
-| `ci` | the aggregate required check; it needs `brand`, `docs` and `plugin`, and fails unless every one succeeded |
+| `repo-check` | the organisation's repository standard at `master`: the README's managed header and sections, the AGENTS.md baseline and its budget, CODEOWNERS, the font pins, the workflow pins and the house style |
+| `ci` | the aggregate required check; it needs `brand`, `docs`, `plugin` and `repo-check`, and fails unless every one succeeded |
 
 The gate is the same one a person runs locally with `npm ci --ignore-scripts && npm run check`; see
 [Testing](testing.md).
 
 ## The other workflows
 
-- `release` runs on a tag `v*`. It calls the organisation's reusable plugin release, pinned to the same commit. The
+- `release` runs on a tag `v*`. It calls the organisation's reusable plugin release, pinned to the reviewed commit
+  `df619fa03ec7fcd69cf0c415170edc204c6418b9`. The
   reusable checks that the tag is on `master` and names `package.json`'s version, writes the conformance report from the
   committed `dist/`, packs the tarball, writes bare-name `SHA256SUMS` and checks the files against the sums, then creates
   a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. See

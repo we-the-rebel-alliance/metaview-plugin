@@ -13,6 +13,7 @@ import { callFor, runtimeFor } from "./support/handlers.ts"
 interface AccountEvent {
   readonly type: string
   readonly source: string
+  readonly traceparent?: string
   readonly data: Readonly<Record<string, unknown>>
 }
 
@@ -70,4 +71,8 @@ test("a changed account writes its one event, and an unchanged status writes non
     ],
   )
   assert.ok(written.every((event) => event.source === `plugin://metaview/${version}`))
+  assert.ok(
+    written.every((event) => event.traceparent === callFor("work").traceparent),
+    "an account event does not continue the call's trace",
+  )
 })

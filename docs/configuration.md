@@ -27,7 +27,7 @@ The options and their defaults, generated from `capabilities.options`.
   `read-only` refuses one. It applies to the plugin's methods and to Metaview's pass-through tools.
 - `accounts` is one profile per alias. Metaview decides the workspace at sign-in, so a profile has no fields; the alias
   is the name the MCP server and the permission resource use.
-- `allowUntestedHost` starts the plugin outside `>=2.4.1 <2.5.0`. Leave it `false`: the plugin refuses an untested host
+- `allowUntestedHost` starts the plugin outside `>=2.4.5 <2.6.0`. Leave it `false`: the plugin refuses an untested host
   with `HOST_UNTESTED` and a next step.
 
 ## Narrow one tool

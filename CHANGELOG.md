@@ -1,23 +1,33 @@
 # Changelog
 
-## Unreleased
+## 0.0.5 (2026-12-14)
 
-- **Contract pin:** `plugin-contract` moves to `v0.5.0`, commit `998140ecede77730e394dbde4dbdbc5fdb253557`, passing
-  `{ telemetry: { version } }` to `register(...)`.
+Moves the plugin to OpenCode 2.5.1 and plugin-contract v0.6.0, applies the organisation's repository standards, and
+makes `submit_feedback` ask before it can run. No other manifest method changes.
 
-The OpenCode 2.4.5 polish: no method, schema, source or action changes.
+- **OpenCode 2.5.1.** `@opencode/plugin` and `@opencode/sdk` move from 2.4.5 to 2.5.1, and
+  `capabilities.plugin.host` becomes `>=2.4.5 <2.6.0` with `tested: ["2.5.1"]`. The host tests, the pack check and the
+  recorded status answer follow.
+- **`submit_feedback` asks first (decision 0060, phase 0).** The pass-through method carries `effect: "ask"`, so
+  `rulesFor(manifest, "all", aliases)` emits `ask` for `metaview_submit_feedback` and every alias's action. The tool
+  therefore cannot run silently at `access: "all"`: a person approves it each time. `test/unit/policy.test.ts` proves
+  the rule and the evaluated effect at every access level.
+- **`plugin-contract` 0.6.0.** The pin moves from the tag `v0.5.0` to the tag `v0.6.0`, which names the commit
+  `b3af392c48abf670a85706b13230af0db119d63e`, and `NOTICE` names the new version. `register(...)` receives
+  `{ telemetry: { version } }`, and the status recorder passes `call.traceparent` and `call.tracestate` into
+  `accountTelemetry.record`, so an account event continues the call's W3C trace.
+- **The organisation's reusable workflows.** `ci.yml` calls `reusable-plugin-ci.yml` at `master` with
+  `opencode-version: "2.5.1"` and adds the `repo-check` job, which calls `reusable-repository-check.yml` at `master`
+  with `kind: plugin`; the required `ci` check needs it too. `release.yml` pins
+  `df619fa03ec7fcd69cf0c415170edc204c6418b9`.
+- **House style (decision 0058).** `LICENSE` names `we-the-rebel-alliance` as the copyright holder, `AGENTS.md` stays
+  inside its line budget with no stale release literal, and the README carries the managed header. The install pins are
+  `#v0.0.5`.
 
-- **Docs and skills:** every hand-written host label names 2.4.5, not the 2.4.1 the plugin tested before. The
-  `test/unit/docs.test.ts` gate now reads the tested release from the manifest and fails on any file that calls an
-  untested release the host this repository tests, so the labels cannot drift again.
-- **Dead code:** `MCP_URL` is the one endpoint string, used directly instead of through a one-line `mcpServerUrl()`
-  wrapper; exports with no reader outside their own file are internal now; the fake server drops an unused alias and
-  the option that selected it.
-- **Dead docs:** `docs/automations.md` describes the page the handlers answer, and the test tables in
-  `docs/development/testing.md` and `AGENTS.md` name the host and account-event suites that exist.
-- **Release:** the `release.yml` header states the `sha256sum -c SHA256SUMS` check the reusable release runs before it
-  publishes, so the organisation's repository check reads the workflow as verified.
-- **Dashes:** the `src/index.ts` header writes "doors 1 to 3", not an en dash.
+- **Since 0.0.4.** The dead-code sweep made `MCP_URL` the one endpoint string and internalised exports with no outside
+  reader; `docs/automations.md` describes the page the handlers answer; the `release.yml` header states the
+  `sha256sum -c SHA256SUMS` check; the `src/index.ts` header writes "doors 1 to 3"; and `test/unit/docs.test.ts` reads
+  the tested release from the manifest, so a host label cannot drift.
 
 ## [0.0.4] (2026-12-08)
 

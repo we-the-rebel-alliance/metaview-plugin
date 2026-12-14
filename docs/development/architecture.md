@@ -21,7 +21,7 @@ registration, for the plugin's skills.
 ## The call path
 
 1. OpenCode loads `dist/index.js` through the package's `./server` export and calls `setup(ctx)`.
-2. `assertHost` refuses an OpenCode release outside `>=2.4.1 <2.5.0`, unless `allowUntestedHost` is set.
+2. `assertHost` refuses an OpenCode release outside `>=2.4.5 <2.6.0`, unless `allowUntestedHost` is set.
 3. `src/accounts.ts` adds one MCP server per alias through `ctx.mcp.transform`, named `metaview` or
    `metaview-<alias>`, all at Metaview's one endpoint.
 4. `register` checks the handler table against `capabilities.methods`, resolves the accounts from the options,
@@ -47,9 +47,9 @@ the cursor; the plugin binds it to the plugin, source, account and scope and ref
 ## Recorded evidence
 
 `test/fixtures/live-tools.json` is the tool list OpenCode showed for Metaview's server on 2026-11-14. It is recorded
-evidence for the 68 pass-through tool names and their input schemas, not a test matrix; T1 runs on 2.4.5.
+evidence for the 68 pass-through tool names and their input schemas, not a test matrix; T1 runs on 2.5.1.
 `test/fixtures/provenance.json` records the capture and the historical capture host; the plugin supports and tests
-2.4.5 only.
+2.5.1 only.
 
 ## OpenCode APIs
 

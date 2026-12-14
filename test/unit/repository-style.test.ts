@@ -37,12 +37,14 @@ function filesIn(directory: string): string[] {
   })
 }
 
-/** The text outside fenced code blocks, HTML comments and inline code. */
+/** The text outside fenced code blocks, HTML comments, inline code and fragment links. */
 function prose(text: string): string {
   return text
     .replace(/(```|~~~).*?\1/gs, "")
     .replace(/<!--.*?-->/gs, "")
     .replace(/`[^`\n]*`/g, "")
+    // A fragment link is a target inside this page, not prose: `#30-second-start` is not an issue number.
+    .replace(/\]\(#[^)]*\)/g, "]")
 }
 
 const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
@@ -85,9 +87,10 @@ const HISTORY: readonly (readonly [RegExp, string])[] = [
 ]
 const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md", "package.json"]
 
-/** The organisation's reusable workflows, and the commit the organisation reviewed. */
+/** The organisation's reusable workflows, and the commit the organisation reviewed for the release. */
 const REUSABLE = "we-the-rebel-alliance/.github/.github/workflows"
-const PIN = "9845d9676dc7424f09171cec82ebefa97e77b88a"
+const RELEASE_PIN = "df619fa03ec7fcd69cf0c415170edc204c6418b9"
+const CONTRACT_COMMIT = "b3af392c48abf670a85706b13230af0db119d63e"
 
 interface Job {
   readonly name?: string
@@ -295,8 +298,8 @@ test("the ci workflow calls the reusable plugin CI and the required ci check nee
   const plugin = job(ci, "plugin")
   // A called workflow's checks report as `<caller> / <callee>`, so the caller must not be named ci.
   assert.notEqual(plugin.name, "ci")
-  assert.equal(plugin.uses, `${REUSABLE}/reusable-plugin-ci.yml@${PIN}`)
-  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true })
+  assert.equal(plugin.uses, `${REUSABLE}/reusable-plugin-ci.yml@master`)
+  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true, "opencode-version": "2.5.1" })
 
   const brand = job(ci, "brand")
   assert.equal(brand["runs-on"], "boxd-public")
@@ -312,7 +315,7 @@ test("the ci workflow calls the reusable plugin CI and the required ci check nee
   assert.ok(builtSite?.run?.includes("font''source"))
 
   const aggregate = job(ci, "ci")
-  assert.deepEqual(needsOf(aggregate), ["brand", "docs", "plugin"])
+  assert.deepEqual(needsOf(aggregate), ["brand", "docs", "plugin", "repo-check"])
   // Without this condition a failed needed job skips ci, and a skipped required check passes.
   assert.equal(aggregate.if, "always()")
   assert.equal(aggregate["runs-on"], "boxd-public")
@@ -320,6 +323,38 @@ test("the ci workflow calls the reusable plugin CI and the required ci check nee
   assert.match(text, /needs\.\*\.result/)
   assert.match(text, /"\$result" != "success"/)
   assert.match(text, /exit 1/)
+})
+
+test("the CI calls the organisation's repository standards check, and the required check needs it", () => {
+  const ci = workflow(".github/workflows/ci.yml")
+  const standards = job(ci, "repo-check")
+  assert.equal(standards.uses, `${REUSABLE}/reusable-repository-check.yml@master`, "ci.yml does not call the repository standard at master")
+  assert.deepEqual(standards.with, { runner: "boxd-public", kind: "plugin" })
+  assert.ok(needsOf(job(ci, "ci")).includes("repo-check"), "the required check does not need repo-check")
+})
+
+test("the repository names the release it carries: the package, the contract and the host it runs on", () => {
+  const pkg = JSON.parse(read("package.json")) as {
+    readonly version: string
+    readonly devDependencies?: Readonly<Record<string, string>>
+    readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
+  }
+  assert.equal(pkg.version, "0.0.5")
+  assert.equal(
+    pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"],
+    "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
+    "package.json does not pin plugin-contract v0.6.0",
+  )
+  assert.equal(pkg.devDependencies?.["@opencode/plugin"], "2.5.1")
+  assert.equal(pkg.devDependencies?.["@opencode/sdk"], "2.5.1")
+  const lock = JSON.parse(read("package-lock.json")) as {
+    readonly packages?: Readonly<Record<string, { readonly resolved?: string }>>
+  }
+  assert.ok(
+    lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]?.resolved?.includes(CONTRACT_COMMIT),
+    "package-lock.json does not resolve plugin-contract to the v0.6.0 commit",
+  )
+  assert.deepEqual(pkg.capabilities.plugin.host, { opencode: ">=2.4.5 <2.6.0", tested: ["2.5.1"] })
 })
 
 test("the docs workflow publishes to Pages with pinned actions, from master only", () => {
@@ -349,7 +384,7 @@ test("the Release is the reusable plugin release, pinned, with contents: write",
   assert.deepEqual(release.permissions, { contents: "read" })
 
   const published = job(release, "release")
-  assert.equal(published.uses, `${REUSABLE}/reusable-plugin-release.yml@${PIN}`)
+  assert.equal(published.uses, `${REUSABLE}/reusable-plugin-release.yml@${RELEASE_PIN}`)
   assert.deepEqual(published.permissions, { contents: "write" })
   assert.deepEqual(published.with, { runner: "boxd-public" })
   // The reusable release builds, verifies and publishes the files; the caller runs no release step of its own. Prose

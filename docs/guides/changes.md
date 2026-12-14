@@ -25,7 +25,7 @@ workspace's own limits and permissions.
 
 | Level | Reads | Changes |
 |---|---|---|
-| `all` (default) | run | run |
+| `all` (default) | run | run (`submit_feedback` asks first) |
 | `ask-changes` | run | ask first |
 | `read-only` | run | are off |
 
