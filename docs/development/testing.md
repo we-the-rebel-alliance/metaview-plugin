@@ -28,7 +28,7 @@ npm run check
 | `test/fixture.test.ts` | every recorded conformance answer replays through the handlers without drift |
 | `test/manifest.test.ts` | the package name, the 71-method table by class, the 68 pass-through tools against the recorded tool list, the source and the handler table |
 | `test/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
-| `test/host/skills.test.ts` | every `skills/*/SKILL.md` is registered, and every alias's server, on the real OpenCode 2.4.5 host |
+| `test/host/skills.test.ts` | every `skills/*/SKILL.md` is registered, and every alias's server, on the real OpenCode 2.5.1 host |
 | `test/host/events.test.ts` | `events_list` answers over the RPC door, past the page schema's pattern keywords |
 | `test/account-events.test.ts` | a changed account writes its one event and an unchanged status writes none |
 | `test/pack/pack.test.ts` | the packed tarball's files, an install with scripts disabled and the server entry it exports |
@@ -51,7 +51,7 @@ record` redacts credentials, emails, phone numbers and home directories before i
 ## The contract pin
 
 `package.json` pins the contract to the release tag
-`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.5.0`, and moves the pin with the contract's
+`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0`, and moves the pin with the contract's
 release. Never copy a contract module into this repository.
 
 The committed `package-lock.json` records the contract's repository over `git+https`, so a fresh `npm ci` needs no SSH

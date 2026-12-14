@@ -14,8 +14,8 @@ npm run check
 
 `npm run check` runs the lint, typecheck, bundle, tests, `plugin-kit check` and `plugin-kit docs --check`. It needs
 Node 24. The tests use Node's own test runner. CI runs the same gate and builds the docs site through the organisation's
-reusable plugin CI in the `plugin` job, with the repository's own `brand` and `docs` jobs beside it; the required `ci`
-check needs `brand`, `docs` and `plugin`.
+reusable plugin CI in the `plugin` job, with the repository's own `brand` and `docs` jobs beside it and the
+organisation's `repo-check` job; the required `ci` check needs all four.
 
 ## The docs site
 
@@ -49,7 +49,7 @@ link and the repository style's legacy words.
 A consumer installs a released tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.4
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.5
 ```
 
 ## Report a problem

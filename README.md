@@ -1,9 +1,39 @@
 # Metaview plugin for OpenCode
 
+<!-- header:start -->
+<!-- header:meta {"title":"Metaview","tagline_1":"Metaview recruiting in OpenCode.","tagline_2":"Interviews, transcripts, scorecards and sourcing.","strip":"plugin-contract \u00b7 MCP \u00b7 OpenMono docs","licence":"MIT","lang":"TypeScript","has_release":true} -->
+
+<div align="center">
+
 [![ci](https://github.com/we-the-rebel-alliance/metaview-plugin/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/we-the-rebel-alliance/metaview-plugin/actions/workflows/ci.yml)
-[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg?logo=materialformkdocs&logoColor=white)](https://we-the-rebel-alliance.github.io/metaview-plugin/)
-[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/metaview-plugin?label=release&logo=github)](https://github.com/we-the-rebel-alliance/metaview-plugin/releases/latest)
-[![licence: MIT](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+[![docs](https://img.shields.io/badge/docs-mkdocs%20material-blue.svg)](https://we-the-rebel-alliance.github.io/metaview-plugin/)
+[![release](https://img.shields.io/github/v/release/we-the-rebel-alliance/metaview-plugin?include_prereleases&label=release&logo=github)](https://github.com/we-the-rebel-alliance/metaview-plugin/releases)
+[![licence](https://img.shields.io/badge/licence-MIT-yellow.svg)](LICENSE)
+[![runtime](https://img.shields.io/badge/runtime-TypeScript-orange.svg)](#development)
+
+</div>
+
+```text
+ __  __      _              _
+|  \/  | ___| |_ __ ___   _(_) _____      __
+| |\/| |/ _ \ __/ _` \ \ / / |/ _ \ \ /\ / /
+| |  | |  __/ || (_| |\ V /| |  __/\ V  V /
+|_|  |_|\___|\__\__,_| \_/ |_|\___| \_/\_/
+
+   Metaview recruiting in OpenCode.
+   Interviews, transcripts, scorecards and sourcing.
+```
+
+<div align="center">
+
+**Metaview recruiting in OpenCode. Interviews, transcripts, scorecards and sourcing.**
+plugin-contract · MCP · OpenMono docs
+
+[Docs](https://we-the-rebel-alliance.github.io/metaview-plugin/) · [Quickstart](#30-second-start) · [Contract](docs/reference/contract.md) · [Development](#development) · [Security](https://github.com/we-the-rebel-alliance/metaview-plugin/security/policy)
+
+</div>
+
+<!-- header:end -->
 
 Metaview is the recruiting interview product: interviews, transcripts, AI notes, candidates, screening, sourcing, job
 posts and reports. This plugin connects OpenCode to Metaview through Metaview's own MCP server, so an agent can find
@@ -38,9 +68,9 @@ the status of every account.
   session alone, not an MCP server or a client library for other software to import.
 - **Publishes:** a GitHub Release for each `v<version>` tag with the packed plugin tarball (manifest capabilities
   version 1, on plugin-contract v0), its conformance report (plugin-contract v0) and `SHA256SUMS`; nothing to npm.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.5.0, pinned in `package-lock.json` at commit
-  `998140ecede77730e394dbde4dbdbc5fdb253557`; OpenCode's `@opencode/plugin` 2.4.5 host API, pinned exactly in
-  `devDependencies`, with hosts from 2.4.1 to below 2.5.0 accepted and 2.4.5 tested; and Metaview's MCP server at
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.6.0, pinned in `package-lock.json` at commit
+  `b3af392c48abf670a85706b13230af0db119d63e`; OpenCode's `@opencode/plugin` 2.5.1 host API, pinned exactly in
+  `devDependencies`, with hosts from 2.4.5 to below 2.6.0 accepted and 2.5.1 tested; and Metaview's MCP server at
   `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
   its curated plugin pin. `deploy` does not run it.
@@ -64,11 +94,11 @@ the status of every account.
 
 ## 30-second start
 
-OpenCode `>=2.4.1 <2.5.0`, tested on 2.4.5 only, and a Metaview workspace with MCP integration turned on by an admin.
+OpenCode `>=2.4.5 <2.6.0`, tested on 2.5.1 only, and a Metaview workspace with MCP integration turned on by an admin.
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.4
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.5
 opencode reload
 
 # open OpenCode, run /connect and choose metaview, then ask:
@@ -205,7 +235,7 @@ None.
 | `SCHEMA_VIOLATION` | an answer does not keep the contract's shape |
 | `PERMISSION_DENIED` | the person's grant does not cover the call, or the person declined the change |
 | `PLAN_INVALID` | the plan is missing, or belongs to another method |
-| `PLAN_USED` | the plan was already used by an earlier commit |
+| `PLAN_USED` | the plan is already in flight or failed after starting |
 | `GRANT_INVALID` | the action grant did not verify, or was already spent |
 | `HOST_UNTESTED` | OpenCode is outside the plugin's tested range |
 | `OPTIONS_INVALID` | the plugin's options do not match their schema |
@@ -227,9 +257,9 @@ python3 -m venv .cache/docs-venv
 
 `npm run check` runs the same code gate as CI: lint, typecheck, the bundle, the tests, `plugin-kit check` and
 `plugin-kit docs --check`. The reusable plugin CI's `plugin / docs` check builds this site with `mkdocs build --strict`,
-and the required `ci` check needs `brand`, `docs` and `plugin` and fails unless every check it reports succeeded, so a
-site that does not build cannot merge, and neither can one that names a product brand. `.cache` is outside the tree
-`plugin-kit check` scans, and Git ignores it.
+and the required `ci` check needs `brand`, `docs`, `plugin` and `repo-check` and fails unless every check it reports
+succeeded, so a site that does not build cannot merge, and neither can one that names a product brand or falls short of
+the organisation's repository standard. `.cache` is outside the tree `plugin-kit check` scans, and Git ignores it.
 [CONTRIBUTING.md](CONTRIBUTING.md) has the pull request rules, the manifest-first order for a new capability and the
 release steps.
 
@@ -240,7 +270,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.4`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.5`; a later release pins its own tag.
 
 ## Licence
 

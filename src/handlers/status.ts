@@ -44,7 +44,10 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
         }
       }
       const statuses = accountStatuses(runtime.accounts, signals)
-      accountEvents.record(statuses)
+      accountEvents.record(statuses, {
+        traceparent: call.traceparent,
+        ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
+      })
       return statusAnswer({
         manifest,
         version: runtime.version,
