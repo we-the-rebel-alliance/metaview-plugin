@@ -68,8 +68,8 @@ the status of every account.
   session alone, not an MCP server or a client library for other software to import.
 - **Publishes:** a GitHub Release for each `v<version>` tag with the packed plugin tarball (manifest capabilities
   version 1, on plugin-contract v0), its conformance report (plugin-contract v0) and `SHA256SUMS`; nothing to npm.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.6.0, pinned in `package-lock.json` at commit
-  `b3af392c48abf670a85706b13230af0db119d63e`; OpenCode's `@opencode/plugin` 2.5.1 host API, pinned exactly in
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.8.0, pinned in `package-lock.json` at commit
+  `97fdf34a7deb0aebacf364b94174312a9ed41eff`; OpenCode's `@opencode/plugin` 2.5.1 host API, pinned exactly in
   `devDependencies`, with hosts from 2.4.5 to below 2.6.0 accepted and 2.5.1 tested; and Metaview's MCP server at
   `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
@@ -128,6 +128,7 @@ The site is at **https://we-the-rebel-alliance.github.io/metaview-plugin/**.
 | Method | Class | Accounts | Operations |
 |---|---|---|---|
 | `status` | read | none | none |
+| `accounts_list` | read | none | none |
 | `probe` | read | optional | `get_user_context` |
 | `events_list` | read | optional | `get_user_context`, `search_conversations` |
 | `mcp:fetch_candidates` | read | none | `fetch_candidates` |

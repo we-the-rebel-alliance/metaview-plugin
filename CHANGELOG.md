@@ -12,6 +12,10 @@ makes `submit_feedback` ask before it can run. No other manifest method changes.
   `rulesFor(manifest, "all", aliases)` emits `ask` for `metaview_submit_feedback` and every alias's action. The tool
   therefore cannot run silently at `access: "all"`: a person approves it each time. `test/unit/policy.test.ts` proves
   the rule and the evaluated effect at every access level.
+- **Multi-account reconciliation & `plugin-contract` 0.8.0.** Updates the contract pin to `v0.8.0`
+  (`97fdf34a7deb0aebacf364b94174312a9ed41eff`), adds explicit `"accounts": "none"` on all 68 `mcp:*` pass-through
+  methods, adds `accounts_list` (`accounts: "none"`) returning every configured alias with its server, non-secret label
+  and `active` state without mutating active credentials, and wires per-alias `revoke` cleanup and disconnect watching.
 - **`plugin-contract` 0.6.0.** The pin moves from the tag `v0.5.0` to the tag `v0.6.0`, which names the commit
   `b3af392c48abf670a85706b13230af0db119d63e`, and `NOTICE` names the new version. `register(...)` receives
   `{ telemetry: { version } }`, and the status recorder passes `call.traceparent` and `call.tracestate` into

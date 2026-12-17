@@ -189,14 +189,14 @@ test("each account's MCP server is registered with the real OpenCode 2.5.1 host"
   }
 })
 
-test("the real host registers the plugin's three methods and no vendor tool as its own", { timeout: 120_000 }, async () => {
+test("the real host registers the plugin's four methods and no vendor tool as its own", { timeout: 120_000 }, async () => {
   const run = await createHost({ directory: root, version: "2.5.1", pluginId: "metaview" })
   try {
     assert.deepEqual(
       run.tools.map((tool) => tool.permission).sort(),
-      ["metaview.events_list", "metaview.probe", "metaview.status"],
+      ["metaview.accounts_list", "metaview.events_list", "metaview.probe", "metaview.status"],
     )
-    assert.deepEqual([...(run.rpc?.methods ?? [])].sort(), ["events_list", "probe", "status"])
+    assert.deepEqual([...(run.rpc?.methods ?? [])].sort(), ["accounts_list", "events_list", "probe", "status"])
   } finally {
     await run.close()
   }

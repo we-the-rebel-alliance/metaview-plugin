@@ -6,6 +6,8 @@
  */
 import type { AccountProfile } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { HandlerTable } from "@we-the-rebel-alliance/plugin-contract/register"
+import type { AccountListEntry } from "../accounts.ts"
+import { accountsHandler } from "./accounts.ts"
 import { eventsListHandler } from "./events-list.ts"
 import { probeHandler } from "./probe.ts"
 import { statusHandler } from "./status.ts"
@@ -24,6 +26,8 @@ export interface HandlerRuntime {
   /** What registering the MCP servers or loading a skill could not do, for `status`. */
   readonly problems: readonly string[]
   readonly provider: Provider
+  /** Optional non-secret connection details reader for `accounts_list`. */
+  readonly accountDetails?: ((alias: string) => Promise<AccountListEntry>) | undefined
   /** The clock a page's `asOf` is stamped with; tests pass a fixed one. */
   readonly clock: () => number
 }
@@ -32,6 +36,7 @@ export interface HandlerRuntime {
 export function handlersFor(runtime: HandlerRuntime): HandlerTable {
   return {
     status: statusHandler(runtime),
+    accounts_list: accountsHandler(runtime),
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
   }

@@ -37,3 +37,5 @@ silent restart.
 
 `status` lists every alias in the order the options name them, with `ready`, `needs_sign_in` or `error`. A failure's
 reason is one line of at most 160 characters, with query values, bearer credentials and token-shaped words replaced.
+`accounts_list` returns every configured alias with its server, non-secret label and `active` state without mutating
+active credentials; disconnecting or revoking one alias affects only that alias.
