@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
+import { accountsOf, resolveAccount } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { manifest } from "../src/manifest.ts"
 import { registerMcpAccounts, type AccountsContext } from "../src/accounts.ts"
 
@@ -30,6 +31,7 @@ test("the mcp mechanism registers one Metaview server per alias, named for the a
   assert.deepEqual(servers.get("metaview-work"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {} })
   assert.deepEqual(servers.get("metaview-personal"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {} })
   assert.deepEqual(registration.problems, [])
+  await registration.dispose()
 })
 
 test("with no accounts option the plugin has one default server", async () => {
@@ -37,6 +39,103 @@ test("with no accounts option the plugin has one default server", async () => {
   const registration = await registerMcpAccounts(fake, manifest, {})
   assert.deepEqual(registration.accounts.map((account) => account.name), ["metaview"])
   assert.deepEqual(servers.get("metaview"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {} })
+  await registration.dispose()
+})
+
+test("registers, resolves and revokes default, work and personal independently", async () => {
+  const { fake, servers } = context()
+  const revoked: string[] = []
+  const options = { accounts: { default: {}, work: {}, personal: {} } }
+  const registration = await registerMcpAccounts(fake, manifest, options, {
+    onRevoke: (alias) => {
+      revoked.push(alias)
+    },
+  })
+  assert.deepEqual([...servers.keys()], ["metaview", "metaview-work", "metaview-personal"])
+  const plan = accountsOf(manifest, options)
+  assert.equal(plan.ok, true)
+  if (plan.ok) {
+    assert.deepEqual(resolveAccount(plan.value.accounts, { account: "default" }), { ok: true, alias: "default" })
+    assert.deepEqual(resolveAccount(plan.value.accounts, { account: "work" }), { ok: true, alias: "work" })
+    assert.deepEqual(resolveAccount(plan.value.accounts, { account: "personal" }), { ok: true, alias: "personal" })
+  }
+  await registration.revoke("work")
+  await registration.revoke("unknown")
+  assert.deepEqual(revoked, ["work"])
+  await registration.dispose()
+})
+
+test("disconnecting one alias via event stream revokes only that alias", async () => {
+  const servers = new Map<string, unknown>()
+  const states: Record<"default" | "work" | "personal", "connected" | "needs_auth"> = {
+    default: "connected",
+    work: "connected",
+    personal: "connected",
+  }
+  const activeCreds: Record<string, { type: "credential"; id: string; label: string } | undefined> = {
+    mcp_default: { type: "credential", id: "cred_default", label: "Default User" },
+    mcp_work: { type: "credential", id: "cred_work", label: "Work User" },
+    mcp_personal: { type: "credential", id: "cred_personal", label: "Personal User" },
+  }
+  let emitEvent: ((event: unknown) => void) | undefined
+  let closeEvents: (() => void) | undefined
+  const fake: AccountsContext = {
+    integration: {
+      transform: async () => undefined,
+      connection: {
+        active: async (integrationID) => activeCreds[integrationID],
+      },
+    },
+    mcp: {
+      transform: async (callback) => {
+        callback({ set: (name: string, config: unknown) => void servers.set(name, config) })
+        return { dispose: async () => undefined }
+      },
+      list: async () => ({
+        data: [
+          { name: "metaview", status: { status: states.default }, integrationID: "mcp_default" },
+          { name: "metaview-work", status: { status: states.work }, integrationID: "mcp_work" },
+          { name: "metaview-personal", status: { status: states.personal }, integrationID: "mcp_personal" },
+        ],
+      }),
+    },
+    event: {
+      subscribe: ({ signal }) => ({
+        async *[Symbol.asyncIterator]() {
+          while (signal?.aborted !== true) {
+            const next = await new Promise<unknown | undefined>((resolve) => {
+              emitEvent = resolve
+              closeEvents = () => resolve(undefined)
+              signal?.addEventListener("abort", () => resolve(undefined), { once: true })
+            })
+            if (next === undefined) break
+            yield next
+          }
+        },
+      }),
+    },
+  }
+
+  const revoked: string[] = []
+  const reg = await registerMcpAccounts(
+    fake,
+    manifest,
+    { accounts: { default: {}, work: {}, personal: {} } },
+    {
+      onRevoke: (alias) => {
+        revoked.push(alias)
+      },
+    },
+  )
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  states.work = "needs_auth"
+  activeCreds.mcp_work = undefined
+  emitEvent?.({ type: "mcp.status.changed", data: { server: "metaview-work" } })
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  closeEvents?.()
+  await reg.dispose()
+
+  assert.deepEqual(revoked, ["work"])
 })
 
 test("a bad alias is reported and registers no server", async () => {
@@ -44,4 +143,5 @@ test("a bad alias is reported and registers no server", async () => {
   const registration = await registerMcpAccounts(fake, manifest, { accounts: { Work: {} } })
   assert.ok(registration.problems.length > 0)
   assert.equal(servers.size, 0)
+  await registration.dispose()
 })

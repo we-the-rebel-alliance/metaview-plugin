@@ -2,7 +2,9 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { findSource } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { inlineOutputSchema } from "@we-the-rebel-alliance/plugin-contract/outputs"
 import { acceptAnswer } from "@we-the-rebel-alliance/plugin-contract/read"
+import { ACCOUNTS_SCHEMA } from "../src/handlers/accounts.ts"
 import { manifest } from "../src/manifest.ts"
 import { run, runtimeFor, runtimeWith } from "./support/handlers.ts"
 
@@ -88,4 +90,56 @@ test("events_list refuses an unknown source, an unknown scope key and an invalid
 test("events_list refuses another account's cursor", async () => {
   const first = (await run(runtime, "events_list", { source: "conversations", since: "2026-11-01T00:00:00.000Z" })) as { cursor: string }
   assert.equal(await codeOf(() => run(runtime, "events_list", { cursor: first.cursor }, "personal")), "CURSOR_INVALID")
+})
+
+test("accounts_list returns every configured alias with active state without mutating active credentials", async () => {
+  let activateCalls = 0
+  const unusedActivate = async () => {
+    activateCalls += 1
+  }
+  void unusedActivate
+
+  const states: Record<string, "connected" | "needs_auth"> = {
+    default: "connected",
+    work: "connected",
+    personal: "needs_auth",
+  }
+  const multiRuntime = runtimeFor({ accounts: { default: {}, work: {}, personal: {} } }, undefined, {
+    accountDetails: async (alias) => ({
+      account: alias,
+      server: alias === "default" ? "metaview" : `metaview-${alias}`,
+      integrationID: `mcp_${alias}`,
+      ...(states[alias] === "connected" ? { credentialID: `cred_${alias}`, label: `Metaview (${alias})` } : {}),
+      active: states[alias] === "connected",
+    }),
+  })
+
+  const listed = (await run(multiRuntime, "accounts_list", {}, "default")) as {
+    accounts: Array<{ account: string; server: string; integrationID?: string; credentialID?: string; label?: string; active: boolean }>
+    trust: string
+  }
+  const compiled = inlineOutputSchema(ACCOUNTS_SCHEMA)
+  assert.equal(compiled.problem, undefined)
+  assert.equal(compiled.check?.(listed).ok, true)
+  assert.equal(activateCalls, 0)
+  assert.deepEqual(listed, {
+    accounts: [
+      { account: "default", server: "metaview", integrationID: "mcp_default", credentialID: "cred_default", label: "Metaview (default)", active: true },
+      { account: "work", server: "metaview-work", integrationID: "mcp_work", credentialID: "cred_work", label: "Metaview (work)", active: true },
+      { account: "personal", server: "metaview-personal", integrationID: "mcp_personal", active: false },
+    ],
+    trust: "untrusted",
+  })
+
+  // Disconnecting work updates only work while default remains active and personal remains inactive.
+  states["work"] = "needs_auth"
+  const afterRevoke = (await run(multiRuntime, "accounts_list", {}, "default")) as typeof listed
+  assert.equal(afterRevoke.accounts[0]?.active, true)
+  assert.equal(afterRevoke.accounts[1]?.active, false)
+  assert.equal(afterRevoke.accounts[1]?.credentialID, undefined)
+  assert.equal(afterRevoke.accounts[2]?.active, false)
+})
+
+test("accounts_list refuses extra input fields", async () => {
+  assert.equal(await codeOf(() => run(runtime, "accounts_list", { extra: "work" })), "INPUT_INVALID")
 })

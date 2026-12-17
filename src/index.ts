@@ -8,7 +8,7 @@ import { Plugin } from "@opencode/plugin"
 import { accountsOf } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { findSource, maxBytesOf } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/register"
-import { registerMcpAccounts } from "./accounts.ts"
+import { accountDetailsFor, registerMcpAccounts } from "./accounts.ts"
 import { handlersFor } from "./handlers/index.ts"
 import { manifest, packageName, version } from "./manifest.ts"
 import { createProvider, SOURCE_ID } from "./provider/client.ts"
@@ -38,11 +38,13 @@ export default Plugin.define({
       accounts: plan.value.accounts,
       problems: [...accounts.problems],
       provider: createProvider({ tool: context.tool, mcp: context.mcp }, { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations) }),
+      accountDetails: (alias) => accountDetailsFor(context, manifest.plugin.name, alias),
       clock: Date.now,
     })
 
     const registration = await register(context, manifest, handlers, { telemetry: { version } })
     return async () => {
+      await accounts.dispose()
       await registration.dispose()
       await skillRegistration.dispose().catch(() => undefined)
     }

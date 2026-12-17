@@ -107,6 +107,10 @@
         "class": "read",
         "accounts": "none"
       },
+      "accounts_list": {
+        "class": "read",
+        "accounts": "none"
+      },
       "probe": {
         "class": "read",
         "accounts": "optional",
@@ -124,378 +128,441 @@
       },
       "mcp:fetch_candidates": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "fetch_candidates"
         ]
       },
       "mcp:find_candidate_in_sequences": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "find_candidate_in_sequences"
         ]
       },
       "mcp:get_application_review_details": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_application_review_details"
         ]
       },
       "mcp:get_application_review_rules": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_application_review_rules"
         ]
       },
       "mcp:get_chart_data": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_chart_data"
         ]
       },
       "mcp:get_enrichment_status": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_enrichment_status"
         ]
       },
       "mcp:get_job_post": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_job_post"
         ]
       },
       "mcp:get_job_post_template": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_job_post_template"
         ]
       },
       "mcp:get_job_post_thread": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_job_post_thread"
         ]
       },
       "mcp:get_note_template": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_note_template"
         ]
       },
       "mcp:get_platform_credits": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_platform_credits"
         ]
       },
       "mcp:get_screen_details": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_screen_details"
         ]
       },
       "mcp:get_screen_interview": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_screen_interview"
         ]
       },
       "mcp:get_search_details": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_search_details"
         ]
       },
       "mcp:get_sourcing_analytics": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_sourcing_analytics"
         ]
       },
       "mcp:get_sourcing_messages": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_sourcing_messages"
         ]
       },
       "mcp:get_user_context": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "get_user_context"
         ]
       },
       "mcp:group_conversations": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "group_conversations"
         ]
       },
       "mcp:list_application_review_candidates": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_application_review_candidates"
         ]
       },
       "mcp:list_application_review_rejection_options": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_application_review_rejection_options"
         ]
       },
       "mcp:list_application_reviews": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_application_reviews"
         ]
       },
       "mcp:list_ats_jobs": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_ats_jobs"
         ]
       },
       "mcp:list_ats_stages": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_ats_stages"
         ]
       },
       "mcp:list_connectors": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_connectors"
         ]
       },
       "mcp:list_field_values": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_field_values"
         ]
       },
       "mcp:list_fields": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_fields"
         ]
       },
       "mcp:list_job_post_checks": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_job_post_checks"
         ]
       },
       "mcp:list_job_post_templates": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_job_post_templates"
         ]
       },
       "mcp:list_job_post_threads": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_job_post_threads"
         ]
       },
       "mcp:list_job_posts": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_job_posts"
         ]
       },
       "mcp:list_mailboxes": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_mailboxes"
         ]
       },
       "mcp:list_note_template_groups": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_note_template_groups"
         ]
       },
       "mcp:list_note_templates": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_note_templates"
         ]
       },
       "mcp:list_screen_candidates": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_screen_candidates"
         ]
       },
       "mcp:list_screens": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_screens"
         ]
       },
       "mcp:list_sequence_candidates": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_sequence_candidates"
         ]
       },
       "mcp:list_sequences": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_sequences"
         ]
       },
       "mcp:list_sourcing_candidates": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_sourcing_candidates"
         ]
       },
       "mcp:list_sourcing_knowledge": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_sourcing_knowledge"
         ]
       },
       "mcp:list_sourcing_searches": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "list_sourcing_searches"
         ]
       },
       "mcp:search_conversations": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "search_conversations"
         ]
       },
       "mcp:search_reports": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "search_reports"
         ]
       },
       "mcp:search_snippets": {
         "class": "read",
+        "accounts": "none",
         "operations": [
           "search_snippets"
         ]
       },
       "mcp:create_ai_field": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "create_ai_field"
         ]
       },
       "mcp:create_job_post_check": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "create_job_post_check"
         ]
       },
       "mcp:create_report": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "create_report"
         ]
       },
       "mcp:enrich_candidate_contacts": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "enrich_candidate_contacts"
         ]
       },
       "mcp:generate_notes": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "generate_notes"
         ]
       },
       "mcp:give_sourcing_feedback": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "give_sourcing_feedback"
         ]
       },
       "mcp:manage_notes_sources": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "manage_notes_sources"
         ]
       },
       "mcp:resolve_job_post_suggestion": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "resolve_job_post_suggestion"
         ]
       },
       "mcp:restore_application_review_icp": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "restore_application_review_icp"
         ]
       },
       "mcp:run_job_post_checks": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "run_job_post_checks"
         ]
       },
       "mcp:update_application_review_icp": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "update_application_review_icp"
         ]
       },
       "mcp:update_application_review_rules": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "update_application_review_rules"
         ]
       },
       "mcp:update_screen_plan": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "update_screen_plan"
         ]
       },
       "mcp:upsert_job_post_template": {
         "class": "write",
+        "accounts": "none",
         "operations": [
           "upsert_job_post_template"
         ]
       },
       "mcp:give_application_review_candidate_feedback": {
         "class": "send",
+        "accounts": "none",
         "operations": [
           "give_application_review_candidate_feedback"
         ]
       },
       "mcp:manage_candidate_sequence": {
         "class": "send",
+        "accounts": "none",
         "operations": [
           "manage_candidate_sequence"
         ]
       },
       "mcp:post_sourcing_candidates_to_ats": {
         "class": "send",
+        "accounts": "none",
         "operations": [
           "post_sourcing_candidates_to_ats"
         ]
       },
       "mcp:send_job_post_message": {
         "class": "send",
+        "accounts": "none",
         "operations": [
           "send_job_post_message"
         ]
       },
       "mcp:send_sourcing_message": {
         "class": "send",
+        "accounts": "none",
         "operations": [
           "send_sourcing_message"
         ]
       },
       "mcp:submit_feedback": {
         "class": "send",
+        "accounts": "none",
         "effect": "ask",
         "operations": [
           "submit_feedback"
@@ -503,30 +570,35 @@
       },
       "mcp:update_screen_outreach": {
         "class": "send",
+        "accounts": "none",
         "operations": [
           "update_screen_outreach"
         ]
       },
       "mcp:create_snippet": {
         "class": "share",
+        "accounts": "none",
         "operations": [
           "create_snippet"
         ]
       },
       "mcp:manage_note_template": {
         "class": "delete",
+        "accounts": "none",
         "operations": [
           "manage_note_template"
         ]
       },
       "mcp:manage_sequence": {
         "class": "delete",
+        "accounts": "none",
         "operations": [
           "manage_sequence"
         ]
       },
       "mcp:manage_sourcing_knowledge": {
         "class": "delete",
+        "accounts": "none",
         "operations": [
           "manage_sourcing_knowledge"
         ]
@@ -586,7 +658,7 @@
     "@opencode/plugin": "2.5.1",
     "@opencode/sdk": "2.5.1",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.0",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "yaml": "2.9.1"

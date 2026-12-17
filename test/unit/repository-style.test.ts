@@ -90,7 +90,7 @@ const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SE
 /** The organisation's reusable workflows, and the commit the organisation reviewed for the release. */
 const REUSABLE = "we-the-rebel-alliance/.github/.github/workflows"
 const RELEASE_PIN = "df619fa03ec7fcd69cf0c415170edc204c6418b9"
-const CONTRACT_COMMIT = "b3af392c48abf670a85706b13230af0db119d63e"
+const CONTRACT_COMMIT = "97fdf34a7deb0aebacf364b94174312a9ed41eff"
 
 interface Job {
   readonly name?: string
@@ -342,8 +342,8 @@ test("the repository names the release it carries: the package, the contract and
   assert.equal(pkg.version, "0.0.5")
   assert.equal(
     pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"],
-    "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.6.0",
-    "package.json does not pin plugin-contract v0.6.0",
+    "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.0",
+    "package.json does not pin plugin-contract v0.8.0",
   )
   assert.equal(pkg.devDependencies?.["@opencode/plugin"], "2.5.1")
   assert.equal(pkg.devDependencies?.["@opencode/sdk"], "2.5.1")
@@ -352,7 +352,7 @@ test("the repository names the release it carries: the package, the contract and
   }
   assert.ok(
     lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]?.resolved?.includes(CONTRACT_COMMIT),
-    "package-lock.json does not resolve plugin-contract to the v0.6.0 commit",
+    "package-lock.json does not resolve plugin-contract to the v0.8.0 commit",
   )
   assert.deepEqual(pkg.capabilities.plugin.host, { opencode: ">=2.4.5 <2.6.0", tested: ["2.5.1"] })
 })

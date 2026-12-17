@@ -32,17 +32,18 @@ test("the package and the manifest share one name", () => {
   assert.match(manifestHash(manifest), /^sha256:[0-9a-f]{64}$/)
 })
 
-test("the manifest declares the inventory's 71 callables by class", () => {
-  assert.equal(Object.keys(manifest.methods).length, 71)
-  assert.deepEqual(counts(), { read: 46, write: 14, send: 7, share: 1, delete: 3 })
+test("the manifest declares the inventory's 72 callables by class", () => {
+  assert.equal(Object.keys(manifest.methods).length, 72)
+  assert.deepEqual(counts(), { read: 47, write: 14, send: 7, share: 1, delete: 3 })
   assert.equal(manifest.methods["status"]?.accounts, "none")
+  assert.equal(manifest.methods["accounts_list"]?.accounts, "none")
   assert.equal(manifest.methods["probe"]?.accounts, "optional")
   assert.equal(manifest.methods["events_list"]?.accounts, "optional")
   assert.deepEqual(manifest.methods["events_list"]?.operations, ["get_user_context", "search_conversations"])
   assert.deepEqual(manifest.methods["probe"]?.operations, ["get_user_context"])
 })
 
-test("every pass-through MCP tool is declared, and only the recorded 68 are", () => {
+test("every pass-through MCP tool is declared with explicit accounts none, and only the recorded 68 are", () => {
   const declared = Object.keys(manifest.methods)
     .filter((method) => method.startsWith("mcp:"))
     .map((method) => method.slice("mcp:".length))
@@ -52,6 +53,7 @@ test("every pass-through MCP tool is declared, and only the recorded 68 are", ()
   assert.equal(live.count, 68)
   assert.deepEqual(declared, recorded)
   for (const method of Object.keys(manifest.methods).filter((name) => name.startsWith("mcp:"))) {
+    assert.equal(manifest.methods[method]?.accounts, "none", method)
     assert.equal(manifest.methods[method]?.operations?.length, 1, method)
   }
 })
