@@ -68,8 +68,8 @@ the status of every account.
   session alone, not an MCP server or a client library for other software to import.
 - **Publishes:** a GitHub Release for each `v<version>` tag with the packed plugin tarball (manifest capabilities
   version 1, on plugin-contract v0), its conformance report (plugin-contract v0) and `SHA256SUMS`; nothing to npm.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.8.0, pinned in `package-lock.json` at commit
-  `97fdf34a7deb0aebacf364b94174312a9ed41eff`; OpenCode's `@opencode/plugin` 2.5.1 host API, pinned exactly in
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.9.0, pinned in `package-lock.json` at commit
+  `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`; OpenCode's `@opencode/plugin` 2.6.4 host API, pinned exactly in
   `devDependencies`, with hosts from 2.4.5 to below 2.6.0 accepted and 2.5.1 tested; and Metaview's MCP server at
   `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
@@ -94,11 +94,11 @@ the status of every account.
 
 ## 30-second start
 
-OpenCode `>=2.4.5 <2.6.0`, tested on 2.5.1 only, and a Metaview workspace with MCP integration turned on by an admin.
+OpenCode `>=2.5.1 <2.7.0`, tested on 2.6.4 only, and a Metaview workspace with MCP integration turned on by an admin.
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.5
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.6
 opencode reload
 
 # open OpenCode, run /connect and choose metaview, then ask:
@@ -271,7 +271,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.5`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.6`; a later release pins its own tag.
 
 ## Licence
 

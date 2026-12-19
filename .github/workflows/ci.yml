@@ -1,7 +1,7 @@
 name: ci
 
 # The organisation's reusable plugin CI: `check` runs the code gate, `docs` builds the MkDocs site, `actionlint` lints
-# every workflow and `install` proves the pushed commit installs in OpenCode 2.5.1. It is called at `master`, and it runs
+# every workflow and `install` proves the pushed commit installs in OpenCode 2.6.4. It is called at `master`, and it runs
 # on the org's public runner, `boxd-public` (decision 0025).
 #
 # The `brand` job runs the repository's own brand guard, and the `docs` job builds the site strictly here, so the
@@ -37,7 +37,7 @@ jobs:
     with:
       runner: boxd-public
       install: true
-      opencode-version: "2.5.1"
+      opencode-version: "2.6.4"
 
   brand:
     name: brand

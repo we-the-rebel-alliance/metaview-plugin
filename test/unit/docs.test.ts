@@ -37,7 +37,7 @@ test("every install line names exactly the v0.0.5 tag", () => {
     for (const ref of installSpecs(read(file))) {
       installs++
       assert.ok(ref !== undefined, `${file}: an install spec is untagged`)
-      assert.equal(ref, "#v0.0.5", `${file}: ${ref} is not #v0.0.5`)
+      assert.equal(ref, "#v0.0.6", `${file}: ${ref} is not #v0.0.6`)
     }
   }
   assert.ok(installs > 0, "no guide names an install spec")
@@ -72,35 +72,35 @@ test("no file names an untested OpenCode release as the host this repository tes
   assert.deepEqual(stale, [])
 })
 
-test("the changelog carries the 0.0.5 section, and the package version is 0.0.5", () => {
+test("the changelog carries the 0.0.6 section, and the package version is 0.0.5", () => {
   const changelog = read("CHANGELOG.md")
   assert.match(changelog, /^## 0\.0\.5 \(2026-12-14\)$/m)
-  assert.equal(version, "0.0.5")
+  assert.equal(version, "0.0.6")
 })
 
 test("the contract pin is one tag and one commit wherever the repository names it", () => {
   const pkg = JSON.parse(read("package.json")) as { readonly devDependencies: Readonly<Record<string, string>> }
   const spec = pkg.devDependencies["@we-the-rebel-alliance/plugin-contract"] ?? ""
   const tag = /#([^#]+)$/.exec(spec)?.[1]
-  assert.equal(tag, "v0.8.0")
+  assert.equal(tag, "v0.9.0")
 
   const lock = JSON.parse(read("package-lock.json")) as {
     readonly packages: Readonly<Record<string, { readonly version?: string; readonly resolved?: string }>>
   }
   const entry = lock.packages["node_modules/@we-the-rebel-alliance/plugin-contract"]
-  assert.equal(entry?.version, "0.8.0")
+  assert.equal(entry?.version, "0.9.0")
   const resolved = entry?.resolved ?? ""
   assert.match(resolved, /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/)
   const commit = /#([0-9a-f]{40})$/.exec(resolved)?.[1]
   assert.ok(commit !== undefined)
 
   for (const path of ["README.md", "docs/reference/contract.md", "docs/development/testing.md", "CHANGELOG.md"]) {
-    assert.ok(read(path).includes("v0.8.0"), `${path} names the tag`)
+    assert.ok(read(path).includes("v0.9.0"), `${path} names the tag`)
   }
   for (const path of ["README.md", "docs/reference/contract.md", "CHANGELOG.md"]) {
     assert.ok(read(path).includes(commit), `${path} names the commit`)
   }
-  assert.match(read("NOTICE"), /^## @we-the-rebel-alliance\/plugin-contract 0\.8\.0 \(MIT\)$/m)
+  assert.match(read("NOTICE"), /^## @we-the-rebel-alliance\/plugin-contract 0\.9\.0 \(MIT\)$/m)
 })
 
 test("a guide does not link a repository path on the main branch", () => {
