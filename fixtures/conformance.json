@@ -413,12 +413,12 @@
     "emitted": [],
     "status": {
       "name": "metaview",
-      "version": "0.0.5",
+      "version": "0.0.6",
       "host": {
-        "version": "2.5.1",
-        "range": ">=2.4.5 <2.6.0",
+        "version": "2.6.4",
+        "range": ">=2.5.1 <2.7.0",
         "tested": [
-          "2.5.1"
+          "2.6.4"
         ]
       },
       "state": "ready",

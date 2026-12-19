@@ -56,10 +56,10 @@ test("the installed tarball exports the plugin's one server entry", { timeout: 3
   const project = join(work, "project")
   mkdirSync(project)
   writeFileSync(join(project, "package.json"), JSON.stringify({ name: "metaview-pack-project", private: true, type: "module" }))
-  run("npm", ["install", join(work, pack().filename), "@opencode/plugin@2.5.1", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"], project)
+  run("npm", ["install", join(work, pack().filename), "@opencode/plugin@2.6.4", "--ignore-scripts", "--no-audit", "--no-fund", "--prefer-offline"], project)
   const installed = join(project, "node_modules", "@we-the-rebel-alliance", "metaview-plugin")
   const pkg = JSON.parse(readFileSync(join(installed, "package.json"), "utf8")) as { version?: unknown; dependencies?: unknown; capabilities?: { plugin?: { name?: unknown } } }
-  assert.equal(pkg.version, "0.0.5")
+  assert.equal(pkg.version, "0.0.6")
   assert.equal(pkg.dependencies, undefined)
   assert.equal(pkg.capabilities?.plugin?.name, "metaview")
   const entry = (await import(pathToFileURL(join(installed, "dist", "index.js")).href)) as { default?: { id?: unknown; setup?: unknown } }

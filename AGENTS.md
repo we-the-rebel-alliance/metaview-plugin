@@ -71,7 +71,7 @@ skills/, docs/, scripts/        the three skills, the MkDocs site and the bundle
 8. **No secrets anywhere:** code, fixtures, docs, logs or status.
 9. **Greenfield:** no compatibility code, legacy paths, deprecated aliases, dead code or app-specific code. Delete
    rather than deprecate. **One provider endpoint**, named once in `src/provider/`, and the public OpenCode API only
-   (`@opencode/plugin` 2.5.1).
+   (`@opencode/plugin` 2.6.4).
 
 ## Contract wiring
 

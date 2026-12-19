@@ -22,16 +22,16 @@ asks every repository to state the same five lines; this page is the full versio
   - `SHA256SUMS`, the SHA-256 digest of each file in the release.
 
   Nothing is published to npm; a consumer installs the tarball or pins the tag, as
-  `github:we-the-rebel-alliance/metaview-plugin#v0.0.5` does. The docs site is published separately to GitHub Pages
+  `github:we-the-rebel-alliance/metaview-plugin#v0.0.6` does. The docs site is published separately to GitHub Pages
   from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor:
 
-  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.8.0,
-    pinned in `package-lock.json` to commit `97fdf34a7deb0aebacf364b94174312a9ed41eff`. It is a development
+  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.9.0,
+    pinned in `package-lock.json` to commit `d4a0d0db5b48e06d883555ab9fb39ba94e6c692a`. It is a development
     dependency; the runtime modules the plugin uses are bundled into `dist/index.js`.
-  - OpenCode's `@opencode/plugin` 2.5.1 host API, pinned exactly in `devDependencies`; the plugin accepts hosts from
-    2.4.5 to below 2.6.0 and is tested on 2.5.1.
+  - OpenCode's `@opencode/plugin` 2.6.4 host API, pinned exactly in `devDependencies`; the plugin accepts hosts from
+    2.4.5 to below 2.6.0 and is tested on 2.6.4.
   - Metaview's MCP server at `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from

@@ -1,6 +1,6 @@
 # Installation
 
-You need OpenCode `>=2.4.5 <2.6.0`, tested on 2.5.1 only, and a Metaview account. Nothing else: the plugin has no
+You need OpenCode `>=2.5.1 <2.7.0`, tested on 2.6.4 only, and a Metaview account. Nothing else: the plugin has no
 runtime dependency, and the built entry is committed, so the install needs no build step. Node 24 is needed only for the
 development checks.
 
@@ -15,11 +15,11 @@ In Metaview you also need:
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.5
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.6
 opencode reload
 ```
 
-The tag is the release you install. `v0.0.5` is the latest release.
+The tag is the release you install. `v0.0.6` is the latest release.
 
 ## Sign in
 
@@ -43,7 +43,7 @@ One alias per Metaview workspace, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.5",
+      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.6",
       "options": {
         "accounts": {
           "work": {},
