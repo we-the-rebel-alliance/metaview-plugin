@@ -44,6 +44,7 @@ test("the tarball lists exactly the files whitelist, with no source, fixture or 
     "assets/icon.svg",
     "dist/index.js",
     "package.json",
+    "presentation.v1.json",
     "skills/metaview-candidate-brief/SKILL.md",
     "skills/metaview-write/SKILL.md",
     "skills/metaview/SKILL.md",
