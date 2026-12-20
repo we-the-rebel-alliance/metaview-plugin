@@ -20,7 +20,7 @@ function codeOf(action: () => Promise<unknown>): Promise<string | undefined> {
 test("status names the plugin, its host, both accounts and no next step", async () => {
   const answer = (await run(runtime, "status", {})) as Record<string, unknown>
   assert.equal(answer["name"], "metaview")
-  assert.equal(answer["version"], "0.0.6")
+  assert.equal(answer["version"], "0.0.7")
   assert.equal(answer["state"], "ready")
   assert.equal(answer["nextStep"], null)
   assert.deepEqual(answer["host"], { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4"] })

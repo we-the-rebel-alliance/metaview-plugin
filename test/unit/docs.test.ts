@@ -37,7 +37,7 @@ test("every install line names exactly the v0.0.5 tag", () => {
     for (const ref of installSpecs(read(file))) {
       installs++
       assert.ok(ref !== undefined, `${file}: an install spec is untagged`)
-      assert.equal(ref, "#v0.0.6", `${file}: ${ref} is not #v0.0.6`)
+      assert.equal(ref, "#v0.0.7", `${file}: ${ref} is not #v0.0.7`)
     }
   }
   assert.ok(installs > 0, "no guide names an install spec")
@@ -72,10 +72,10 @@ test("no file names an untested OpenCode release as the host this repository tes
   assert.deepEqual(stale, [])
 })
 
-test("the changelog carries the 0.0.6 section, and the package version is 0.0.5", () => {
+test("the changelog carries the 0.0.7 section, and the package version is 0.0.7", () => {
   const changelog = read("CHANGELOG.md")
   assert.match(changelog, /^## 0\.0\.5 \(2026-12-14\)$/m)
-  assert.equal(version, "0.0.6")
+  assert.equal(version, "0.0.7")
 })
 
 test("the contract pin is one tag and one commit wherever the repository names it", () => {

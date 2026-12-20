@@ -339,7 +339,7 @@ test("the repository names the release it carries: the package, the contract and
     readonly devDependencies?: Readonly<Record<string, string>>
     readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
   }
-  assert.equal(pkg.version, "0.0.6")
+  assert.equal(pkg.version, "0.0.7")
   assert.equal(
     pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"],
     "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.10.0",
