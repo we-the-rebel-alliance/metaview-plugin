@@ -1004,14 +1004,14 @@ var require_foldFlowLines = __commonJS({
     var FOLD_FLOW = "flow";
     var FOLD_BLOCK = "block";
     var FOLD_QUOTED = "quoted";
-    function foldFlowLines(text4, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+    function foldFlowLines(text5, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
       if (!lineWidth || lineWidth < 0)
-        return text4;
+        return text5;
       if (lineWidth < minContentWidth)
         minContentWidth = 0;
       const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
-      if (text4.length <= endStep)
-        return text4;
+      if (text5.length <= endStep)
+        return text5;
       const folds = [];
       const escapedFolds = {};
       let end = lineWidth - indent.length;
@@ -1028,14 +1028,14 @@ var require_foldFlowLines = __commonJS({
       let escStart = -1;
       let escEnd = -1;
       if (mode === FOLD_BLOCK) {
-        i = consumeMoreIndentedLines(text4, i, indent.length);
+        i = consumeMoreIndentedLines(text5, i, indent.length);
         if (i !== -1)
           end = i + endStep;
       }
-      for (let ch; ch = text4[i += 1]; ) {
+      for (let ch; ch = text5[i += 1]; ) {
         if (mode === FOLD_QUOTED && ch === "\\") {
           escStart = i;
-          switch (text4[i + 1]) {
+          switch (text5[i + 1]) {
             case "x":
               i += 3;
               break;
@@ -1052,12 +1052,12 @@ var require_foldFlowLines = __commonJS({
         }
         if (ch === "\n") {
           if (mode === FOLD_BLOCK)
-            i = consumeMoreIndentedLines(text4, i, indent.length);
+            i = consumeMoreIndentedLines(text5, i, indent.length);
           end = i + indent.length + endStep;
           split = void 0;
         } else {
           if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-            const next = text4[i + 1];
+            const next = text5[i + 1];
             if (next && next !== " " && next !== "\n" && next !== "	")
               split = i;
           }
@@ -1069,12 +1069,12 @@ var require_foldFlowLines = __commonJS({
             } else if (mode === FOLD_QUOTED) {
               while (prev === " " || prev === "	") {
                 prev = ch;
-                ch = text4[i += 1];
+                ch = text5[i += 1];
                 overflow = true;
               }
               const j = i > escEnd + 1 ? i - 2 : escStart - 1;
               if (escapedFolds[j])
-                return text4;
+                return text5;
               folds.push(j);
               escapedFolds[j] = true;
               end = j + endStep;
@@ -1089,39 +1089,39 @@ var require_foldFlowLines = __commonJS({
       if (overflow && onOverflow)
         onOverflow();
       if (folds.length === 0)
-        return text4;
+        return text5;
       if (onFold)
         onFold();
-      let res = text4.slice(0, folds[0]);
+      let res = text5.slice(0, folds[0]);
       for (let i2 = 0; i2 < folds.length; ++i2) {
         const fold = folds[i2];
-        const end2 = folds[i2 + 1] || text4.length;
+        const end2 = folds[i2 + 1] || text5.length;
         if (fold === 0)
           res = `
-${indent}${text4.slice(0, end2)}`;
+${indent}${text5.slice(0, end2)}`;
         else {
           if (mode === FOLD_QUOTED && escapedFolds[fold])
-            res += `${text4[fold]}\\`;
+            res += `${text5[fold]}\\`;
           res += `
-${indent}${text4.slice(fold + 1, end2)}`;
+${indent}${text5.slice(fold + 1, end2)}`;
         }
       }
       return res;
     }
-    function consumeMoreIndentedLines(text4, i, indent) {
+    function consumeMoreIndentedLines(text5, i, indent) {
       let end = i;
       let start = i + 1;
-      let ch = text4[start];
+      let ch = text5[start];
       while (ch === " " || ch === "	") {
         if (i < start + indent) {
-          ch = text4[++i];
+          ch = text5[++i];
         } else {
           do {
-            ch = text4[++i];
+            ch = text5[++i];
           } while (ch && ch !== "\n");
           end = i;
           start = i + 1;
-          ch = text4[start];
+          ch = text5[start];
         }
       }
       return end;
@@ -6042,9 +6042,9 @@ var require_lexer = __commonJS({
         }
       }
       *parseQuotedScalar() {
-        const quote = this.charAt(0);
-        let end = this.buffer.indexOf(quote, this.pos + 1);
-        if (quote === "'") {
+        const quote2 = this.charAt(0);
+        let end = this.buffer.indexOf(quote2, this.pos + 1);
+        if (quote2 === "'") {
           while (end !== -1 && this.buffer[end + 1] === "'")
             end = this.buffer.indexOf("'", end + 2);
         } else {
@@ -7400,8 +7400,8 @@ function parseTraceparent(value) {
   return { traceparent: value, traceId, spanId, flags: Number.parseInt(flags, 16) };
 }
 function formatTraceparent(traceId, spanId, flags) {
-  const flag = (flags & 255).toString(16).padStart(2, "0");
-  const value = `00-${traceId}-${spanId}-${flag}`;
+  const flag2 = (flags & 255).toString(16).padStart(2, "0");
+  const value = `00-${traceId}-${spanId}-${flag2}`;
   if (!isTraceparent(value)) throw new TypeError("telemetry: traceId, spanId or flags are not valid");
   return value;
 }
@@ -16910,8 +16910,8 @@ function credentialValue(value, quoted, key, query) {
   if (v.length < (loose ? 8 : 6)) return false;
   return /\d/.test(v) || /[^A-Za-z0-9]/.test(v) || /.[A-Z]/.test(v);
 }
-function secretFindings(text4) {
-  const value = String(text4 ?? "");
+function secretFindings(text5) {
+  const value = String(text5 ?? "");
   const findings = [];
   const add = (kind, index, assignment) => {
     findings.push(assignment === void 0 ? { kind, index } : { kind, index, assignment });
@@ -16943,14 +16943,14 @@ function secretFindings(text4) {
     }
     if (!credential) continue;
     const written = quoted ?? bare ?? "";
-    const quote = quoted === void 0 ? void 0 : match[4] !== void 0 ? '"' : match[5] !== void 0 ? "'" : "`";
-    const valueIndex = match.index + match[0].length - written.length - (quote === void 0 ? 0 : 1);
-    add(password ? "password" : /token/i.test(key) ? "token" : "api key", match.index, { separator: match[3], quote, valueIndex, value: written });
+    const quote2 = quoted === void 0 ? void 0 : match[4] !== void 0 ? '"' : match[5] !== void 0 ? "'" : "`";
+    const valueIndex = match.index + match[0].length - written.length - (quote2 === void 0 ? 0 : 1);
+    add(password ? "password" : /token/i.test(key) ? "token" : "api key", match.index, { separator: match[3], quote: quote2, valueIndex, value: written });
   }
   return findings;
 }
-function secretKinds(text4) {
-  return [...new Set(secretFindings(text4).map((finding) => finding.kind))];
+function secretKinds(text5) {
+  return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
 }
 
 // node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-AFOVGCRD.js
@@ -18459,8 +18459,8 @@ function fail(code, what, next) {
   };
 }
 function safeDetail(raw) {
-  const text4 = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
-  const line = text4.replace(/[\u0000-\u001f\u007f]+/gu, " ").replace(/\s+/gu, " ").trim();
+  const text5 = typeof raw === "string" ? raw : raw instanceof Error ? raw.message : "";
+  const line = text5.replace(/[\u0000-\u001f\u007f]+/gu, " ").replace(/\s+/gu, " ").trim();
   if (line === "") return "";
   const secrets = secretKinds(line);
   if (secrets.length > 0) return `(redacted ${secrets.join(", ")})`;
@@ -18571,13 +18571,13 @@ async function resolveFromEndpoint(endpoint, audience, account, options, isExpli
       redirect: "error",
       signal
     });
-    const text4 = await response.text().catch(() => "");
+    const text5 = await response.text().catch(() => "");
     let body = void 0;
-    if (text4.trim() !== "") {
+    if (text5.trim() !== "") {
       try {
-        body = JSON.parse(text4);
+        body = JSON.parse(text5);
       } catch {
-        body = text4;
+        body = text5;
       }
     }
     if (response.status === 401) {
@@ -18941,13 +18941,13 @@ async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
       redirect: "error",
       signal
     });
-    const text4 = await response.text().catch(() => "");
+    const text5 = await response.text().catch(() => "");
     let body = void 0;
-    if (text4.trim() !== "") {
+    if (text5.trim() !== "") {
       try {
-        body = JSON.parse(text4);
+        body = JSON.parse(text5);
       } catch {
-        body = text4;
+        body = text5;
       }
     }
     if (response.status === 401) {
@@ -19295,15 +19295,15 @@ var IDENTITY_MAX = 320;
 var REASON_MAX = 160;
 function redactReason(reason) {
   if (typeof reason !== "string" || reason.length === 0) return "No reason was given.";
-  let text4 = reason.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().replace(/([?&][^=\s&]+)=[^&\s]*/g, "$1=\u2026").replace(/\b(Bearer|Basic)\s+\S+/gi, "$1 \u2026").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "\u2026").replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g, "\u2026").replace(/\b[A-Za-z0-9_-]{40,}\b/g, "\u2026");
-  if (text4.length === 0) text4 = "No reason was given.";
-  if (text4.length > REASON_MAX) {
+  let text5 = reason.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().replace(/([?&][^=\s&]+)=[^&\s]*/g, "$1=\u2026").replace(/\b(Bearer|Basic)\s+\S+/gi, "$1 \u2026").replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*/g, "\u2026").replace(/\b(?:sk|pk|rk|ghp|gho|ghs|xox[abp])[-_][A-Za-z0-9_-]{12,}\b/g, "\u2026").replace(/\b[A-Za-z0-9_-]{40,}\b/g, "\u2026");
+  if (text5.length === 0) text5 = "No reason was given.";
+  if (text5.length > REASON_MAX) {
     let end = REASON_MAX - 1;
-    const code = text4.charCodeAt(end - 1);
+    const code = text5.charCodeAt(end - 1);
     if (end > 0 && code >= 55296 && code <= 56319) end--;
-    text4 = `${text4.slice(0, end)}\u2026`;
+    text5 = `${text5.slice(0, end)}\u2026`;
   }
-  return text4;
+  return text5;
 }
 function statusShortfall(shortfall) {
   return {
@@ -19427,9 +19427,9 @@ function defaultEventLogPath(name) {
 }
 var SAFE_TEXT_MAX = 128;
 function safeText(value, fallback) {
-  const text4 = value.trim() === "" ? fallback : value;
-  if (secretKinds(text4).length > 0) return "redacted";
-  const plain23 = text4.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  const text5 = value.trim() === "" ? fallback : value;
+  if (secretKinds(text5).length > 0) return "redacted";
+  const plain23 = text5.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
   if (plain23 === "") return fallback;
   return plain23.length > SAFE_TEXT_MAX ? plain23.slice(0, SAFE_TEXT_MAX) : plain23;
 }
@@ -21213,8 +21213,8 @@ function serialise(value) {
     return void 0;
   }
 }
-function holdsSecret(text4) {
-  return secretKinds(text4).length > 0;
+function holdsSecret(text5) {
+  return secretKinds(text5).length > 0;
 }
 var ACCOUNT = ALIAS_PATTERN;
 var ONE_LINE_RE = /^[^\r\n]+$/;
@@ -21288,11 +21288,11 @@ function isPlainObject2(value) {
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null;
 }
-function surrogateProblem(text4) {
-  for (let index = 0; index < text4.length; index++) {
-    const unit = text4.charCodeAt(index);
+function surrogateProblem(text5) {
+  for (let index = 0; index < text5.length; index++) {
+    const unit = text5.charCodeAt(index);
     if (unit >= 55296 && unit <= 56319) {
-      const next = text4.charCodeAt(index + 1);
+      const next = text5.charCodeAt(index + 1);
       if (!(next >= 56320 && next <= 57343)) return "holds a lone surrogate";
       index++;
     } else if (unit >= 56320 && unit <= 57343) {
@@ -21311,18 +21311,18 @@ function textProblem(value, what, max = 200) {
   return void 0;
 }
 function accountProblem(value) {
-  const text4 = textProblem(value, "the account", 32);
-  if (text4 !== void 0) return text4;
+  const text5 = textProblem(value, "the account", 32);
+  if (text5 !== void 0) return text5;
   return ACCOUNT_ALIAS.test(value) ? void 0 : "the account is not an alias: lowercase letters, digits and underscores, starting with a letter";
 }
 function kidProblem(value) {
-  const text4 = textProblem(value, "the key id", 64);
-  if (text4 !== void 0) return text4;
+  const text5 = textProblem(value, "the key id", 64);
+  if (text5 !== void 0) return text5;
   return KID.test(value) ? void 0 : "the key id holds a character other than letters, digits, dot, underscore, colon or hyphen";
 }
 function jtiProblem(value) {
-  const text4 = textProblem(value, "the grant id", 128);
-  if (text4 !== void 0) return text4;
+  const text5 = textProblem(value, "the grant id", 128);
+  if (text5 !== void 0) return text5;
   return JTI.test(value) ? void 0 : "the grant id holds a character other than letters, digits, dot, underscore, colon or hyphen";
 }
 function hashProblem(value, what) {
@@ -21337,15 +21337,15 @@ var GrantInputError = class extends Error {
 var INDEX = /^(?:0|[1-9]\d*)$/;
 var MAX_SCOPE_TEXT = 200;
 var CONTROL2 = /[\u0000-\u001f\u007f-\u009f]/;
-function emit(sink, text4) {
-  sink.bytes += Buffer.byteLength(text4, "utf8");
+function emit(sink, text5) {
+  sink.bytes += Buffer.byteLength(text5, "utf8");
   if (sink.bytes > MAX_INPUT_BYTES) throw new GrantInputError(`the canonical JSON is over ${MAX_INPUT_BYTES} bytes`);
-  sink.parts.push(text4);
+  sink.parts.push(text5);
 }
-function emitString(sink, text4) {
-  const surrogate = surrogateProblem(text4);
+function emitString(sink, text5) {
+  const surrogate = surrogateProblem(text5);
   if (surrogate !== void 0) throw new GrantInputError(`a string ${surrogate}`);
-  emit(sink, JSON.stringify(text4));
+  emit(sink, JSON.stringify(text5));
 }
 function dataProperty(value, key, what) {
   const descriptor = Object.getOwnPropertyDescriptor(value, key);
@@ -21469,7 +21469,7 @@ var StrictJsonError = class extends Error {
   }
 };
 var NUMBER = /^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/;
-function strictJson(text4, what) {
+function strictJson(text5, what) {
   let index = 0;
   const fail2 = (detail2) => {
     throw new StrictJsonError(`${what} ${detail2}`);
@@ -21478,22 +21478,22 @@ function strictJson(text4, what) {
     throw new StrictJsonError(`${what} holds a duplicate key`);
   };
   const skip = () => {
-    while (index < text4.length) {
-      const character = text4[index];
+    while (index < text5.length) {
+      const character = text5[index];
       if (character === " " || character === "	" || character === "\n" || character === "\r") index++;
       else break;
     }
   };
   const parseString = () => {
-    if (text4[index] !== '"') fail2("is not JSON");
+    if (text5[index] !== '"') fail2("is not JSON");
     const start = index;
     index++;
-    while (index < text4.length) {
-      const code = text4.charCodeAt(index);
+    while (index < text5.length) {
+      const code = text5.charCodeAt(index);
       if (code === 34) {
         index++;
         try {
-          return JSON.parse(text4.slice(start, index));
+          return JSON.parse(text5.slice(start, index));
         } catch {
           return fail2("is not JSON");
         }
@@ -21508,13 +21508,13 @@ function strictJson(text4, what) {
     return fail2("is not JSON");
   };
   const parseNumber = () => {
-    const match = NUMBER.exec(text4.slice(index));
+    const match = NUMBER.exec(text5.slice(index));
     if (match === null) return fail2("is not JSON");
     index += match[0].length;
     return Number(match[0]);
   };
   const literal2 = (word, value) => {
-    if (!text4.startsWith(word, index)) fail2("is not JSON");
+    if (!text5.startsWith(word, index)) fail2("is not JSON");
     index += word.length;
     return value;
   };
@@ -21523,18 +21523,18 @@ function strictJson(text4, what) {
     index++;
     const out = [];
     skip();
-    if (text4[index] === "]") {
+    if (text5[index] === "]") {
       index++;
       return out;
     }
     while (true) {
       out.push(parseValue(depth + 1));
       skip();
-      if (text4[index] === ",") {
+      if (text5[index] === ",") {
         index++;
         continue;
       }
-      if (text4[index] === "]") {
+      if (text5[index] === "]") {
         index++;
         return out;
       }
@@ -21547,7 +21547,7 @@ function strictJson(text4, what) {
     const out = /* @__PURE__ */ Object.create(null);
     const keys = /* @__PURE__ */ new Set();
     skip();
-    if (text4[index] === "}") {
+    if (text5[index] === "}") {
       index++;
       return out;
     }
@@ -21557,15 +21557,15 @@ function strictJson(text4, what) {
       if (keys.has(key)) duplicate();
       keys.add(key);
       skip();
-      if (text4[index] !== ":") fail2("is not JSON");
+      if (text5[index] !== ":") fail2("is not JSON");
       index++;
       out[key] = parseValue(depth + 1);
       skip();
-      if (text4[index] === ",") {
+      if (text5[index] === ",") {
         index++;
         continue;
       }
-      if (text4[index] === "}") {
+      if (text5[index] === "}") {
         index++;
         return out;
       }
@@ -21574,7 +21574,7 @@ function strictJson(text4, what) {
   };
   const parseValue = (depth) => {
     skip();
-    const character = text4[index];
+    const character = text5[index];
     if (character === "{") return parseObject(depth + 1);
     if (character === "[") return parseArray(depth + 1);
     if (character === '"') return parseString();
@@ -21588,7 +21588,7 @@ function strictJson(text4, what) {
     skip();
     const value = parseValue(1);
     skip();
-    if (index !== text4.length) fail2("is not JSON");
+    if (index !== text5.length) fail2("is not JSON");
     return { ok: true, value };
   } catch (error2) {
     if (error2 instanceof StrictJsonError) return { ok: false, reason: error2.message };
@@ -22193,15 +22193,15 @@ function planStore(options = {}) {
     record(answer, account, method) {
       prune();
       let stored;
-      let text4;
+      let text5;
       try {
         stored = structuredClone(answer);
-        text4 = JSON.stringify(stored);
+        text5 = JSON.stringify(stored);
       } catch {
         return { ok: false, code: "PLAN_INVALID", problems: ["the plan holds a value a copy cannot carry; a plan answer is plain JSON"] };
       }
-      if (text4 === void 0) return { ok: false, code: "PLAN_INVALID", problems: ["the plan is not JSON; a plan answer is a JSON object"] };
-      const bytes = Buffer.byteLength(text4);
+      if (text5 === void 0) return { ok: false, code: "PLAN_INVALID", problems: ["the plan is not JSON; a plan answer is a JSON object"] };
+      const bytes = Buffer.byteLength(text5);
       if (bytes > PLAN_MAX_BYTES) {
         return { ok: false, code: "PLAN_INVALID", problems: [`the plan is ${bytes} bytes of JSON, over the ${PLAN_MAX_BYTES}-byte limit`] };
       }
@@ -22838,9 +22838,9 @@ var INTENT_MAX = 200;
 var REQUEST_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 var CURRENCY_RE = /^[a-z]{3}$/;
 function safeText2(value, fallback) {
-  const text4 = value.trim() === "" ? fallback : value;
-  if (secretKinds(text4).length > 0) return "redacted";
-  const plainText = text4.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
+  const text5 = value.trim() === "" ? fallback : value;
+  if (secretKinds(text5).length > 0) return "redacted";
+  const plainText = text5.replace(/[\u0000-\u001f\u007f]+/g, " ").trim();
   if (plainText === "") return fallback;
   return plainText.length > SAFE_TEXT_MAX2 ? plainText.slice(0, SAFE_TEXT_MAX2) : plainText;
 }
@@ -22857,8 +22857,8 @@ function nonEmpty2(value) {
   return trimmed === "" ? void 0 : trimmed;
 }
 function nonUnknown(value) {
-  const text4 = nonEmpty2(value);
-  return text4 === void 0 || text4 === "unknown" ? void 0 : text4;
+  const text5 = nonEmpty2(value);
+  return text5 === void 0 || text5 === "unknown" ? void 0 : text5;
 }
 function finiteNumber(value) {
   return typeof value === "number" && Number.isFinite(value) ? value : void 0;
@@ -23550,8 +23550,8 @@ function toolRegistrations(environment, context, bus) {
         recorded = true;
         recordCallOutcome(environment, callContext.sessionID, entry.name, void 0);
         environment.telemetry.record({ entry, door, trace, outcome: "ok", durationMs: performance.now() - started, value, replayed });
-        const text4 = textAnswerOf(value);
-        return text4 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text4.content, ...text4.metadata === void 0 ? {} : { metadata: text4.metadata } };
+        const text5 = textAnswerOf(value);
+        return text5 === void 0 ? { output: value, content: textOf(value) } : { output: value, content: text5.content, ...text5.metadata === void 0 ? {} : { metadata: text5.metadata } };
       } catch (error2) {
         if (prepared?.reservation !== void 0) environment.plans.release(prepared.reservation);
         const rawFailure = error2 instanceof RegisterError ? error2.refusal : permissionRefusal(error2, `${environment.name}.${entry.name}`);
@@ -23591,11 +23591,11 @@ function createBus(name, registration) {
       if (!BUS_EVENTS2.includes(event)) {
         return { ok: false, reason: "invalid", problems: ["event: must be one of changed, status, account"] };
       }
-      const text4 = serialise(data);
-      if (text4 !== void 0 && holdsSecret(text4)) return { ok: false, reason: "secret" };
+      const text5 = serialise(data);
+      if (text5 !== void 0 && holdsSecret(text5)) return { ok: false, reason: "secret" };
       const checked2 = checkBusData(name, event, data);
       if (!checked2.ok) return { ok: false, reason: "invalid", problems: checked2.problems };
-      if (text4 === void 0) return { ok: false, reason: "invalid", problems: ["data: must be JSON"] };
+      if (text5 === void 0) return { ok: false, reason: "invalid", problems: ["data: must be JSON"] };
       try {
         await registration.events.emit(event, checked2.value);
       } catch {
@@ -23685,10 +23685,13 @@ function assertHost(context, manifest2) {
 var MCP_URL = "https://mcp.metaview.ai/mcp";
 var SOURCE2 = "conversations";
 var SOURCE_ID2 = "metaview.conversations";
+var LIST_SOURCE = "conversations-list";
+var LIST_SOURCE_ID = "metaview.conversations.list";
 var SCOPE_KEYS = ["reports"];
 var CONTEXT_TOOL = "get_user_context";
 var SEARCH_TOOL = "search_conversations";
 var RATIONALE = "List the recruiting conversations this signed-in account may read for its own timeline.";
+var SNAPSHOT_RATIONALE = "Read the latest recruiting conversations this signed-in account may see, for its own table.";
 var RAW_LIMIT = 50;
 var MAX_PAGES = 10;
 var MAX_SCOPE_REPORTS = 20;
@@ -23802,10 +23805,21 @@ function timeOf(row) {
   if (entry === void 0) return void 0;
   const raw = entry["value"] ?? entry["label"];
   const value = plain7(raw) ? raw["value"] : raw;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return void 0;
-  const time3 = Date.parse(value);
-  return Number.isFinite(time3) ? time3 : void 0;
+  if (typeof value === "number") return Number.isFinite(value) && Math.abs(value) <= MAX_TIME_MS ? value : void 0;
+  if (typeof value !== "string") return void 0;
+  const iso = ISO_TIMESTAMP.exec(value.trim());
+  if (iso === null) return void 0;
+  const [, year, month, day, hour, minute, second] = iso;
+  if (!realDay(Number(year), Number(month), Number(day), Number(hour), Number(minute), Number(second))) return void 0;
+  const time3 = Date.parse(value.trim());
+  return Number.isFinite(time3) && Math.abs(time3) <= MAX_TIME_MS ? time3 : void 0;
+}
+var MAX_TIME_MS = 864e13;
+var ISO_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+function realDay(year, month, day, hour, minute, second) {
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return false;
+  const held = new Date(Date.UTC(year, month - 1, day));
+  return held.getUTCFullYear() === year && held.getUTCMonth() === month - 1 && held.getUTCDate() === day;
 }
 function slug(value) {
   return value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 200) || "unknown";
@@ -23818,16 +23832,22 @@ function personActor(entry, role) {
   const id = value !== void 0 ? `metaview:contact:${slug(value)}` : `metaview:person:${slug(name)}`;
   return { role, id, name };
 }
+var MAX_URL_CHARS = 2048;
 function appUrl(value) {
   const raw = text3(value);
   if (raw === void 0) return void 0;
   try {
     const url2 = new URL(raw);
     if (url2.protocol !== "https:" || url2.hostname !== "app.metaview.ai" || url2.username !== "" || url2.password !== "") return void 0;
-    return `${url2.origin}${url2.pathname}`;
+    if (url2.port !== "") return void 0;
+    const link = `${url2.origin}${url2.pathname}`;
+    return link.length <= MAX_URL_CHARS ? link : void 0;
   } catch {
     return void 0;
   }
+}
+function holdsSecret2(values) {
+  return values.some((value) => value !== void 0 && secretKinds(value).length > 0);
 }
 function conversationEvent(row, account, owner) {
   const external = text3(row["id"]);
@@ -23863,6 +23883,16 @@ function conversationsOf(answer) {
   if (direct.length > 0) return direct;
   const data = answer["data"];
   return plain7(data) ? rowsOf(data["conversations"]) : [];
+}
+function conversationRows(answer, alias) {
+  const named = plain7(answer) ? Array.isArray(answer["conversations"]) ? answer["conversations"] : plain7(answer["data"]) ? answer["data"]["conversations"] : void 0 : void 0;
+  if (!Array.isArray(named)) {
+    refuse2("UNAVAILABLE", "Metaview did not answer search_conversations with a conversation list", `Check the ${accountName("metaview", alias)} server in /mcps, then try again.`);
+  }
+  return named.filter(plain7);
+}
+function flag(value) {
+  return typeof value === "boolean" ? value : void 0;
 }
 function reportIds(scope2) {
   const value = scope2?.["reports"];
@@ -23938,15 +23968,85 @@ function ordered(found) {
   }
   return [...byId.values()].sort((left, right) => comparePositions(left.position, right.position));
 }
+var TABLE_COLUMNS = [
+  { name: "id", type: "string", label: "Conversation" },
+  { name: "start", type: "date-time", label: "Start" },
+  { name: "candidate", type: "string", label: "Candidate" },
+  { name: "interviewer", type: "string", label: "Interviewer" },
+  { name: "recorded", type: "boolean", label: "Recorded" },
+  { name: "url", type: "string", label: "Link" }
+];
+var TABLE_ROWS = 50;
+var MAX_CELL_CHARS = 4096;
+function cell(value) {
+  if (value === void 0) return null;
+  return value.length <= MAX_CELL_CHARS ? value : `${value.slice(0, MAX_CELL_CHARS - 1)}\u2026`;
+}
+function tableRow(row) {
+  const id = text3(row["id"]);
+  if (id === void 0) return void 0;
+  const time3 = timeOf(row);
+  const candidate = fieldRows(row, "default:candidate").map((entry) => text3(entry["label"]) ?? text3(entry["value"])).find((name) => name !== void 0);
+  const interviewer = fieldRows(row, "default:interviewer").map((entry) => text3(entry["label"]) ?? text3(entry["value"])).find((name) => name !== void 0);
+  const recorded = flag(row["has_transcript"]);
+  const url2 = appUrl(row["url"]);
+  if (holdsSecret2([id, candidate, interviewer, url2])) return void 0;
+  return {
+    id: cell(id),
+    start: time3 === void 0 ? null : new Date(time3).toISOString(),
+    candidate: cell(candidate),
+    interviewer: cell(interviewer),
+    recorded: recorded ?? null,
+    url: cell(url2)
+  };
+}
 function createProvider(host2, options) {
   return {
     async identity(account, call) {
       const data = await runTool(host2, account, CONTEXT_TOOL, { rationale: RATIONALE }, call);
       return { owner: ownerOf(data, account) };
     },
-    async probe(account, call) {
+    async probe(account, call, source2 = SOURCE2) {
       const identity = await this.identity(account, call);
-      return probeResult({ source: SOURCE2, account, owner: identity.owner });
+      return probeResult({ source: source2, account, owner: identity.owner });
+    },
+    async list({ account, now, call }) {
+      await this.identity(account, call);
+      const answer = await runTool(
+        host2,
+        account,
+        SEARCH_TOOL,
+        {
+          only_show_recorded_conversations: true,
+          sort_by: "default:start_time",
+          sort_ascending: false,
+          limit: TABLE_ROWS,
+          offset: 0,
+          rationale: SNAPSHOT_RATIONALE
+        },
+        call
+      );
+      const rows = conversationRows(answer, account);
+      const listed = [];
+      for (const row of rows) {
+        const line = tableRow(row);
+        if (line !== void 0) listed.push(line);
+      }
+      const hasMore = plain7(answer) && answer["has_more"] === true;
+      const asOf = new Date(now).toISOString();
+      const limit = options.listMaxBytes ?? options.maxBytes ?? MAX_PAGE_BYTES;
+      const snapshot = (count2) => ({
+        account,
+        data: { columns: TABLE_COLUMNS, rows: listed.slice(0, count2), truncated: hasMore || count2 < listed.length },
+        asOf,
+        trust: "untrusted"
+      });
+      let count = listed.length;
+      while (count > 0 && Buffer.byteLength(JSON.stringify(snapshot(count))) > limit) count--;
+      return snapshot(count);
+    },
+    async tool(account, tool, input, call) {
+      return runTool(host2, account, tool, input, call);
     },
     async page({ account, request, now, call }) {
       const binding = { plugin: options.plugin, source: SOURCE2, account, ...request.scope === void 0 ? {} : { scope: request.scope } };
@@ -24175,6 +24275,1136 @@ function accountsHandler(runtime) {
   };
 }
 
+// src/handlers/actions.ts
+import { createHash as createHash6 } from "node:crypto";
+var CONVERSATIONS = SOURCE_ID2;
+var MAX_CHANGES = 20;
+var MAX_CHANGE_CHARS = 500;
+var MAX_REACHES = 20;
+var MAX_CLIP_MS = 3e5;
+var MAX_CONVERSATION_ID = 2147483647;
+var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var text4 = (value) => typeof value === "string" && value.trim() !== "" ? value.trim() : void 0;
+var integer2 = (value) => typeof value === "number" && Number.isSafeInteger(value) ? value : void 0;
+function invalid(what, next) {
+  throw new RegisterError(refusal("INPUT_INVALID", what, next));
+}
+function revalidated(check2) {
+  try {
+    return check2();
+  } catch (error2) {
+    if (error2 instanceof RegisterError && error2.refusal.code === "INPUT_INVALID") {
+      throw new RegisterError(refusal("PLAN_INVALID", `the stored plan carries values this change refuses: ${error2.refusal.what}`, "Plan the change again, then commit the new planId."));
+    }
+    throw error2;
+  }
+}
+function storedPlan(call, method) {
+  const plan = plain8(call.plan) ? call.plan : {};
+  const output = plain8(plan["output"]) ? plan["output"] : {};
+  if (plan["method"] !== method || text4(output["account"]) !== call.account) {
+    throw new RegisterError(refusal("PLAN_INVALID", `the stored plan is not the ${method} plan its preview answered`, "Plan the change again, then commit the new planId."));
+  }
+  return output;
+}
+function changeLine(line) {
+  const held = line.trim();
+  return held.length <= MAX_CHANGE_CHARS ? held : `${held.slice(0, MAX_CHANGE_CHARS - 3)}...`;
+}
+function planAnswer2(method, output, changes, reaches, cost2) {
+  const lines = changes.map(changeLine);
+  if (lines.length === 0 || lines.length > MAX_CHANGES) {
+    throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names ${lines.length} changes, and the contract allows 1 to ${MAX_CHANGES}`, "Report it to the plugin's maintainers."));
+  }
+  for (const line of lines) {
+    if (line === "") throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names an empty change`, "Report it to the plugin's maintainers."));
+  }
+  const answer = {
+    method,
+    output,
+    ...reaches.length === 0 ? {} : { reaches: reaches.slice(0, MAX_REACHES).map((id) => ({ id })) },
+    changes: lines,
+    cost: cost2,
+    trust: "untrusted"
+  };
+  const size = Buffer.byteLength(JSON.stringify(answer));
+  if (size >= PLAN_MAX_BYTES) {
+    invalid(`the plan is ${size} bytes of JSON, at or over the contract's ${PLAN_MAX_BYTES}-byte limit`, "Shorten the text the plan carries, then plan the change again.");
+  }
+  return answer;
+}
+function idIn(answer, keys) {
+  if (!plain8(answer)) return void 0;
+  const levels = [answer, plain8(answer["data"]) ? answer["data"] : {}];
+  for (const level of levels) {
+    for (const key of keys) {
+      const found = text4(level[key]);
+      if (found !== void 0) return found;
+    }
+  }
+  return void 0;
+}
+function statusIn(answer) {
+  if (!plain8(answer)) return void 0;
+  const data = plain8(answer["data"]) ? answer["data"] : {};
+  return text4(answer["status"]) ?? text4(data["status"]);
+}
+function quote(value, room) {
+  return value.length <= room ? value : `${value.slice(0, Math.max(1, room - 1))}\u2026`;
+}
+var NOTE_TEMPLATES = [
+  "question_and_answer",
+  "conversational",
+  "recruiter_screen",
+  "generic_debrief",
+  "team_role_debrief",
+  "technical_role_debrief",
+  "intake_call",
+  "candidate_pack",
+  "custom_definition",
+  "coding_interview",
+  "system_design_interview",
+  "role_alignment",
+  "client_call",
+  "screening_scorecard"
+];
+var COMMIT_NOTES = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    conversationId: { type: "string", minLength: 1, title: "Conversation" },
+    template: { type: "string", enum: [...NOTE_TEMPLATES], title: "Template" },
+    templateDefinitionId: { type: "string", minLength: 1, title: "Custom template" },
+    queued: { type: "boolean", title: "Queued" },
+    status: { type: "string", title: "Metaview status" }
+  },
+  required: ["account", "conversationId", "queued"],
+  additionalProperties: false
+};
+var NOTES_INPUT = {
+  type: "object",
+  title: "AI notes for a conversation",
+  description: "One conversation, and the notes template to write its notes with.",
+  properties: {
+    conversationId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Conversation",
+      description: "The conversation to write notes for, by its Metaview id as a string. It must have a transcript."
+    },
+    template: {
+      type: "string",
+      enum: [...NOTE_TEMPLATES],
+      title: "Template",
+      description: "The notes template to use. Omit it to let Metaview pick the best template for the conversation."
+    },
+    templateDefinitionId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Custom template",
+      description: "The custom notes template to use, from list_note_templates. Required when template is custom_definition, and refused with any other template."
+    }
+  },
+  required: ["conversationId"],
+  additionalProperties: false
+};
+function notesValues(input, next) {
+  const conversationId = text4(input["conversationId"]);
+  if (conversationId === void 0 || conversationId.length > 200) {
+    invalid("the notes name no conversation id, or one over 200 characters", next);
+  }
+  const template = text4(input["template"]);
+  const definition = text4(input["templateDefinitionId"]);
+  if (template !== void 0 && !NOTE_TEMPLATES.includes(template)) {
+    invalid(`the notes name the template ${template}, which Metaview does not offer`, next);
+  }
+  if (definition !== void 0 && definition.length > 200) invalid("the custom notes template id is over 200 characters", next);
+  if (template === "custom_definition" && definition === void 0) invalid("the notes name the custom_definition template and no custom template", next);
+  if (template !== "custom_definition" && definition !== void 0) {
+    invalid("the notes name a custom template beside another template, and Metaview takes one or the other", next);
+  }
+  return { conversationId, ...template === void 0 ? {} : { template }, ...definition === void 0 ? {} : { templateDefinitionId: definition } };
+}
+function createPlanNotesHandler() {
+  return {
+    description: "Preview writing new AI notes for one Metaview conversation, with a template or the one Metaview picks; nothing is written. Generation runs in about thirty seconds and preserves the earlier notes as a version. It answers the planId commit_notes commits.",
+    input: NOTES_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = notesValues(input, "Pass conversationId, and template or templateDefinitionId, as the action's schema describes.");
+      return planAnswer2(
+        "commit_notes",
+        {
+          account: call.account,
+          conversationId: values.conversationId,
+          ...values.template === void 0 ? {} : { template: values.template },
+          ...values.templateDefinitionId === void 0 ? {} : { templateDefinitionId: values.templateDefinitionId },
+          queued: true
+        },
+        [
+          `Write new AI notes for conversation ${values.conversationId}${values.template === void 0 ? " with the template Metaview picks" : ` with the ${values.template} template`}.`,
+          "The earlier notes stay as a version the workspace can revert to, and everyone who can see the conversation sees the new notes."
+        ],
+        [],
+        "Writing notes spends the workspace's plan or credits; Metaview's own limits apply."
+      );
+    }
+  };
+}
+function createCommitNotesHandler(parts) {
+  return {
+    description: "Commit a plan_notes: write the notes it previewed with generate_notes, as the account's own Metaview user. It takes only the planId plan_notes answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_NOTES, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_notes");
+      const values = revalidated(() => notesValues(output, "Plan the notes again, then commit the new planId."));
+      const answer = await parts.provider.tool(
+        call.account,
+        "generate_notes",
+        {
+          conversation_id: values.conversationId,
+          ...values.template === void 0 ? {} : { template: values.template },
+          ...values.templateDefinitionId === void 0 ? {} : { template_definition_id: values.templateDefinitionId },
+          rationale: "Write AI notes for one conversation because the signed-in user asked for them."
+        },
+        call
+      );
+      const status = statusIn(answer);
+      await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "notes" });
+      return {
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          ...values.template === void 0 ? {} : { template: values.template },
+          ...values.templateDefinitionId === void 0 ? {} : { templateDefinitionId: values.templateDefinitionId },
+          queued: true,
+          ...status === void 0 ? {} : { status }
+        },
+        trust: "untrusted"
+      };
+    }
+  };
+}
+var SHARE_SCOPES = ["anyone_in_org", "anyone_with_link"];
+var COMMIT_SNIPPET = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    conversationId: { type: "integer", minimum: 1, maximum: MAX_CONVERSATION_ID, title: "Conversation" },
+    startMs: { type: "integer", minimum: 0, title: "Start" },
+    endMs: { type: "integer", minimum: 1, title: "End" },
+    title: { type: "string", minLength: 1, title: "Title" },
+    note: { type: "string", minLength: 1, title: "Note" },
+    shareScope: { type: "string", enum: [...SHARE_SCOPES], title: "Share scope" },
+    snippetId: { type: "string", minLength: 1, title: "Snippet" },
+    shareUrl: { type: "string", minLength: 1, title: "Share link" },
+    snippetsTabUrl: { type: "string", minLength: 1, title: "Snippets tab" },
+    created: { type: "boolean", title: "Created" }
+  },
+  required: ["account", "conversationId", "startMs", "endMs", "shareScope", "created"],
+  additionalProperties: false
+};
+var SNIPPET_INPUT = {
+  type: "object",
+  title: "A snippet of one conversation",
+  description: "One clip of one conversation and the word on who can open its share link.",
+  properties: {
+    conversationId: {
+      type: "integer",
+      minimum: 1,
+      maximum: MAX_CONVERSATION_ID,
+      title: "Conversation",
+      description: "The conversation the clip comes from, by its Metaview id."
+    },
+    startMs: { type: "integer", minimum: 0, title: "Start", description: "Where the clip starts, in milliseconds from the start of the conversation." },
+    endMs: { type: "integer", minimum: 1, title: "End", description: "Where the clip ends, in milliseconds. The clip is at most five minutes." },
+    title: { type: "string", minLength: 1, maxLength: 120, title: "Title", description: "A short title, at most seven words. Omit it and Metaview writes one, more slowly." },
+    note: { type: "string", minLength: 1, maxLength: 500, title: "Note", description: "One sentence on what the moment reveals and why it matters." },
+    shareScope: {
+      type: "string",
+      enum: [...SHARE_SCOPES],
+      title: "Share scope",
+      description: "Who can open the share link. anyone_in_org is the default and opens for signed-in workspace members; anyone_with_link is public and takes an explicit request."
+    }
+  },
+  required: ["conversationId", "startMs", "endMs"],
+  additionalProperties: false
+};
+function snippetValues(input, next) {
+  const conversationId = integer2(input["conversationId"]);
+  const startMs = integer2(input["startMs"]);
+  const endMs = integer2(input["endMs"]);
+  if (conversationId === void 0 || conversationId < 1) invalid("the snippet names no conversation id, or one that is not a whole number", next);
+  if (conversationId > MAX_CONVERSATION_ID) invalid(`the snippet names conversation ${conversationId}, over Metaview's largest of ${MAX_CONVERSATION_ID}`, next);
+  if (startMs === void 0 || startMs < 0) invalid("the snippet names no start, or one before the conversation", next);
+  if (endMs === void 0 || endMs <= startMs) invalid("the snippet's end is not after its start", next);
+  if (endMs - startMs > MAX_CLIP_MS) invalid(`the snippet covers ${endMs - startMs} milliseconds, and Metaview takes at most ${MAX_CLIP_MS}`, next);
+  const title = text4(input["title"]);
+  const note2 = text4(input["note"]);
+  if (title !== void 0 && title.length > 120) invalid("the snippet's title is over 120 characters", next);
+  if (note2 !== void 0 && note2.length > 500) invalid("the snippet's note is over 500 characters", next);
+  const scope2 = text4(input["shareScope"]) ?? "anyone_in_org";
+  if (!SHARE_SCOPES.includes(scope2)) invalid(`the snippet's share scope is ${scope2}, which Metaview does not offer`, next);
+  return {
+    conversationId,
+    startMs,
+    endMs,
+    ...title === void 0 ? {} : { title },
+    ...note2 === void 0 ? {} : { note: note2 },
+    shareScope: scope2
+  };
+}
+function createPlanSnippetHandler() {
+  return {
+    description: "Preview saving one clip of one Metaview conversation as a snippet, with its title, its note and who can open its share link; nothing is saved. It answers the planId commit_snippet commits.",
+    input: SNIPPET_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = snippetValues(input, "Pass conversationId, startMs and endMs, as the action's schema describes.");
+      const from = (values.startMs / 1e3).toFixed(1);
+      const to = (values.endMs / 1e3).toFixed(1);
+      return planAnswer2(
+        "commit_snippet",
+        {
+          account: call.account,
+          conversationId: values.conversationId,
+          startMs: values.startMs,
+          endMs: values.endMs,
+          ...values.title === void 0 ? {} : { title: values.title },
+          ...values.note === void 0 ? {} : { note: values.note },
+          shareScope: values.shareScope,
+          created: true
+        },
+        [
+          `Save the clip from ${from} s to ${to} s of conversation ${values.conversationId} as a snippet${values.title === void 0 ? "" : ` titled "${quote(values.title, 120)}"`}.`,
+          values.shareScope === "anyone_with_link" ? "The share link opens for anyone who has it, with no sign-in, so the clip is public." : "The share link opens for signed-in members of the workspace only."
+        ],
+        [],
+        "Saving a snippet is free; Metaview's own limits apply, and its clip renders about a minute after the call."
+      );
+    }
+  };
+}
+function createCommitSnippetHandler(parts) {
+  return {
+    description: "Commit a plan_snippet: save the clip it previewed with create_snippet, as the account's own Metaview user. It takes only the planId plan_snippet answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SNIPPET, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_snippet");
+      const values = revalidated(() => snippetValues(output, "Plan the snippet again, then commit the new planId."));
+      const answer = await parts.provider.tool(
+        call.account,
+        "create_snippet",
+        {
+          conversation_id: values.conversationId,
+          start_ms: values.startMs,
+          end_ms: values.endMs,
+          ...values.title === void 0 ? {} : { title: values.title },
+          ...values.note === void 0 ? {} : { note: values.note },
+          share_scope: values.shareScope,
+          rationale: "Save one clip as a snippet because the signed-in user asked for it."
+        },
+        call
+      );
+      const snippet = plain8(answer) && plain8(answer["snippet"]) ? answer["snippet"] : {};
+      const snippetId = idIn(answer, ["snippet_id"]) ?? text4(snippet["snippet_id"]);
+      const shareLink = plain8(answer) && plain8(answer["share_link"]) ? answer["share_link"] : {};
+      const shareUrl = idIn(shareLink, ["url"]);
+      const tab = text4(plain8(answer) ? answer["snippets_tab_url"] : void 0);
+      await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "snippet" });
+      return {
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          startMs: values.startMs,
+          endMs: values.endMs,
+          ...values.title === void 0 ? {} : { title: values.title },
+          ...values.note === void 0 ? {} : { note: values.note },
+          shareScope: values.shareScope,
+          ...snippetId === void 0 ? {} : { snippetId },
+          ...shareUrl === void 0 ? {} : { shareUrl },
+          ...tab === void 0 ? {} : { snippetsTabUrl: tab },
+          created: true
+        },
+        trust: "untrusted"
+      };
+    }
+  };
+}
+var MAX_REPORT_MESSAGE_CHARS = 2e4;
+var COMMIT_REPORT_MESSAGE = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    message: { type: "string", minLength: 1, title: "Message" },
+    chatId: { type: "string", minLength: 1, title: "Reports chat" },
+    requestId: { type: "string", minLength: 1, title: "Request key" },
+    chatUrl: { type: "string", minLength: 1, title: "Reports chat link" },
+    sent: { type: "boolean", title: "Sent" }
+  },
+  required: ["account", "message", "requestId", "sent"],
+  additionalProperties: false
+};
+var REPORT_MESSAGE_INPUT = {
+  type: "object",
+  title: "A message to the Reports agent",
+  description: "One instruction for Metaview's Reports agent: a new report, or a refinement of one report chat.",
+  properties: {
+    message: {
+      type: "string",
+      minLength: 1,
+      maxLength: MAX_REPORT_MESSAGE_CHARS,
+      title: "Message",
+      description: "The report to build or the refinement to make: its filters, columns and grouping. The agent runs for minutes and saves tables, charts or pages in Metaview."
+    },
+    chatId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Reports chat",
+      description: "The existing Reports chat to refine, by the id search_reports or an earlier message answered. Omit it to start a new chat."
+    }
+  },
+  required: ["message"],
+  additionalProperties: false
+};
+function reportMessageValues(input, next) {
+  const message2 = text4(input["message"]);
+  if (message2 === void 0) invalid("the Reports message is empty", next);
+  if (message2.length > MAX_REPORT_MESSAGE_CHARS) invalid(`the Reports message is over ${MAX_REPORT_MESSAGE_CHARS} characters`, next);
+  const chatId = text4(input["chatId"]);
+  if (chatId !== void 0 && chatId.length > 200) invalid("the Reports chat id is over 200 characters", next);
+  return { message: message2, ...chatId === void 0 ? {} : { chatId } };
+}
+function requestIdOf(values) {
+  const digest = createHash6("sha256").update(`${values.chatId ?? "new"}\0${values.message}`).digest("hex");
+  return `metaview-${digest.slice(0, 32)}`;
+}
+function createPlanReportMessageHandler() {
+  return {
+    description: "Preview one message to Metaview's Reports agent, which builds or refines saved tables, charts and pages; nothing is sent. It answers the planId commit_report_message commits.",
+    input: REPORT_MESSAGE_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = reportMessageValues(input, "Pass message, and chatId to refine an existing chat, as the action's schema describes.");
+      return planAnswer2(
+        "commit_report_message",
+        {
+          account: call.account,
+          message: values.message,
+          ...values.chatId === void 0 ? {} : { chatId: values.chatId },
+          requestId: requestIdOf(values),
+          sent: true
+        },
+        [
+          values.chatId === void 0 ? `Start a Reports chat with the request "${quote(values.message, 240)}".` : `Send Reports chat ${values.chatId} the request "${quote(values.message, 240)}".`,
+          "The agent runs for minutes and saves tables, charts and pages in Metaview, where every workspace member who can see reports reads them. It reaches no candidate by itself."
+        ],
+        [],
+        "A Reports message spends the workspace's plan or credits while the agent works."
+      );
+    }
+  };
+}
+function createCommitReportMessageHandler(parts) {
+  return {
+    description: "Commit a plan_report_message: send the message it previewed with send_reports_message, as the account's own Metaview user. It takes only the planId plan_report_message answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_REPORT_MESSAGE, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_report_message");
+      const values = revalidated(() => reportMessageValues(output, "Plan the message again, then commit the new planId."));
+      const requestId = text4(output["requestId"]) ?? requestIdOf(values);
+      const answer = await parts.provider.tool(
+        call.account,
+        "send_reports_message",
+        {
+          message: values.message,
+          ...values.chatId === void 0 ? {} : { chat_id: values.chatId },
+          request_id: requestId,
+          rationale: "Send one message to the Reports agent because the signed-in user asked for that report."
+        },
+        call
+      );
+      const chatId = values.chatId ?? idIn(answer, ["chat_id"]);
+      const chatUrl = idIn(answer, ["url"]);
+      return {
+        output: {
+          account: call.account,
+          message: values.message,
+          ...chatId === void 0 ? {} : { chatId },
+          requestId,
+          ...chatUrl === void 0 ? {} : { chatUrl },
+          sent: true
+        },
+        trust: "untrusted"
+      };
+    }
+  };
+}
+var VALUE_TYPES = ["single_line_text", "long_text", "list", "number", "currency", "date", "boolean"];
+var COMMIT_AI_FIELD = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    name: { type: "string", minLength: 1, title: "Name" },
+    prompt: { type: "string", minLength: 1, title: "Prompt" },
+    valueType: { type: "string", enum: [...VALUE_TYPES], title: "Value type" },
+    chatId: { type: "string", minLength: 1, title: "Reports chat" },
+    fieldId: { type: "string", minLength: 1, title: "AI field" },
+    created: { type: "boolean", title: "Created" }
+  },
+  required: ["account", "name", "prompt", "valueType", "created"],
+  additionalProperties: false
+};
+var AI_FIELD_INPUT = {
+  type: "object",
+  title: "An AI field",
+  description: "One AI field, the instruction it runs on every conversation and the type of value it answers.",
+  properties: {
+    name: { type: "string", minLength: 1, maxLength: 200, title: "Name", description: "The field name a person reads, such as Candidate salary expectation." },
+    prompt: {
+      type: "string",
+      minLength: 1,
+      maxLength: 2e3,
+      title: "Prompt",
+      description: "The instruction on what to extract from each transcript. Metaview assesses and improves it before it saves the field."
+    },
+    valueType: {
+      type: "string",
+      enum: [...VALUE_TYPES],
+      title: "Value type",
+      description: "The type of value the field answers. Prefer boolean, number or single_line_text so the values can be filtered and grouped."
+    },
+    chatId: { type: "string", minLength: 1, maxLength: 200, title: "Reports chat", description: "The Reports chat the field belongs to. Omit it and Metaview starts a report named after the field." }
+  },
+  required: ["name", "prompt", "valueType"],
+  additionalProperties: false
+};
+function fieldValues(input, next) {
+  const name = text4(input["name"]);
+  const prompt = text4(input["prompt"]);
+  const valueType = text4(input["valueType"]);
+  if (name === void 0) invalid("the AI field has no name", next);
+  if (name.length > 200) invalid("the AI field's name is over 200 characters", next);
+  if (prompt === void 0) invalid("the AI field has no prompt", next);
+  if (prompt.length > 2e3) invalid("the AI field's prompt is over 2000 characters", next);
+  if (valueType === void 0 || !VALUE_TYPES.includes(valueType)) {
+    invalid(`the AI field's value type is ${valueType === void 0 ? "missing" : valueType}, which Metaview does not offer`, next);
+  }
+  const chatId = text4(input["chatId"]);
+  if (chatId !== void 0 && chatId.length > 200) invalid("the AI field's Reports chat id is over 200 characters", next);
+  return { name, prompt, valueType, ...chatId === void 0 ? {} : { chatId } };
+}
+function createPlanAiFieldHandler() {
+  return {
+    description: "Preview creating one AI field in Metaview, with the instruction it runs on every conversation and the type of value it answers; nothing is created. It answers the planId commit_ai_field commits.",
+    input: AI_FIELD_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = fieldValues(input, "Pass name, prompt and valueType, as the action's schema describes.");
+      return planAnswer2(
+        "commit_ai_field",
+        {
+          account: call.account,
+          name: values.name,
+          prompt: values.prompt,
+          valueType: values.valueType,
+          ...values.chatId === void 0 ? {} : { chatId: values.chatId },
+          created: true
+        },
+        [
+          `Create the AI field "${quote(values.name, 120)}" of type ${values.valueType} over ${values.chatId === void 0 ? "a new report named after the field" : `report ${values.chatId}`}.`,
+          `It answers: "${quote(values.prompt, 240)}". Metaview may improve the instruction before it saves the field, so the stored prompt can differ.`,
+          "Every workspace member who can see the report sees the new field, and its values are worked out on every conversation as the field is read."
+        ],
+        [],
+        "Creating an AI field is free; reading its values over many conversations spends the workspace's plan or credits."
+      );
+    }
+  };
+}
+function createCommitAiFieldHandler(parts) {
+  return {
+    description: "Commit a plan_ai_field: create the field it previewed with create_ai_field, as the account's own Metaview user. It takes only the planId plan_ai_field answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_AI_FIELD, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_ai_field");
+      const values = revalidated(() => fieldValues(output, "Plan the AI field again, then commit the new planId."));
+      const answer = await parts.provider.tool(
+        call.account,
+        "create_ai_field",
+        {
+          name: values.name,
+          prompt: values.prompt,
+          value_type: values.valueType,
+          ...values.chatId === void 0 ? {} : { chat_id: values.chatId },
+          rationale: "Create one AI field because the signed-in user asked for it."
+        },
+        call
+      );
+      const fieldId = idIn(answer, ["field_id", "id"]);
+      const chatId = idIn(answer, ["chat_id"]);
+      return {
+        output: {
+          account: call.account,
+          name: values.name,
+          prompt: values.prompt,
+          valueType: values.valueType,
+          ...values.chatId !== void 0 ? { chatId: values.chatId } : chatId === void 0 ? {} : { chatId },
+          ...fieldId === void 0 ? {} : { fieldId },
+          created: true
+        },
+        trust: "untrusted"
+      };
+    }
+  };
+}
+var SEARCH_TYPES = ["agent", "research"];
+var COMMIT_SOURCING = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    message: { type: "string", minLength: 1, title: "Brief" },
+    searchId: { type: "string", minLength: 1, title: "Search" },
+    type: { type: "string", enum: [...SEARCH_TYPES], title: "Search type" },
+    sent: { type: "boolean", title: "Sent" }
+  },
+  required: ["account", "message", "sent"],
+  additionalProperties: false
+};
+var SOURCING_INPUT = {
+  type: "object",
+  title: "A sourcing search brief",
+  description: "One message to the sourcing agent: a new brief, or a refinement of one search.",
+  properties: {
+    message: {
+      type: "string",
+      minLength: 1,
+      maxLength: 1e4,
+      title: "Brief",
+      description: "The role and its key constraints, or a refinement of an existing search. Keep it short: the agent writes the profile itself."
+    },
+    searchId: { type: "string", minLength: 1, maxLength: 200, title: "Search", description: "The existing search to refine. Omit it to start a new search, at most one per role." },
+    type: {
+      type: "string",
+      enum: [...SEARCH_TYPES],
+      title: "Search type",
+      description: "agent for a candidate search, research for market or talent research. It applies only to a new search and cannot change afterwards."
+    }
+  },
+  required: ["message"],
+  additionalProperties: false
+};
+function sourcingValues(input, next) {
+  const message2 = text4(input["message"]);
+  if (message2 === void 0) invalid("the sourcing brief is empty", next);
+  if (message2.length > 1e4) invalid("the sourcing brief is over 10000 characters", next);
+  const searchId = text4(input["searchId"]);
+  if (searchId !== void 0 && searchId.length > 200) invalid("the search id is over 200 characters", next);
+  const type = text4(input["type"]);
+  if (type !== void 0 && !SEARCH_TYPES.includes(type)) invalid(`the search type is ${type}, which Metaview does not offer`, next);
+  if (type !== void 0 && searchId !== void 0) invalid("a search type applies only to a new search, and this one refines an existing search", next);
+  return { message: message2, ...searchId === void 0 ? {} : { searchId }, ...type === void 0 ? {} : { type } };
+}
+function createPlanSourcingHandler() {
+  return {
+    description: "Preview one message to Metaview's sourcing agent: a new search brief, or a refinement of one existing search; nothing is sent. It answers the planId commit_sourcing_search commits.",
+    input: SOURCING_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = sourcingValues(input, "Pass message, and searchId or type when they apply, as the action's schema describes.");
+      const where = values.searchId === void 0 ? `Start a new ${values.type ?? "agent"} search` : `Refine sourcing search ${values.searchId}`;
+      return planAnswer2(
+        "commit_sourcing_search",
+        {
+          account: call.account,
+          message: values.message,
+          ...values.searchId === void 0 ? {} : { searchId: values.searchId },
+          ...values.type === void 0 ? {} : { type: values.type },
+          sent: true
+        },
+        [
+          `${where} with the brief "${quote(values.message, 300)}".`,
+          "The sourcing agent runs for minutes and its candidates appear in the workspace the signed-in user can see. It reaches no candidate by itself."
+        ],
+        [],
+        "A sourcing search spends the workspace's plan or credits while the agent works."
+      );
+    }
+  };
+}
+function createCommitSourcingHandler(parts) {
+  return {
+    description: "Commit a plan_sourcing_search: send the brief it previewed with send_sourcing_message, as the account's own Metaview user. It takes only the planId plan_sourcing_search answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SOURCING, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_sourcing_search");
+      const values = revalidated(() => sourcingValues(output, "Plan the search again, then commit the new planId."));
+      const answer = await parts.provider.tool(
+        call.account,
+        "send_sourcing_message",
+        {
+          message: values.message,
+          ...values.searchId === void 0 ? {} : { search_id: values.searchId },
+          ...values.type === void 0 ? {} : { type: values.type },
+          rationale: "Brief the sourcing agent because the signed-in user asked for the search."
+        },
+        call
+      );
+      const searchId = idIn(answer, ["search_id"]);
+      return {
+        output: {
+          account: call.account,
+          message: values.message,
+          ...values.searchId !== void 0 ? { searchId: values.searchId } : searchId === void 0 ? {} : { searchId },
+          ...values.type === void 0 ? {} : { type: values.type },
+          sent: true
+        },
+        trust: "untrusted"
+      };
+    }
+  };
+}
+var SUGGESTION_ACTIONS = ["accept", "reject"];
+var COMMIT_JOB_POST = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    jobPostId: { type: "string", minLength: 1, title: "Job post" },
+    commentId: { type: "string", minLength: 1, title: "Suggestion" },
+    action: { type: "string", enum: [...SUGGESTION_ACTIONS], title: "Action" },
+    baseVersionId: { type: "string", minLength: 1, title: "Base version" },
+    baseVersionOperationsCount: { type: "integer", minimum: 0, title: "Base version operations" },
+    requestId: { type: "string", minLength: 1, title: "Request key" },
+    resolved: { type: "boolean", title: "Resolved" }
+  },
+  required: ["account", "jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId", "resolved"],
+  additionalProperties: false
+};
+var JOB_POST_INPUT = {
+  type: "object",
+  title: "A job post suggestion",
+  description: "One suggestion on one job post, and the version it applies to.",
+  properties: {
+    jobPostId: { type: "string", minLength: 1, maxLength: 200, title: "Job post", description: "The editable job post, by the id list_job_posts gives." },
+    commentId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Suggestion",
+      description: "The suggestion's comment id, as get_job_post_thread names it. It is the comment, not its thread."
+    },
+    action: { type: "string", enum: [...SUGGESTION_ACTIONS], title: "Action", description: "accept applies the suggestion to the post; reject dismisses it." },
+    baseVersionId: { type: "string", minLength: 1, maxLength: 200, title: "Base version", description: "The version id get_job_post_thread returned with the thread." },
+    baseVersionOperationsCount: {
+      type: "integer",
+      minimum: 0,
+      title: "Base version operations",
+      description: "The operation count returned with that same version id. Metaview refuses a resolve that does not match it."
+    },
+    requestId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Request key",
+      description: "A unique key for this action, reused unchanged on a retry, so Metaview never resolves one suggestion twice."
+    }
+  },
+  required: ["jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId"],
+  additionalProperties: false
+};
+function jobPostValues(input, next) {
+  const jobPostId = text4(input["jobPostId"]);
+  const commentId = text4(input["commentId"]);
+  const action2 = text4(input["action"]);
+  const baseVersionId = text4(input["baseVersionId"]);
+  const baseVersionOperationsCount = integer2(input["baseVersionOperationsCount"]);
+  const requestId = text4(input["requestId"]);
+  if (jobPostId === void 0 || jobPostId.length > 200) invalid("the suggestion names no job post, or one over 200 characters", next);
+  if (commentId === void 0 || commentId.length > 200) invalid("the suggestion names no comment, or one over 200 characters", next);
+  if (action2 === void 0 || !SUGGESTION_ACTIONS.includes(action2)) invalid(`the suggestion's action is ${action2 ?? "missing"}, and Metaview takes accept or reject`, next);
+  if (baseVersionId === void 0 || baseVersionId.length > 200) invalid("the suggestion names no base version, or one over 200 characters", next);
+  if (baseVersionOperationsCount === void 0 || baseVersionOperationsCount < 0) {
+    invalid("the suggestion names no base version operation count, or one that is not a whole number of zero or more", next);
+  }
+  if (requestId === void 0 || requestId.length > 200) invalid("the suggestion names no request key, or one over 200 characters", next);
+  return { jobPostId, commentId, action: action2, baseVersionId, baseVersionOperationsCount, requestId };
+}
+function createPlanJobPostSuggestionHandler() {
+  return {
+    description: "Preview accepting or rejecting one suggestion on one Metaview job post, against the version it was made on; nothing is resolved. It answers the planId commit_job_post_suggestion commits.",
+    input: JOB_POST_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = jobPostValues(input, "Pass jobPostId, commentId, action, baseVersionId, baseVersionOperationsCount and requestId, as the action's schema describes.");
+      return planAnswer2(
+        "commit_job_post_suggestion",
+        { account: call.account, ...values, resolved: true },
+        [
+          `${values.action === "accept" ? "Accept" : "Reject"} suggestion ${values.commentId} on job post ${values.jobPostId}, against version ${values.baseVersionId}.`,
+          values.action === "accept" ? "The shared post text changes for every member who can see it, and the thread's earlier suggestions are superseded." : "The suggestion is dismissed and the post text stays as it is."
+        ],
+        [],
+        "Resolving a suggestion is free; Metaview's own limits apply."
+      );
+    }
+  };
+}
+function createCommitJobPostSuggestionHandler(parts) {
+  return {
+    description: "Commit a plan_job_post_suggestion: accept or reject the suggestion it previewed with resolve_job_post_suggestion, as the account's own Metaview user. It takes only the planId plan_job_post_suggestion answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_JOB_POST, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_job_post_suggestion");
+      const values = revalidated(() => jobPostValues(output, "Plan the suggestion again, then commit the new planId."));
+      await parts.provider.tool(
+        call.account,
+        "resolve_job_post_suggestion",
+        {
+          job_post_id: values.jobPostId,
+          comment_id: values.commentId,
+          action: values.action,
+          base_version_id: values.baseVersionId,
+          base_version_operations_count: values.baseVersionOperationsCount,
+          request_id: values.requestId,
+          rationale: "Resolve one job post suggestion because the signed-in user asked for it."
+        },
+        call
+      );
+      return { output: { account: call.account, ...values, resolved: true }, trust: "untrusted" };
+    }
+  };
+}
+var QUESTION_KINDS = ["conversational", "multiple_choice", "slack_thread", "role_play"];
+var OUTPUT_TYPES = ["FIT", "BOOLEAN", "NUMBER", "SHORT_TEXT", "DATE"];
+var COMMIT_SCREEN_PLAN = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    screenId: { type: "string", minLength: 1, title: "Screen" },
+    baseVersion: { type: ["integer", "null"], title: "Base version" },
+    sections: { type: "array", items: { type: "object", additionalProperties: true }, title: "Sections" },
+    roleContext: { type: "string", minLength: 1, title: "Role context" },
+    companyContext: { type: "string", minLength: 1, title: "Company context" },
+    updated: { type: "boolean", title: "Updated" }
+  },
+  required: ["account", "screenId", "baseVersion", "updated"],
+  additionalProperties: false
+};
+var SCREEN_PLAN_INPUT = {
+  type: "object",
+  title: "A screening interview plan",
+  description: "The complete plan for one screen, or the context that grounds it, against the version the reader saw.",
+  properties: {
+    screenId: { type: "string", minLength: 1, maxLength: 200, title: "Screen", description: "The screen to update, by the id list_screens gives." },
+    baseVersion: {
+      type: ["integer", "null"],
+      title: "Base version",
+      description: "The active version from get_screen_details, or nothing when no candidate is invited yet. A stale version is refused."
+    },
+    sections: {
+      type: "array",
+      maxItems: 100,
+      items: {
+        type: "object",
+        properties: {
+          section_id: { type: "string", minLength: 1, title: "Section id", description: "Keep the id of a section you carry over, and invent a new one for a new section." },
+          title: { type: "string", minLength: 1, title: "Title", description: "The section heading a person reads." },
+          goal: { type: "string", title: "Goal", description: "What this section has to settle." },
+          questions: {
+            type: "array",
+            maxItems: 100,
+            items: {
+              type: "object",
+              properties: {
+                question_id: { type: "string", minLength: 1, title: "Question id", description: "Keep the id of a question you carry over, and invent a new one for a new question." },
+                prompt: { type: "string", minLength: 1, title: "Question", description: "The question as the interviewer asks it." },
+                kind: { type: "string", enum: [...QUESTION_KINDS], title: "Kind", description: "How the question is asked. options and multi_select apply only to multiple_choice." },
+                output_type: { type: "string", enum: [...OUTPUT_TYPES], title: "Output type", description: "How the answer is scored. Omit it and the question keeps its current type." },
+                options: { type: "array", maxItems: 20, items: { type: "string", minLength: 1 }, title: "Options", description: "The choices, for a multiple_choice question." },
+                multi_select: { type: "boolean", title: "Several choices", description: "True lets the candidate pick more than one option. It applies only to multiple_choice." }
+              },
+              required: ["question_id", "prompt"],
+              additionalProperties: true
+            },
+            title: "Questions"
+          }
+        },
+        required: ["section_id", "title"],
+        additionalProperties: true
+      },
+      title: "Sections",
+      description: "The complete plan, section by section. It replaces the current plan wholesale, so a section you leave out is deleted."
+    },
+    roleContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 2e4,
+      title: "Role context",
+      description: "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews."
+    },
+    companyContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 2e4,
+      title: "Company context",
+      description: "The company context the interviewer reads. It never re-scores an interview."
+    }
+  },
+  required: ["screenId", "baseVersion"],
+  additionalProperties: false
+};
+function kindOf(question, next) {
+  const held = question["kind"];
+  if (held === void 0) return void 0;
+  if (typeof held !== "string" || !QUESTION_KINDS.includes(held)) {
+    invalid(`a question's kind is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next);
+  }
+  return held;
+}
+function outputTypeOf(question, next) {
+  const held = question["output_type"];
+  if (held === void 0) return;
+  if (typeof held !== "string" || !OUTPUT_TYPES.includes(held)) {
+    invalid(`a question's output type is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next);
+  }
+}
+function sectionsOf(value, next) {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 100) return void 0;
+  const sections = [];
+  for (const entry of value) {
+    if (!plain8(entry)) return void 0;
+    if (text4(entry["section_id"]) === void 0 || text4(entry["title"]) === void 0) return void 0;
+    const questions = entry["questions"];
+    if (questions !== void 0) {
+      if (!Array.isArray(questions) || questions.length > 100) return void 0;
+      for (const question of questions) {
+        if (!plain8(question) || text4(question["question_id"]) === void 0 || text4(question["prompt"]) === void 0) return void 0;
+        const kind = kindOf(question, next);
+        outputTypeOf(question, next);
+        const options = question["options"];
+        if (options !== void 0) {
+          const named = Array.isArray(options) ? options.map((option) => text4(option)) : void 0;
+          if (named === void 0 || named.some((option) => option === void 0) || named.length > 20) invalid("a question's options are not a list of up to twenty non-empty strings", next);
+          if (named.length === 0) invalid("a question carries no options at all, and an empty list says nothing", next);
+          if (kind !== "multiple_choice") invalid("a question carries options and does not name itself multiple_choice", next);
+        }
+        const multiSelect = question["multi_select"];
+        if (multiSelect !== void 0) {
+          if (typeof multiSelect !== "boolean") invalid("a question's multi_select is not true or false", next);
+          if (kind !== "multiple_choice") invalid("a question carries multi_select and does not name itself multiple_choice", next);
+        }
+      }
+    }
+    sections.push(entry);
+  }
+  return sections;
+}
+function screenPlanValues(input, next) {
+  const screenId = text4(input["screenId"]);
+  if (screenId === void 0 || screenId.length > 200) invalid("the plan names no screen, or one over 200 characters", next);
+  const held = input["baseVersion"];
+  const baseVersion = held === null ? null : integer2(held);
+  if (baseVersion === void 0 || baseVersion !== null && baseVersion < 0) {
+    invalid("the plan names no base version, and Metaview takes the active version number or nothing", next);
+  }
+  const sections = input["sections"] === void 0 ? void 0 : sectionsOf(input["sections"], next);
+  if (input["sections"] !== void 0 && sections === void 0) invalid("the plan's sections are not a list of one to one hundred sections with an id and a title", next);
+  const roleContext = text4(input["roleContext"]);
+  const companyContext = text4(input["companyContext"]);
+  if (roleContext !== void 0 && roleContext.length > 2e4) invalid("the role context is over 20000 characters", next);
+  if (companyContext !== void 0 && companyContext.length > 2e4) invalid("the company context is over 20000 characters", next);
+  if (sections === void 0 && roleContext === void 0 && companyContext === void 0) {
+    invalid("the plan names no sections and no context, so it would change nothing", next);
+  }
+  return {
+    screenId,
+    baseVersion,
+    ...sections === void 0 ? {} : { sections },
+    ...roleContext === void 0 ? {} : { roleContext },
+    ...companyContext === void 0 ? {} : { companyContext }
+  };
+}
+function createPlanScreenPlanHandler() {
+  return {
+    description: "Preview replacing the interview plan of one Metaview screen, or its role and company context, against the active version the reader saw; nothing changes. It answers the planId commit_screen_plan commits.",
+    input: SCREEN_PLAN_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = screenPlanValues(input, "Pass screenId, baseVersion, and sections or a context, as the action's schema describes.");
+      const questions = (values.sections ?? []).reduce((count, section) => count + (Array.isArray(section["questions"]) ? section["questions"].length : 0), 0);
+      const changes = [];
+      if (values.sections !== void 0) {
+        changes.push(`Replace the whole plan of screen ${values.screenId}: ${values.sections.length} sections and ${questions} questions; a section left out is deleted.`);
+      }
+      if (values.roleContext !== void 0) changes.push(`Replace the role context of screen ${values.screenId} with "${quote(values.roleContext, 200)}".`);
+      if (values.companyContext !== void 0) changes.push(`Replace the company context of screen ${values.screenId} with "${quote(values.companyContext, 200)}".`);
+      changes.push("The plan is live at once; candidates already invited see it, and a new role context re-scores their undecided completed interviews.");
+      return planAnswer2(
+        "commit_screen_plan",
+        {
+          account: call.account,
+          screenId: values.screenId,
+          baseVersion: values.baseVersion,
+          ...values.sections === void 0 ? {} : { sections: values.sections },
+          ...values.roleContext === void 0 ? {} : { roleContext: values.roleContext },
+          ...values.companyContext === void 0 ? {} : { companyContext: values.companyContext },
+          updated: true
+        },
+        changes,
+        [],
+        "Updating a plan is free; Metaview's own limits apply, and re-scoring spends the workspace's plan or credits."
+      );
+    }
+  };
+}
+function createCommitScreenPlanHandler(parts) {
+  return {
+    description: "Commit a plan_screen_plan: replace the plan it previewed with update_screen_plan, as the account's own Metaview user. It takes only the planId plan_screen_plan answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SCREEN_PLAN, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_screen_plan");
+      const values = revalidated(() => screenPlanValues(output, "Plan the update again, then commit the new planId."));
+      await parts.provider.tool(
+        call.account,
+        "update_screen_plan",
+        {
+          screen_id: values.screenId,
+          base_version: values.baseVersion,
+          ...values.sections === void 0 ? {} : { sections: values.sections },
+          ...values.roleContext === void 0 ? {} : { role_context: values.roleContext },
+          ...values.companyContext === void 0 ? {} : { company_context: values.companyContext },
+          rationale: "Replace one screening plan because the signed-in user asked for it."
+        },
+        call
+      );
+      return {
+        output: {
+          account: call.account,
+          screenId: values.screenId,
+          baseVersion: values.baseVersion,
+          ...values.sections === void 0 ? {} : { sections: values.sections },
+          ...values.roleContext === void 0 ? {} : { roleContext: values.roleContext },
+          ...values.companyContext === void 0 ? {} : { companyContext: values.companyContext },
+          updated: true
+        },
+        trust: "untrusted"
+      };
+    }
+  };
+}
+
+// src/handlers/conversations-list.ts
+var TABLE_DATA = {
+  type: "object",
+  properties: {
+    columns: {
+      type: "array",
+      minItems: 1,
+      items: {
+        anyOf: [
+          {
+            type: "object",
+            properties: { key: { type: "string", minLength: 1 }, label: { type: "string" } },
+            required: ["key"],
+            additionalProperties: false
+          },
+          {
+            type: "object",
+            properties: {
+              name: { type: "string", minLength: 1 },
+              type: { type: "string", enum: ["string", "number", "integer", "boolean", "date", "date-time", "json"] },
+              label: { type: "string" }
+            },
+            required: ["name", "type"],
+            additionalProperties: false
+          }
+        ]
+      }
+    },
+    rows: {
+      type: "array",
+      items: { type: "object", additionalProperties: { type: ["string", "number", "boolean", "null"] } }
+    },
+    truncated: { type: "boolean" }
+  },
+  required: ["columns", "rows", "truncated"],
+  additionalProperties: false
+};
+var OUTPUT = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1 },
+    data: TABLE_DATA,
+    asOf: { type: "string" },
+    trust: { type: "string", const: "untrusted" }
+  },
+  required: ["account", "data", "asOf", "trust"],
+  additionalProperties: false
+};
+var INPUT = {
+  type: "object",
+  properties: { source: { type: "string", description: "The one source this method reads." } },
+  additionalProperties: false
+};
+function conversationsListHandler(runtime) {
+  return {
+    description: "Read the latest Metaview conversations as the contract's table output: each conversation's id, start, candidate and interviewer by name, whether it has a transcript, and its link, newest first. It reads only, carries no transcript, summary, email or phone number, and sets truncated when more rows exist.",
+    input: INPUT,
+    output: OUTPUT,
+    async run(input, call) {
+      const named = input["source"];
+      if (named !== void 0 && typeof named !== "string") refuseInput(["source must be a string"]);
+      if (typeof named === "string" && named !== LIST_SOURCE) refuseSource(runtime.plugin, named);
+      return runtime.provider.list({ account: call.account, now: runtime.clock(), call });
+    }
+  };
+}
+
 // src/handlers/events-list.ts
 function eventsListHandler(runtime) {
   return {
@@ -24193,10 +25423,10 @@ function eventsListHandler(runtime) {
 // src/handlers/probe.ts
 function probeHandler(runtime) {
   return {
-    description: "Read the signed-in Metaview owner for one account. Use it to tell accounts apart; it reads no conversation.",
+    description: "Read the signed-in Metaview owner for one account. Use it to tell accounts apart; it reads no conversation. Name conversations for the feed or conversations-list for the table.",
     input: {
       type: "object",
-      properties: { source: { type: "string", description: "The source to probe; only conversations." } },
+      properties: { source: { type: "string", description: "The source to probe: conversations or conversations-list." } },
       additionalProperties: false
     },
     output: PROBE_SCHEMA,
@@ -24204,8 +25434,8 @@ function probeHandler(runtime) {
       const parsed = parseProbeInput(input);
       if (!parsed.ok) refuseInput(parsed.problems);
       const source2 = parsed.value.source ?? SOURCE2;
-      if (source2 !== SOURCE2) refuseSource(runtime.plugin, source2);
-      return runtime.provider.probe(call.account, call);
+      if (source2 !== SOURCE2 && source2 !== LIST_SOURCE) refuseSource(runtime.plugin, source2);
+      return runtime.provider.probe(call.account, call, source2);
     }
   };
 }
@@ -24267,11 +25497,27 @@ function statusHandler(runtime) {
 
 // src/handlers/index.ts
 function handlersFor(runtime) {
+  const parts = { provider: runtime.provider };
   return {
     status: statusHandler(runtime),
     accounts_list: accountsHandler(runtime),
     probe: probeHandler(runtime),
-    events_list: eventsListHandler(runtime)
+    events_list: eventsListHandler(runtime),
+    conversations_list: conversationsListHandler(runtime),
+    plan_notes: createPlanNotesHandler(),
+    commit_notes: createCommitNotesHandler(parts),
+    plan_snippet: createPlanSnippetHandler(),
+    commit_snippet: createCommitSnippetHandler(parts),
+    plan_report_message: createPlanReportMessageHandler(),
+    commit_report_message: createCommitReportMessageHandler(parts),
+    plan_ai_field: createPlanAiFieldHandler(),
+    commit_ai_field: createCommitAiFieldHandler(parts),
+    plan_sourcing_search: createPlanSourcingHandler(),
+    commit_sourcing_search: createCommitSourcingHandler(parts),
+    plan_job_post_suggestion: createPlanJobPostSuggestionHandler(),
+    commit_job_post_suggestion: createCommitJobPostSuggestionHandler(parts),
+    plan_screen_plan: createPlanScreenPlanHandler(),
+    commit_screen_plan: createCommitScreenPlanHandler(parts)
   };
 }
 
@@ -24282,27 +25528,27 @@ import { join as join2 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Skill } from "@opencode/plugin";
 var SKILLS = fileURLToPath(new URL("../skills/", import.meta.url));
-function invalid(file3, what) {
+function invalid2(file3, what) {
   return new Error(`SCHEMA_VIOLATION: ${file3} ${what}. Next step: fix the skill file, then reload the plugin.`);
 }
-function frontmatter(text4, file3) {
-  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text4);
-  if (match === null) throw invalid(file3, "has no frontmatter");
+function frontmatter(text5, file3) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text5);
+  if (match === null) throw invalid2(file3, "has no frontmatter");
   let data;
   try {
     data = (0, import_yaml.parse)(match[1] ?? "");
   } catch (cause) {
     const message2 = cause instanceof Error ? cause.message.split("\n")[0] : String(cause);
-    throw invalid(file3, `has frontmatter that is not valid YAML: ${message2}`);
+    throw invalid2(file3, `has frontmatter that is not valid YAML: ${message2}`);
   }
-  if (typeof data !== "object" || data === null || Array.isArray(data)) throw invalid(file3, "has frontmatter that is not a mapping");
+  if (typeof data !== "object" || data === null || Array.isArray(data)) throw invalid2(file3, "has frontmatter that is not a mapping");
   const fields = data;
-  if (fields.name !== void 0 && typeof fields.name !== "string") throw invalid(file3, "has a frontmatter name that is not text");
-  if (fields.description !== void 0 && typeof fields.description !== "string") throw invalid(file3, "has a frontmatter description that is not text");
+  if (fields.name !== void 0 && typeof fields.name !== "string") throw invalid2(file3, "has a frontmatter name that is not text");
+  if (fields.description !== void 0 && typeof fields.description !== "string") throw invalid2(file3, "has a frontmatter description that is not text");
   return {
     name: fields.name,
     description: fields.description,
-    content: text4.slice(match[0].length).trim()
+    content: text5.slice(match[0].length).trim()
   };
 }
 function readSkills(directory = SKILLS) {
@@ -24310,26 +25556,26 @@ function readSkills(directory = SKILLS) {
   try {
     entries = readdirSync(directory, { withFileTypes: true });
   } catch {
-    throw invalid("skills/", "is missing");
+    throw invalid2("skills/", "is missing");
   }
   const names = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
-  if (names.length === 0) throw invalid("skills/", "holds no <name>/SKILL.md");
+  if (names.length === 0) throw invalid2("skills/", "holds no <name>/SKILL.md");
   return names.map((name) => {
     const file3 = `skills/${name}/SKILL.md`;
-    let text4;
+    let text5;
     try {
-      text4 = readFileSync4(join2(directory, name, "SKILL.md"), "utf8");
+      text5 = readFileSync4(join2(directory, name, "SKILL.md"), "utf8");
     } catch {
-      throw invalid(file3, "is missing");
+      throw invalid2(file3, "is missing");
     }
-    const parsed = frontmatter(text4, file3);
-    if (parsed.name === void 0 || parsed.name === "") throw invalid(file3, "has no frontmatter name");
-    if (parsed.name !== name) throw invalid(file3, `names "${parsed.name}", not its directory "${name}"`);
-    if (parsed.description === void 0 || parsed.description.trim() === "") throw invalid(file3, "has no frontmatter description");
+    const parsed = frontmatter(text5, file3);
+    if (parsed.name === void 0 || parsed.name === "") throw invalid2(file3, "has no frontmatter name");
+    if (parsed.name !== name) throw invalid2(file3, `names "${parsed.name}", not its directory "${name}"`);
+    if (parsed.description === void 0 || parsed.description.trim() === "") throw invalid2(file3, "has no frontmatter description");
     if (parsed.description.trim() === ">" || parsed.description.trim() === "|" || parsed.description.trim() === ">-" || parsed.description.trim() === "|-") {
-      throw invalid(file3, `has the frontmatter description "${parsed.description.trim()}", which is only a block marker; indent the text below it`);
+      throw invalid2(file3, `has the frontmatter description "${parsed.description.trim()}", which is only a block marker; indent the text below it`);
     }
-    if (parsed.content === "") throw invalid(file3, "has no content below its frontmatter");
+    if (parsed.content === "") throw invalid2(file3, "has no content below its frontmatter");
     return { id: name, name: parsed.name, description: parsed.description, path: join2(directory, name, "SKILL.md"), content: parsed.content };
   });
 }
@@ -24357,6 +25603,10 @@ var src_default = Plugin.define({
     if (!plan.ok) throw new Error(`OPTIONS_INVALID: ${plan.problems.join("; ")}. Next step: fix the plugin's accounts option.`);
     const conversations = findSource(manifest, SOURCE_ID2);
     if (conversations === void 0) throw new Error(`OPTIONS_INVALID: the manifest declares no ${SOURCE_ID2} source. Next step: add the conversations source to capabilities.sources.`);
+    const conversationsList = findSource(manifest, LIST_SOURCE_ID);
+    if (conversationsList === void 0) {
+      throw new Error(`OPTIONS_INVALID: the manifest declares no ${LIST_SOURCE_ID} source. Next step: add the conversations table to capabilities.sources.`);
+    }
     const accounts = await registerMcpAccounts(context, manifest, options);
     const skills = readSkills();
     const skillRegistration = await registerSkills(context, skills);
@@ -24366,7 +25616,12 @@ var src_default = Plugin.define({
       hostVersion: context.app.version,
       accounts: plan.value.accounts,
       problems: [...accounts.problems],
-      provider: createProvider({ tool: context.tool, mcp: context.mcp }, { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations) }),
+      // Each read is held to its own source's maxBytes: the feed and the table declare different limits, so the
+      // provider is given both rather than the feed's, which would let a 64 KB table answer 256 KB.
+      provider: createProvider(
+        { tool: context.tool, mcp: context.mcp },
+        { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations), listMaxBytes: maxBytesOf(conversationsList) }
+      ),
       accountDetails: (alias) => accountDetailsFor(context, manifest.plugin.name, alias),
       clock: Date.now
     });

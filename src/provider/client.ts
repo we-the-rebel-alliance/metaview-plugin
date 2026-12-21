@@ -20,6 +20,7 @@ import {
   MAX_PAGE_BYTES,
   probeResult,
   screenEvents,
+  secretKinds,
   SourceError,
   startTime,
   type EventActor,
@@ -34,11 +35,15 @@ import type { Owner } from "@we-the-rebel-alliance/plugin-contract/manifest"
 /** Metaview's MCP server. The one endpoint string: everything else in this repository names no URL. */
 export const MCP_URL = "https://mcp.metaview.ai/mcp"
 
-/** The one source the plugin declares, and the `source` input that selects it. */
+/** The events source the plugin declares, and the `source` input that selects it. */
 export const SOURCE = "conversations"
 export const SOURCE_ID = "metaview.conversations"
 
-/** The scope keys the source reads: the saved reports whose conversations a person confirms. */
+/** The snapshot source: the latest conversations as a table, and the `source` input that selects it. */
+export const LIST_SOURCE = "conversations-list"
+export const LIST_SOURCE_ID = "metaview.conversations.list"
+
+/** The scope keys the events source reads: the saved reports whose conversations a person confirms. */
 export const SCOPE_KEYS = ["reports"] as const
 
 /** The two Metaview MCP tools this plugin reads, without the server prefix. */
@@ -47,6 +52,7 @@ const SEARCH_TOOL = "search_conversations"
 
 /** Metaview requires a rationale on every tool call. It names no person and no conversation. */
 const RATIONALE = "List the recruiting conversations this signed-in account may read for its own timeline."
+const SNAPSHOT_RATIONALE = "Read the latest recruiting conversations this signed-in account may see, for its own table."
 
 /** One page of the vendor API, and the most pages one call scans. */
 const RAW_LIMIT = 50
@@ -79,14 +85,40 @@ interface PageRequest {
   readonly call: ProviderCall
 }
 
+/** One snapshot read: the account, the clock the answer is stamped with, and the caller. */
+interface ListRequest {
+  readonly account: string
+  readonly now: number
+  readonly call: ProviderCall
+}
+
+/** A snapshot's `data`: the table's columns, its rows and whether more conversations exist. */
+export interface ConversationTable {
+  readonly columns: readonly { readonly name: string; readonly type: string; readonly label: string }[]
+  readonly rows: readonly Readonly<Record<string, string | number | boolean | null>>[]
+  readonly truncated: boolean
+}
+
+/** A snapshot's whole answer: the account, the table, the read's clock and the trust mark. */
+export interface ConversationSnapshot {
+  readonly account: string
+  readonly data: ConversationTable
+  readonly asOf: string
+  readonly trust: "untrusted"
+}
+
 /** What the plugin asks its provider for. */
 export interface Provider {
   /** The signed-in owner of one alias. It reads no content. */
   identity(account: string, call: ProviderCall): Promise<Identity>
-  /** The account's owner and scopes, and no content. */
-  probe(account: string, call: ProviderCall): Promise<ProbeResult>
+  /** The account's owner and scopes, and no content; `source` names the source the probe answers for. */
+  probe(account: string, call: ProviderCall, source?: string): Promise<ProbeResult>
   /** One account's conversations as contract events, oldest first, with a cursor bound to the account and scope. */
   page(input: PageRequest): Promise<EventsListResult>
+  /** One account's latest conversations as a table, newest first, inside the source's byte limit. */
+  list(input: ListRequest): Promise<ConversationSnapshot>
+  /** One Metaview write tool, with exactly the inputs a commit validated. */
+  tool(account: string, tool: string, input: Row, call: ProviderCall): Promise<unknown>
 }
 
 type Row = Record<string, unknown>
@@ -235,10 +267,27 @@ function timeOf(row: Row): number | undefined {
   if (entry === undefined) return undefined
   const raw = entry["value"] ?? entry["label"]
   const value = plain(raw) ? raw["value"] : raw
-  if (typeof value === "number" && Number.isFinite(value)) return value
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return undefined
-  const time = Date.parse(value)
-  return Number.isFinite(time) ? time : undefined
+  if (typeof value === "number") return Number.isFinite(value) && Math.abs(value) <= MAX_TIME_MS ? value : undefined
+  if (typeof value !== "string") return undefined
+  // A start is a full ISO timestamp with a zone (`Z` or `±HH:MM`), and a real calendar day: a bare date, an offsetless
+  // local time or `2026-02-31T…` is not a time this source can order, so the row is left out rather than guessed at.
+  const iso = ISO_TIMESTAMP.exec(value.trim())
+  if (iso === null) return undefined
+  const [, year, month, day, hour, minute, second] = iso
+  if (!realDay(Number(year), Number(month), Number(day), Number(hour), Number(minute), Number(second))) return undefined
+  const time = Date.parse(value.trim())
+  return Number.isFinite(time) && Math.abs(time) <= MAX_TIME_MS ? time : undefined
+}
+
+/** The largest absolute epoch millisecond a JavaScript `Date` holds, and the ISO timestamp this source reads. */
+const MAX_TIME_MS = 8.64e15
+const ISO_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/
+
+/** True when a timestamp's year, month, day and time are ones a calendar has. */
+function realDay(year: number, month: number, day: number, hour: number, minute: number, second: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return false
+  const held = new Date(Date.UTC(year, month - 1, day))
+  return held.getUTCFullYear() === year && held.getUTCMonth() === month - 1 && held.getUTCDate() === day
 }
 
 /** A URL-safe id segment for a person or contact. */
@@ -256,17 +305,29 @@ function personActor(entry: Row, role: string): EventActor | undefined {
   return { role, id, name }
 }
 
-/** A link into Metaview, https on the app host, without a query or fragment that could carry a token. */
+/** The longest link a table cell carries: a metaview.ai conversation path holds 2048 characters comfortably. */
+const MAX_URL_CHARS = 2048
+
+/** A link into Metaview, https on the app host, with no port, credential, query or fragment that could carry a token. */
 function appUrl(value: unknown): string | undefined {
   const raw = text(value)
   if (raw === undefined) return undefined
   try {
     const url = new URL(raw)
     if (url.protocol !== "https:" || url.hostname !== "app.metaview.ai" || url.username !== "" || url.password !== "") return undefined
-    return `${url.origin}${url.pathname}`
+    // A port is never part of a Metaview app link, and any explicit one is refused rather than silently dropped.
+    if (url.port !== "") return undefined
+    const link = `${url.origin}${url.pathname}`
+    // The link is a URL, never a truncated cell: a path over the bound is refused rather than cut with an ellipsis.
+    return link.length <= MAX_URL_CHARS ? link : undefined
   } catch {
     return undefined
   }
+}
+
+/** True when any of a row's own texts holds something the contract reads as a secret. */
+function holdsSecret(values: readonly (string | undefined)[]): boolean {
+  return values.some((value) => value !== undefined && secretKinds(value).length > 0)
 }
 
 /** One conversation as a contract event: metadata only, its text empty. */
@@ -306,6 +367,23 @@ function conversationsOf(answer: unknown): Row[] {
   if (direct.length > 0) return direct
   const data = answer["data"]
   return plain(data) ? rowsOf(data["conversations"]) : []
+}
+
+/**
+ * The conversations a snapshot lists, or a refusal when Metaview answered no conversation list at all. An empty list
+ * is an answer, as a snapshot of nothing; an answer this plugin cannot read is not.
+ */
+function conversationRows(answer: unknown, alias: string): Row[] {
+  const named = plain(answer) ? (Array.isArray(answer["conversations"]) ? answer["conversations"] : plain(answer["data"]) ? (answer["data"] as Row)["conversations"] : undefined) : undefined
+  if (!Array.isArray(named)) {
+    refuse("UNAVAILABLE", "Metaview did not answer search_conversations with a conversation list", `Check the ${accountName("metaview", alias)} server in /mcps, then try again.`)
+  }
+  return named.filter(plain)
+}
+
+/** A conversation row's boolean claim, read only from `true` and `false`. */
+function flag(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined
 }
 
 /** The report ids a scope confirms, deduplicated. */
@@ -424,17 +502,109 @@ function ordered(found: readonly Found[]): Found[] {
   return [...byId.values()].sort((left, right) => comparePositions(left.position, right.position))
 }
 
+/** The columns a snapshot table lists, in their order: the conversation's own metadata, never its content. */
+const TABLE_COLUMNS = [
+  { name: "id", type: "string", label: "Conversation" },
+  { name: "start", type: "date-time", label: "Start" },
+  { name: "candidate", type: "string", label: "Candidate" },
+  { name: "interviewer", type: "string", label: "Interviewer" },
+  { name: "recorded", type: "boolean", label: "Recorded" },
+  { name: "url", type: "string", label: "Link" },
+] as const
+
+/** The row limit a snapshot lists; the source's maxBytes cuts a long row's text further. */
+const TABLE_ROWS = 50
+/** The most characters one table cell takes: the contract's own bound on a `table` cell. */
+const MAX_CELL_CHARS = 4096
+
+/** One cell's text, cut to the table's bound so a long name never breaks the answer's own schema. */
+function cell(value: string | undefined): string | null {
+  if (value === undefined) return null
+  return value.length <= MAX_CELL_CHARS ? value : `${value.slice(0, MAX_CELL_CHARS - 1)}…`
+}
+
+/**
+ * One conversation as a table row: its Metaview id, its start as a date-time, its candidate and interviewer by
+ * name, whether Metaview holds a transcript, and its link. A person is a name and nothing else, and a row carries
+ * no transcript, summary, email or phone number.
+ *
+ * The secret screen runs before any cell is cut: a cell cut with `…` could hide the tail of a credential and pass the
+ * screen afterwards, so a row holding a secret is dropped whole, before `cell()` sees it.
+ */
+function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
+  const id = text(row["id"])
+  if (id === undefined) return undefined
+  const time = timeOf(row)
+  const candidate = fieldRows(row, "default:candidate").map((entry) => text(entry["label"]) ?? text(entry["value"])).find((name) => name !== undefined)
+  const interviewer = fieldRows(row, "default:interviewer").map((entry) => text(entry["label"]) ?? text(entry["value"])).find((name) => name !== undefined)
+  const recorded = flag(row["has_transcript"])
+  const url = appUrl(row["url"])
+  if (holdsSecret([id, candidate, interviewer, url])) return undefined
+  return {
+    id: cell(id),
+    start: time === undefined ? null : new Date(time).toISOString(),
+    candidate: cell(candidate),
+    interviewer: cell(interviewer),
+    recorded: recorded ?? null,
+    url: cell(url),
+  }
+}
+
 /** The provider for `plugin`, whose id binds every cursor. `package` names the page's plugin and `maxBytes` its limit. */
-export function createProvider(host: ProviderHost, options: { readonly plugin: string; readonly package: string; readonly maxBytes?: number }): Provider {
+export function createProvider(
+  host: ProviderHost,
+  options: { readonly plugin: string; readonly package: string; readonly maxBytes?: number; readonly listMaxBytes?: number },
+): Provider {
   return {
     async identity(account, call) {
       const data = await runTool(host, account, CONTEXT_TOOL, { rationale: RATIONALE }, call)
       return { owner: ownerOf(data, account) }
     },
 
-    async probe(account, call) {
+    async probe(account, call, source = SOURCE) {
       const identity = await this.identity(account, call)
-      return probeResult({ source: SOURCE, account, owner: identity.owner })
+      return probeResult({ source, account, owner: identity.owner })
+    },
+
+    async list({ account, now, call }) {
+      await this.identity(account, call)
+      const answer = await runTool(
+        host,
+        account,
+        SEARCH_TOOL,
+        {
+          only_show_recorded_conversations: true,
+          sort_by: "default:start_time",
+          sort_ascending: false,
+          limit: TABLE_ROWS,
+          offset: 0,
+          rationale: SNAPSHOT_RATIONALE,
+        },
+        call,
+      )
+      const rows = conversationRows(answer, account)
+      const listed: ConversationTable["rows"][number][] = []
+      for (const row of rows) {
+        const line = tableRow(row)
+        if (line !== undefined) listed.push(line)
+      }
+      const hasMore = plain(answer) && answer["has_more"] === true
+      // One answer stays inside its own source's maxBytes: the longest table that fits, cut at a row boundary, says more.
+      const asOf = new Date(now).toISOString()
+      const limit = options.listMaxBytes ?? options.maxBytes ?? MAX_PAGE_BYTES
+      const snapshot = (count: number): ConversationSnapshot => ({
+        account,
+        data: { columns: TABLE_COLUMNS, rows: listed.slice(0, count), truncated: hasMore || count < listed.length },
+        asOf,
+        trust: "untrusted",
+      })
+      let count = listed.length
+      while (count > 0 && Buffer.byteLength(JSON.stringify(snapshot(count))) > limit) count--
+      return snapshot(count)
+    },
+
+    async tool(account, tool, input, call) {
+      return runTool(host, account, tool, input, call)
     },
 
     async page({ account, request, now, call }) {

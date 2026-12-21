@@ -11,7 +11,7 @@ import { assertHost, register } from "@we-the-rebel-alliance/plugin-contract/reg
 import { accountDetailsFor, registerMcpAccounts } from "./accounts.ts"
 import { handlersFor } from "./handlers/index.ts"
 import { manifest, packageName, version } from "./manifest.ts"
-import { createProvider, SOURCE_ID } from "./provider/client.ts"
+import { createProvider, LIST_SOURCE_ID, SOURCE_ID } from "./provider/client.ts"
 import { readSkills, registerSkills } from "./skills.ts"
 
 export default Plugin.define({
@@ -26,6 +26,11 @@ export default Plugin.define({
     const conversations = findSource(manifest, SOURCE_ID)
     if (conversations === undefined) throw new Error(`OPTIONS_INVALID: the manifest declares no ${SOURCE_ID} source. Next step: add the conversations source to capabilities.sources.`)
 
+    const conversationsList = findSource(manifest, LIST_SOURCE_ID)
+    if (conversationsList === undefined) {
+      throw new Error(`OPTIONS_INVALID: the manifest declares no ${LIST_SOURCE_ID} source. Next step: add the conversations table to capabilities.sources.`)
+    }
+
     // The vendor's MCP server holds the credentials: one server per alias, named metaview or metaview-<alias>.
     const accounts = await registerMcpAccounts(context, manifest, options)
     const skills = readSkills()
@@ -37,7 +42,12 @@ export default Plugin.define({
       hostVersion: context.app.version,
       accounts: plan.value.accounts,
       problems: [...accounts.problems],
-      provider: createProvider({ tool: context.tool, mcp: context.mcp }, { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations) }),
+      // Each read is held to its own source's maxBytes: the feed and the table declare different limits, so the
+      // provider is given both rather than the feed's, which would let a 64 KB table answer 256 KB.
+      provider: createProvider(
+        { tool: context.tool, mcp: context.mcp },
+        { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations), listMaxBytes: maxBytesOf(conversationsList) },
+      ),
       accountDetails: (alias) => accountDetailsFor(context, manifest.plugin.name, alias),
       clock: Date.now,
     })

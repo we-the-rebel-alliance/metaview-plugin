@@ -1,0 +1,1294 @@
+/**
+ * The typed Metaview writes, each previewed and then committed (contract §8).
+ *
+ * Every pair has the same shape. The preview validates the input, writes nothing and calls Metaview not at all; it
+ * answers exactly the values the commit would send, the account, whom it reaches and what changes, and the `planId`
+ * the commit takes. The commit reads the stored plan, refuses one whose account or values are not the ones this plugin
+ * produced, runs the one Metaview MCP tool the pair declares, and answers `{ output, trust }` as §8 does.
+ *
+ * The commit's account is the plan's own, resolved by the register from the plan it stored, so a plan made for one
+ * alias can never be committed under another. `submit_feedback` is deliberately absent: its manifest row is `ask`, and
+ * a plugin method must never send a report unasked.
+ *
+ * Metaview validates nothing by schema: its MCP tools take free-form objects and check them server side. Each handler
+ * therefore validates its own input strictly, in the preview and again in the commit, and sends only the parameter
+ * names Metaview's own tools document.
+ */
+import { createHash } from "node:crypto"
+import { COMMIT_INPUT, type MethodCall, type MethodHandler, PLAN_MAX_BYTES, PLAN_OUTPUT, refusal, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import { SOURCE_ID, type Provider } from "../provider/client.ts"
+
+/** The one capability a write may nudge: the conversations feed. */
+const CONVERSATIONS = SOURCE_ID
+
+/** The contract's own bounds, kept explicit: each is a check this file makes before a plan is stored. */
+const MAX_CHANGES = 20
+const MAX_CHANGE_CHARS = 500
+const MAX_REACHES = 20
+/** The most milliseconds one snippet may cover: five minutes. */
+const MAX_CLIP_MS = 300_000
+/** The largest conversation id Metaview's own schema takes for a snippet. */
+const MAX_CONVERSATION_ID = 2_147_483_647
+
+const plain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
+const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined)
+const integer = (value: unknown): number | undefined => (typeof value === "number" && Number.isSafeInteger(value) ? value : undefined)
+
+/** Refuse an input in the contract's one form. */
+function invalid(what: string, next: string): never {
+  throw new RegisterError(refusal("INPUT_INVALID", what, next))
+}
+
+/**
+ * Re-run a commit's own checks on the values its plan carries. The caller supplied only a planId, so a plan whose
+ * values no longer pass is `PLAN_INVALID`, never an input problem the caller could fix.
+ */
+function revalidated<T>(check: () => T): T {
+  try {
+    return check()
+  } catch (error) {
+    if (error instanceof RegisterError && error.refusal.code === "INPUT_INVALID") {
+      throw new RegisterError(refusal("PLAN_INVALID", `the stored plan carries values this change refuses: ${error.refusal.what}`, "Plan the change again, then commit the new planId."))
+    }
+    throw error
+  }
+}
+
+/** Refuse a plan this plugin did not make, or one whose account is not the commit's. */
+function storedPlan(call: MethodCall, method: string): Record<string, unknown> {
+  const plan = plain(call.plan) ? call.plan : {}
+  const output = plain(plan["output"]) ? plan["output"] : {}
+  if (plan["method"] !== method || text(output["account"]) !== call.account) {
+    throw new RegisterError(refusal("PLAN_INVALID", `the stored plan is not the ${method} plan its preview answered`, "Plan the change again, then commit the new planId."))
+  }
+  return output
+}
+
+/**
+ * One change sentence, clamped to the contract's 500-character bound. A person's own text can be longer than that
+ * bound, so it is cut here rather than refused: the preview stays readable and the plan stays inside §8.
+ */
+function changeLine(line: string): string {
+  const held = line.trim()
+  return held.length <= MAX_CHANGE_CHARS ? held : `${held.slice(0, MAX_CHANGE_CHARS - 3)}...`
+}
+
+/** The plan a preview answers, with its fields checked against the contract's own bounds before they are stored. */
+function planAnswer(method: string, output: Record<string, unknown>, changes: readonly string[], reaches: readonly string[], cost: string): Record<string, unknown> {
+  const lines = changes.map(changeLine)
+  if (lines.length === 0 || lines.length > MAX_CHANGES) {
+    throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names ${lines.length} changes, and the contract allows 1 to ${MAX_CHANGES}`, "Report it to the plugin's maintainers."))
+  }
+  for (const line of lines) {
+    if (line === "") throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names an empty change`, "Report it to the plugin's maintainers."))
+  }
+  const answer: Record<string, unknown> = {
+    method,
+    output,
+    ...(reaches.length === 0 ? {} : { reaches: reaches.slice(0, MAX_REACHES).map((id) => ({ id })) }),
+    changes: lines,
+    cost,
+    trust: "untrusted" as const,
+  }
+  // The register stores the plan as JSON under one byte limit, and a person's text is multi-byte: a plan that would
+  // not fit is refused here, as the input problem it is, rather than stored and refused at commit time.
+  const size = Buffer.byteLength(JSON.stringify(answer))
+  if (size >= PLAN_MAX_BYTES) {
+    invalid(`the plan is ${size} bytes of JSON, at or over the contract's ${PLAN_MAX_BYTES}-byte limit`, "Shorten the text the plan carries, then plan the change again.")
+  }
+  return answer
+}
+
+/** The one id a tool answer reports, when it names one. */
+function idIn(answer: unknown, keys: readonly string[]): string | undefined {
+  if (!plain(answer)) return undefined
+  const levels = [answer, plain(answer["data"]) ? (answer["data"] as Record<string, unknown>) : {}]
+  for (const level of levels) {
+    for (const key of keys) {
+      const found = text(level[key])
+      if (found !== undefined) return found
+    }
+  }
+  return undefined
+}
+
+/** One tool answer's own status word, when it answers one. */
+function statusIn(answer: unknown): string | undefined {
+  if (!plain(answer)) return undefined
+  const data = plain(answer["data"]) ? (answer["data"] as Record<string, unknown>) : {}
+  return text(answer["status"]) ?? text(data["status"])
+}
+
+/** What a write handler needs: the provider. The register owns the account and the plan. */
+export interface ActionParts {
+  readonly provider: Provider
+}
+
+/** A person's own text, cut so that a change stays inside its bound. */
+function quote(value: string, room: number): string {
+  return value.length <= room ? value : `${value.slice(0, Math.max(1, room - 1))}…`
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// AI notes for one conversation
+// ---------------------------------------------------------------------------------------------------------------
+
+const NOTE_TEMPLATES = [
+  "question_and_answer",
+  "conversational",
+  "recruiter_screen",
+  "generic_debrief",
+  "team_role_debrief",
+  "technical_role_debrief",
+  "intake_call",
+  "candidate_pack",
+  "custom_definition",
+  "coding_interview",
+  "system_design_interview",
+  "role_alignment",
+  "client_call",
+  "screening_scorecard",
+] as const
+
+const COMMIT_NOTES = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    conversationId: { type: "string", minLength: 1, title: "Conversation" },
+    template: { type: "string", enum: [...NOTE_TEMPLATES], title: "Template" },
+    templateDefinitionId: { type: "string", minLength: 1, title: "Custom template" },
+    queued: { type: "boolean", title: "Queued" },
+    status: { type: "string", title: "Metaview status" },
+  },
+  required: ["account", "conversationId", "queued"],
+  additionalProperties: false,
+} as const
+
+const NOTES_INPUT = {
+  type: "object",
+  title: "AI notes for a conversation",
+  description: "One conversation, and the notes template to write its notes with.",
+  properties: {
+    conversationId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Conversation",
+      description: "The conversation to write notes for, by its Metaview id as a string. It must have a transcript.",
+    },
+    template: {
+      type: "string",
+      enum: [...NOTE_TEMPLATES],
+      title: "Template",
+      description: "The notes template to use. Omit it to let Metaview pick the best template for the conversation.",
+    },
+    templateDefinitionId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Custom template",
+      description: "The custom notes template to use, from list_note_templates. Required when template is custom_definition, and refused with any other template.",
+    },
+  },
+  required: ["conversationId"],
+  additionalProperties: false,
+} as const
+
+interface NotesValues {
+  readonly conversationId: string
+  readonly template?: string
+  readonly templateDefinitionId?: string
+}
+
+/** The values a notes plan and its commit both accept, validated the same way in both. */
+function notesValues(input: Record<string, unknown>, next: string): NotesValues {
+  const conversationId = text(input["conversationId"])
+  if (conversationId === undefined || conversationId.length > 200) {
+    invalid("the notes name no conversation id, or one over 200 characters", next)
+  }
+  const template = text(input["template"])
+  const definition = text(input["templateDefinitionId"])
+  if (template !== undefined && !(NOTE_TEMPLATES as readonly string[]).includes(template)) {
+    invalid(`the notes name the template ${template}, which Metaview does not offer`, next)
+  }
+  if (definition !== undefined && definition.length > 200) invalid("the custom notes template id is over 200 characters", next)
+  if (template === "custom_definition" && definition === undefined) invalid("the notes name the custom_definition template and no custom template", next)
+  if (template !== "custom_definition" && definition !== undefined) {
+    invalid("the notes name a custom template beside another template, and Metaview takes one or the other", next)
+  }
+  return { conversationId, ...(template === undefined ? {} : { template }), ...(definition === undefined ? {} : { templateDefinitionId: definition }) }
+}
+
+/** `plan_notes`: preview new AI notes for one conversation. */
+export function createPlanNotesHandler(): MethodHandler {
+  return {
+    description:
+      "Preview writing new AI notes for one Metaview conversation, with a template or the one Metaview picks; nothing is written. " +
+      "Generation runs in about thirty seconds and preserves the earlier notes as a version. It answers the planId commit_notes commits.",
+    input: NOTES_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = notesValues(input, "Pass conversationId, and template or templateDefinitionId, as the action's schema describes.")
+      return planAnswer(
+        "commit_notes",
+        {
+          account: call.account,
+          conversationId: values.conversationId,
+          ...(values.template === undefined ? {} : { template: values.template }),
+          ...(values.templateDefinitionId === undefined ? {} : { templateDefinitionId: values.templateDefinitionId }),
+          queued: true,
+        },
+        [
+          `Write new AI notes for conversation ${values.conversationId}${values.template === undefined ? " with the template Metaview picks" : ` with the ${values.template} template`}.`,
+          "The earlier notes stay as a version the workspace can revert to, and everyone who can see the conversation sees the new notes.",
+        ],
+        [],
+        "Writing notes spends the workspace's plan or credits; Metaview's own limits apply.",
+      )
+    },
+  }
+}
+
+/** `commit_notes`: write the notes plan_notes previewed, with `generate_notes`. */
+export function createCommitNotesHandler(parts: ActionParts): MethodHandler {
+  return {
+    description: "Commit a plan_notes: write the notes it previewed with generate_notes, as the account's own Metaview user. It takes only the planId plan_notes answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_NOTES, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_notes")
+      const values = revalidated(() => notesValues(output, "Plan the notes again, then commit the new planId."))
+      const answer = await parts.provider.tool(
+        call.account,
+        "generate_notes",
+        {
+          conversation_id: values.conversationId,
+          ...(values.template === undefined ? {} : { template: values.template }),
+          ...(values.templateDefinitionId === undefined ? {} : { template_definition_id: values.templateDefinitionId }),
+          rationale: "Write AI notes for one conversation because the signed-in user asked for them.",
+        },
+        call,
+      )
+      const status = statusIn(answer)
+      await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "notes" })
+      return {
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          ...(values.template === undefined ? {} : { template: values.template }),
+          ...(values.templateDefinitionId === undefined ? {} : { templateDefinitionId: values.templateDefinitionId }),
+          queued: true,
+          ...(status === undefined ? {} : { status }),
+        },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A snippet of one conversation
+// ---------------------------------------------------------------------------------------------------------------
+
+const SHARE_SCOPES = ["anyone_in_org", "anyone_with_link"] as const
+
+const COMMIT_SNIPPET = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    conversationId: { type: "integer", minimum: 1, maximum: MAX_CONVERSATION_ID, title: "Conversation" },
+    startMs: { type: "integer", minimum: 0, title: "Start" },
+    endMs: { type: "integer", minimum: 1, title: "End" },
+    title: { type: "string", minLength: 1, title: "Title" },
+    note: { type: "string", minLength: 1, title: "Note" },
+    shareScope: { type: "string", enum: [...SHARE_SCOPES], title: "Share scope" },
+    snippetId: { type: "string", minLength: 1, title: "Snippet" },
+    shareUrl: { type: "string", minLength: 1, title: "Share link" },
+    snippetsTabUrl: { type: "string", minLength: 1, title: "Snippets tab" },
+    created: { type: "boolean", title: "Created" },
+  },
+  required: ["account", "conversationId", "startMs", "endMs", "shareScope", "created"],
+  additionalProperties: false,
+} as const
+
+const SNIPPET_INPUT = {
+  type: "object",
+  title: "A snippet of one conversation",
+  description: "One clip of one conversation and the word on who can open its share link.",
+  properties: {
+    conversationId: {
+      type: "integer",
+      minimum: 1,
+      maximum: MAX_CONVERSATION_ID,
+      title: "Conversation",
+      description: "The conversation the clip comes from, by its Metaview id.",
+    },
+    startMs: { type: "integer", minimum: 0, title: "Start", description: "Where the clip starts, in milliseconds from the start of the conversation." },
+    endMs: { type: "integer", minimum: 1, title: "End", description: "Where the clip ends, in milliseconds. The clip is at most five minutes." },
+    title: { type: "string", minLength: 1, maxLength: 120, title: "Title", description: "A short title, at most seven words. Omit it and Metaview writes one, more slowly." },
+    note: { type: "string", minLength: 1, maxLength: 500, title: "Note", description: "One sentence on what the moment reveals and why it matters." },
+    shareScope: {
+      type: "string",
+      enum: [...SHARE_SCOPES],
+      title: "Share scope",
+      description: "Who can open the share link. anyone_in_org is the default and opens for signed-in workspace members; anyone_with_link is public and takes an explicit request.",
+    },
+  },
+  required: ["conversationId", "startMs", "endMs"],
+  additionalProperties: false,
+} as const
+
+interface SnippetValues {
+  readonly conversationId: number
+  readonly startMs: number
+  readonly endMs: number
+  readonly title?: string
+  readonly note?: string
+  readonly shareScope: string
+}
+
+/** The values a snippet plan and its commit both accept, validated the same way in both. */
+function snippetValues(input: Record<string, unknown>, next: string): SnippetValues {
+  const conversationId = integer(input["conversationId"])
+  const startMs = integer(input["startMs"])
+  const endMs = integer(input["endMs"])
+  if (conversationId === undefined || conversationId < 1) invalid("the snippet names no conversation id, or one that is not a whole number", next)
+  if (conversationId > MAX_CONVERSATION_ID) invalid(`the snippet names conversation ${conversationId}, over Metaview's largest of ${MAX_CONVERSATION_ID}`, next)
+  if (startMs === undefined || startMs < 0) invalid("the snippet names no start, or one before the conversation", next)
+  if (endMs === undefined || endMs <= startMs) invalid("the snippet's end is not after its start", next)
+  if (endMs - startMs > MAX_CLIP_MS) invalid(`the snippet covers ${endMs - startMs} milliseconds, and Metaview takes at most ${MAX_CLIP_MS}`, next)
+  const title = text(input["title"])
+  const note = text(input["note"])
+  if (title !== undefined && title.length > 120) invalid("the snippet's title is over 120 characters", next)
+  if (note !== undefined && note.length > 500) invalid("the snippet's note is over 500 characters", next)
+  const scope = text(input["shareScope"]) ?? "anyone_in_org"
+  if (!(SHARE_SCOPES as readonly string[]).includes(scope)) invalid(`the snippet's share scope is ${scope}, which Metaview does not offer`, next)
+  return {
+    conversationId,
+    startMs,
+    endMs,
+    ...(title === undefined ? {} : { title }),
+    ...(note === undefined ? {} : { note }),
+    shareScope: scope,
+  }
+}
+
+/** `plan_snippet`: preview one clip of one conversation. */
+export function createPlanSnippetHandler(): MethodHandler {
+  return {
+    description:
+      "Preview saving one clip of one Metaview conversation as a snippet, with its title, its note and who can open its share link; nothing is saved. " +
+      "It answers the planId commit_snippet commits.",
+    input: SNIPPET_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = snippetValues(input, "Pass conversationId, startMs and endMs, as the action's schema describes.")
+      const from = (values.startMs / 1000).toFixed(1)
+      const to = (values.endMs / 1000).toFixed(1)
+      return planAnswer(
+        "commit_snippet",
+        {
+          account: call.account,
+          conversationId: values.conversationId,
+          startMs: values.startMs,
+          endMs: values.endMs,
+          ...(values.title === undefined ? {} : { title: values.title }),
+          ...(values.note === undefined ? {} : { note: values.note }),
+          shareScope: values.shareScope,
+          created: true,
+        },
+        [
+          `Save the clip from ${from} s to ${to} s of conversation ${values.conversationId} as a snippet${values.title === undefined ? "" : ` titled "${quote(values.title, 120)}"`}.`,
+          values.shareScope === "anyone_with_link"
+            ? "The share link opens for anyone who has it, with no sign-in, so the clip is public."
+            : "The share link opens for signed-in members of the workspace only.",
+        ],
+        [],
+        "Saving a snippet is free; Metaview's own limits apply, and its clip renders about a minute after the call.",
+      )
+    },
+  }
+}
+
+/** `commit_snippet`: save the snippet plan_snippet previewed, with `create_snippet`. */
+export function createCommitSnippetHandler(parts: ActionParts): MethodHandler {
+  return {
+    description: "Commit a plan_snippet: save the clip it previewed with create_snippet, as the account's own Metaview user. It takes only the planId plan_snippet answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SNIPPET, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_snippet")
+      const values = revalidated(() => snippetValues(output, "Plan the snippet again, then commit the new planId."))
+      const answer = await parts.provider.tool(
+        call.account,
+        "create_snippet",
+        {
+          conversation_id: values.conversationId,
+          start_ms: values.startMs,
+          end_ms: values.endMs,
+          ...(values.title === undefined ? {} : { title: values.title }),
+          ...(values.note === undefined ? {} : { note: values.note }),
+          share_scope: values.shareScope,
+          rationale: "Save one clip as a snippet because the signed-in user asked for it.",
+        },
+        call,
+      )
+      const snippet = plain(answer) && plain(answer["snippet"]) ? (answer["snippet"] as Record<string, unknown>) : {}
+      const snippetId = idIn(answer, ["snippet_id"]) ?? text(snippet["snippet_id"])
+      const shareLink = plain(answer) && plain(answer["share_link"]) ? (answer["share_link"] as Record<string, unknown>) : {}
+      const shareUrl = idIn(shareLink, ["url"])
+      const tab = text(plain(answer) ? answer["snippets_tab_url"] : undefined)
+      await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "snippet" })
+      return {
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          startMs: values.startMs,
+          endMs: values.endMs,
+          ...(values.title === undefined ? {} : { title: values.title }),
+          ...(values.note === undefined ? {} : { note: values.note }),
+          shareScope: values.shareScope,
+          ...(snippetId === undefined ? {} : { snippetId }),
+          ...(shareUrl === undefined ? {} : { shareUrl }),
+          ...(tab === undefined ? {} : { snippetsTabUrl: tab }),
+          created: true,
+        },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A message to the Reports agent
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The most characters one Reports message takes, as the live tool documents it. */
+const MAX_REPORT_MESSAGE_CHARS = 20_000
+
+const COMMIT_REPORT_MESSAGE = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    message: { type: "string", minLength: 1, title: "Message" },
+    chatId: { type: "string", minLength: 1, title: "Reports chat" },
+    requestId: { type: "string", minLength: 1, title: "Request key" },
+    chatUrl: { type: "string", minLength: 1, title: "Reports chat link" },
+    sent: { type: "boolean", title: "Sent" },
+  },
+  required: ["account", "message", "requestId", "sent"],
+  additionalProperties: false,
+} as const
+
+const REPORT_MESSAGE_INPUT = {
+  type: "object",
+  title: "A message to the Reports agent",
+  description: "One instruction for Metaview's Reports agent: a new report, or a refinement of one report chat.",
+  properties: {
+    message: {
+      type: "string",
+      minLength: 1,
+      maxLength: MAX_REPORT_MESSAGE_CHARS,
+      title: "Message",
+      description: "The report to build or the refinement to make: its filters, columns and grouping. The agent runs for minutes and saves tables, charts or pages in Metaview.",
+    },
+    chatId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Reports chat",
+      description: "The existing Reports chat to refine, by the id search_reports or an earlier message answered. Omit it to start a new chat.",
+    },
+  },
+  required: ["message"],
+  additionalProperties: false,
+} as const
+
+interface ReportMessageValues {
+  readonly message: string
+  readonly chatId?: string
+}
+
+/** The values a Reports message plan and its commit both accept, validated the same way in both. */
+function reportMessageValues(input: Record<string, unknown>, next: string): ReportMessageValues {
+  const message = text(input["message"])
+  if (message === undefined) invalid("the Reports message is empty", next)
+  if (message.length > MAX_REPORT_MESSAGE_CHARS) invalid(`the Reports message is over ${MAX_REPORT_MESSAGE_CHARS} characters`, next)
+  const chatId = text(input["chatId"])
+  if (chatId !== undefined && chatId.length > 200) invalid("the Reports chat id is over 200 characters", next)
+  return { message, ...(chatId === undefined ? {} : { chatId }) }
+}
+
+/**
+ * The request key a Reports message carries. It is fixed by what the message says and the chat it goes to, so a
+ * retried call delivers one message and never two, and a different message is a new one.
+ */
+function requestIdOf(values: ReportMessageValues): string {
+  const digest = createHash("sha256").update(`${values.chatId ?? "new"}\u0000${values.message}`).digest("hex")
+  return `metaview-${digest.slice(0, 32)}`
+}
+
+/** `plan_report_message`: preview one message to the Reports agent. */
+export function createPlanReportMessageHandler(): MethodHandler {
+  return {
+    description:
+      "Preview one message to Metaview's Reports agent, which builds or refines saved tables, charts and pages; nothing is sent. " +
+      "It answers the planId commit_report_message commits.",
+    input: REPORT_MESSAGE_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = reportMessageValues(input, "Pass message, and chatId to refine an existing chat, as the action's schema describes.")
+      return planAnswer(
+        "commit_report_message",
+        {
+          account: call.account,
+          message: values.message,
+          ...(values.chatId === undefined ? {} : { chatId: values.chatId }),
+          requestId: requestIdOf(values),
+          sent: true,
+        },
+        [
+          values.chatId === undefined
+            ? `Start a Reports chat with the request "${quote(values.message, 240)}".`
+            : `Send Reports chat ${values.chatId} the request "${quote(values.message, 240)}".`,
+          "The agent runs for minutes and saves tables, charts and pages in Metaview, where every workspace member who can see reports reads them. It reaches no candidate by itself.",
+        ],
+        [],
+        "A Reports message spends the workspace's plan or credits while the agent works.",
+      )
+    },
+  }
+}
+
+/** `commit_report_message`: send the message plan_report_message previewed, with `send_reports_message`. */
+export function createCommitReportMessageHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Commit a plan_report_message: send the message it previewed with send_reports_message, as the account's own Metaview user. It takes only the planId plan_report_message answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_REPORT_MESSAGE, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_report_message")
+      const values = revalidated(() => reportMessageValues(output, "Plan the message again, then commit the new planId."))
+      const requestId = text(output["requestId"]) ?? requestIdOf(values)
+      const answer = await parts.provider.tool(
+        call.account,
+        "send_reports_message",
+        {
+          message: values.message,
+          ...(values.chatId === undefined ? {} : { chat_id: values.chatId }),
+          request_id: requestId,
+          rationale: "Send one message to the Reports agent because the signed-in user asked for that report.",
+        },
+        call,
+      )
+      const chatId = values.chatId ?? idIn(answer, ["chat_id"])
+      const chatUrl = idIn(answer, ["url"])
+      return {
+        output: {
+          account: call.account,
+          message: values.message,
+          ...(chatId === undefined ? {} : { chatId }),
+          requestId,
+          ...(chatUrl === undefined ? {} : { chatUrl }),
+          sent: true,
+        },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// An AI field
+// ---------------------------------------------------------------------------------------------------------------
+
+const VALUE_TYPES = ["single_line_text", "long_text", "list", "number", "currency", "date", "boolean"] as const
+
+const COMMIT_AI_FIELD = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    name: { type: "string", minLength: 1, title: "Name" },
+    prompt: { type: "string", minLength: 1, title: "Prompt" },
+    valueType: { type: "string", enum: [...VALUE_TYPES], title: "Value type" },
+    chatId: { type: "string", minLength: 1, title: "Reports chat" },
+    fieldId: { type: "string", minLength: 1, title: "AI field" },
+    created: { type: "boolean", title: "Created" },
+  },
+  required: ["account", "name", "prompt", "valueType", "created"],
+  additionalProperties: false,
+} as const
+
+const AI_FIELD_INPUT = {
+  type: "object",
+  title: "An AI field",
+  description: "One AI field, the instruction it runs on every conversation and the type of value it answers.",
+  properties: {
+    name: { type: "string", minLength: 1, maxLength: 200, title: "Name", description: "The field name a person reads, such as Candidate salary expectation." },
+    prompt: {
+      type: "string",
+      minLength: 1,
+      maxLength: 2000,
+      title: "Prompt",
+      description: "The instruction on what to extract from each transcript. Metaview assesses and improves it before it saves the field.",
+    },
+    valueType: {
+      type: "string",
+      enum: [...VALUE_TYPES],
+      title: "Value type",
+      description: "The type of value the field answers. Prefer boolean, number or single_line_text so the values can be filtered and grouped.",
+    },
+    chatId: { type: "string", minLength: 1, maxLength: 200, title: "Reports chat", description: "The Reports chat the field belongs to. Omit it and Metaview starts a report named after the field." },
+  },
+  required: ["name", "prompt", "valueType"],
+  additionalProperties: false,
+} as const
+
+interface FieldValues {
+  readonly name: string
+  readonly prompt: string
+  readonly valueType: string
+  readonly chatId?: string
+}
+
+/** The values an AI field plan and its commit both accept, validated the same way in both. */
+function fieldValues(input: Record<string, unknown>, next: string): FieldValues {
+  const name = text(input["name"])
+  const prompt = text(input["prompt"])
+  const valueType = text(input["valueType"])
+  if (name === undefined) invalid("the AI field has no name", next)
+  if (name.length > 200) invalid("the AI field's name is over 200 characters", next)
+  if (prompt === undefined) invalid("the AI field has no prompt", next)
+  if (prompt.length > 2000) invalid("the AI field's prompt is over 2000 characters", next)
+  if (valueType === undefined || !(VALUE_TYPES as readonly string[]).includes(valueType)) {
+    invalid(`the AI field's value type is ${valueType === undefined ? "missing" : valueType}, which Metaview does not offer`, next)
+  }
+  const chatId = text(input["chatId"])
+  if (chatId !== undefined && chatId.length > 200) invalid("the AI field's Reports chat id is over 200 characters", next)
+  return { name, prompt, valueType, ...(chatId === undefined ? {} : { chatId }) }
+}
+
+/** `plan_ai_field`: preview one AI field. */
+export function createPlanAiFieldHandler(): MethodHandler {
+  return {
+    description:
+      "Preview creating one AI field in Metaview, with the instruction it runs on every conversation and the type of value it answers; nothing is created. " +
+      "It answers the planId commit_ai_field commits.",
+    input: AI_FIELD_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = fieldValues(input, "Pass name, prompt and valueType, as the action's schema describes.")
+      return planAnswer(
+        "commit_ai_field",
+        {
+          account: call.account,
+          name: values.name,
+          prompt: values.prompt,
+          valueType: values.valueType,
+          ...(values.chatId === undefined ? {} : { chatId: values.chatId }),
+          created: true,
+        },
+        [
+          `Create the AI field "${quote(values.name, 120)}" of type ${values.valueType} over ${values.chatId === undefined ? "a new report named after the field" : `report ${values.chatId}`}.`,
+          `It answers: "${quote(values.prompt, 240)}". Metaview may improve the instruction before it saves the field, so the stored prompt can differ.`,
+          "Every workspace member who can see the report sees the new field, and its values are worked out on every conversation as the field is read.",
+        ],
+        [],
+        "Creating an AI field is free; reading its values over many conversations spends the workspace's plan or credits.",
+      )
+    },
+  }
+}
+
+/** `commit_ai_field`: create the field plan_ai_field previewed, with `create_ai_field`. */
+export function createCommitAiFieldHandler(parts: ActionParts): MethodHandler {
+  return {
+    description: "Commit a plan_ai_field: create the field it previewed with create_ai_field, as the account's own Metaview user. It takes only the planId plan_ai_field answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_AI_FIELD, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_ai_field")
+      const values = revalidated(() => fieldValues(output, "Plan the AI field again, then commit the new planId."))
+      const answer = await parts.provider.tool(
+        call.account,
+        "create_ai_field",
+        {
+          name: values.name,
+          prompt: values.prompt,
+          value_type: values.valueType,
+          ...(values.chatId === undefined ? {} : { chat_id: values.chatId }),
+          rationale: "Create one AI field because the signed-in user asked for it.",
+        },
+        call,
+      )
+      const fieldId = idIn(answer, ["field_id", "id"])
+      const chatId = idIn(answer, ["chat_id"])
+      return {
+        output: {
+          account: call.account,
+          name: values.name,
+          prompt: values.prompt,
+          valueType: values.valueType,
+          ...(values.chatId !== undefined ? { chatId: values.chatId } : chatId === undefined ? {} : { chatId }),
+          ...(fieldId === undefined ? {} : { fieldId }),
+          created: true,
+        },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A sourcing search
+// ---------------------------------------------------------------------------------------------------------------
+
+const SEARCH_TYPES = ["agent", "research"] as const
+
+const COMMIT_SOURCING = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    message: { type: "string", minLength: 1, title: "Brief" },
+    searchId: { type: "string", minLength: 1, title: "Search" },
+    type: { type: "string", enum: [...SEARCH_TYPES], title: "Search type" },
+    sent: { type: "boolean", title: "Sent" },
+  },
+  required: ["account", "message", "sent"],
+  additionalProperties: false,
+} as const
+
+const SOURCING_INPUT = {
+  type: "object",
+  title: "A sourcing search brief",
+  description: "One message to the sourcing agent: a new brief, or a refinement of one search.",
+  properties: {
+    message: {
+      type: "string",
+      minLength: 1,
+      maxLength: 10000,
+      title: "Brief",
+      description: "The role and its key constraints, or a refinement of an existing search. Keep it short: the agent writes the profile itself.",
+    },
+    searchId: { type: "string", minLength: 1, maxLength: 200, title: "Search", description: "The existing search to refine. Omit it to start a new search, at most one per role." },
+    type: {
+      type: "string",
+      enum: [...SEARCH_TYPES],
+      title: "Search type",
+      description: "agent for a candidate search, research for market or talent research. It applies only to a new search and cannot change afterwards.",
+    },
+  },
+  required: ["message"],
+  additionalProperties: false,
+} as const
+
+interface SourcingValues {
+  readonly message: string
+  readonly searchId?: string
+  readonly type?: string
+}
+
+/** The values a sourcing plan and its commit both accept, validated the same way in both. */
+function sourcingValues(input: Record<string, unknown>, next: string): SourcingValues {
+  const message = text(input["message"])
+  if (message === undefined) invalid("the sourcing brief is empty", next)
+  if (message.length > 10_000) invalid("the sourcing brief is over 10000 characters", next)
+  const searchId = text(input["searchId"])
+  if (searchId !== undefined && searchId.length > 200) invalid("the search id is over 200 characters", next)
+  const type = text(input["type"])
+  if (type !== undefined && !(SEARCH_TYPES as readonly string[]).includes(type)) invalid(`the search type is ${type}, which Metaview does not offer`, next)
+  if (type !== undefined && searchId !== undefined) invalid("a search type applies only to a new search, and this one refines an existing search", next)
+  return { message, ...(searchId === undefined ? {} : { searchId }), ...(type === undefined ? {} : { type }) }
+}
+
+/** `plan_sourcing_search`: preview one sourcing message. */
+export function createPlanSourcingHandler(): MethodHandler {
+  return {
+    description:
+      "Preview one message to Metaview's sourcing agent: a new search brief, or a refinement of one existing search; nothing is sent. " +
+      "It answers the planId commit_sourcing_search commits.",
+    input: SOURCING_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = sourcingValues(input, "Pass message, and searchId or type when they apply, as the action's schema describes.")
+      const where = values.searchId === undefined ? `Start a new ${values.type ?? "agent"} search` : `Refine sourcing search ${values.searchId}`
+      return planAnswer(
+        "commit_sourcing_search",
+        {
+          account: call.account,
+          message: values.message,
+          ...(values.searchId === undefined ? {} : { searchId: values.searchId }),
+          ...(values.type === undefined ? {} : { type: values.type }),
+          sent: true,
+        },
+        [
+          `${where} with the brief "${quote(values.message, 300)}".`,
+          "The sourcing agent runs for minutes and its candidates appear in the workspace the signed-in user can see. It reaches no candidate by itself.",
+        ],
+        [],
+        "A sourcing search spends the workspace's plan or credits while the agent works.",
+      )
+    },
+  }
+}
+
+/** `commit_sourcing_search`: send the brief plan_sourcing_search previewed, with `send_sourcing_message`. */
+export function createCommitSourcingHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Commit a plan_sourcing_search: send the brief it previewed with send_sourcing_message, as the account's own Metaview user. It takes only the planId plan_sourcing_search answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SOURCING, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_sourcing_search")
+      const values = revalidated(() => sourcingValues(output, "Plan the search again, then commit the new planId."))
+      const answer = await parts.provider.tool(
+        call.account,
+        "send_sourcing_message",
+        {
+          message: values.message,
+          ...(values.searchId === undefined ? {} : { search_id: values.searchId }),
+          ...(values.type === undefined ? {} : { type: values.type }),
+          rationale: "Brief the sourcing agent because the signed-in user asked for the search.",
+        },
+        call,
+      )
+      const searchId = idIn(answer, ["search_id"])
+      return {
+        output: {
+          account: call.account,
+          message: values.message,
+          ...(values.searchId !== undefined ? { searchId: values.searchId } : searchId === undefined ? {} : { searchId }),
+          ...(values.type === undefined ? {} : { type: values.type }),
+          sent: true,
+        },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A job post suggestion
+// ---------------------------------------------------------------------------------------------------------------
+
+const SUGGESTION_ACTIONS = ["accept", "reject"] as const
+
+const COMMIT_JOB_POST = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    jobPostId: { type: "string", minLength: 1, title: "Job post" },
+    commentId: { type: "string", minLength: 1, title: "Suggestion" },
+    action: { type: "string", enum: [...SUGGESTION_ACTIONS], title: "Action" },
+    baseVersionId: { type: "string", minLength: 1, title: "Base version" },
+    baseVersionOperationsCount: { type: "integer", minimum: 0, title: "Base version operations" },
+    requestId: { type: "string", minLength: 1, title: "Request key" },
+    resolved: { type: "boolean", title: "Resolved" },
+  },
+  required: ["account", "jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId", "resolved"],
+  additionalProperties: false,
+} as const
+
+const JOB_POST_INPUT = {
+  type: "object",
+  title: "A job post suggestion",
+  description: "One suggestion on one job post, and the version it applies to.",
+  properties: {
+    jobPostId: { type: "string", minLength: 1, maxLength: 200, title: "Job post", description: "The editable job post, by the id list_job_posts gives." },
+    commentId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Suggestion",
+      description: "The suggestion's comment id, as get_job_post_thread names it. It is the comment, not its thread.",
+    },
+    action: { type: "string", enum: [...SUGGESTION_ACTIONS], title: "Action", description: "accept applies the suggestion to the post; reject dismisses it." },
+    baseVersionId: { type: "string", minLength: 1, maxLength: 200, title: "Base version", description: "The version id get_job_post_thread returned with the thread." },
+    baseVersionOperationsCount: {
+      type: "integer",
+      minimum: 0,
+      title: "Base version operations",
+      description: "The operation count returned with that same version id. Metaview refuses a resolve that does not match it.",
+    },
+    requestId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Request key",
+      description: "A unique key for this action, reused unchanged on a retry, so Metaview never resolves one suggestion twice.",
+    },
+  },
+  required: ["jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId"],
+  additionalProperties: false,
+} as const
+
+interface JobPostValues {
+  readonly jobPostId: string
+  readonly commentId: string
+  readonly action: string
+  readonly baseVersionId: string
+  readonly baseVersionOperationsCount: number
+  readonly requestId: string
+}
+
+/** The values a job post plan and its commit both accept, validated the same way in both. */
+function jobPostValues(input: Record<string, unknown>, next: string): JobPostValues {
+  const jobPostId = text(input["jobPostId"])
+  const commentId = text(input["commentId"])
+  const action = text(input["action"])
+  const baseVersionId = text(input["baseVersionId"])
+  const baseVersionOperationsCount = integer(input["baseVersionOperationsCount"])
+  const requestId = text(input["requestId"])
+  if (jobPostId === undefined || jobPostId.length > 200) invalid("the suggestion names no job post, or one over 200 characters", next)
+  if (commentId === undefined || commentId.length > 200) invalid("the suggestion names no comment, or one over 200 characters", next)
+  if (action === undefined || !(SUGGESTION_ACTIONS as readonly string[]).includes(action)) invalid(`the suggestion's action is ${action ?? "missing"}, and Metaview takes accept or reject`, next)
+  if (baseVersionId === undefined || baseVersionId.length > 200) invalid("the suggestion names no base version, or one over 200 characters", next)
+  if (baseVersionOperationsCount === undefined || baseVersionOperationsCount < 0) {
+    invalid("the suggestion names no base version operation count, or one that is not a whole number of zero or more", next)
+  }
+  if (requestId === undefined || requestId.length > 200) invalid("the suggestion names no request key, or one over 200 characters", next)
+  return { jobPostId, commentId, action, baseVersionId, baseVersionOperationsCount, requestId }
+}
+
+/** `plan_job_post_suggestion`: preview accepting or rejecting one suggestion. */
+export function createPlanJobPostSuggestionHandler(): MethodHandler {
+  return {
+    description:
+      "Preview accepting or rejecting one suggestion on one Metaview job post, against the version it was made on; nothing is resolved. " +
+      "It answers the planId commit_job_post_suggestion commits.",
+    input: JOB_POST_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = jobPostValues(input, "Pass jobPostId, commentId, action, baseVersionId, baseVersionOperationsCount and requestId, as the action's schema describes.")
+      return planAnswer(
+        "commit_job_post_suggestion",
+        { account: call.account, ...values, resolved: true },
+        [
+          `${values.action === "accept" ? "Accept" : "Reject"} suggestion ${values.commentId} on job post ${values.jobPostId}, against version ${values.baseVersionId}.`,
+          values.action === "accept"
+            ? "The shared post text changes for every member who can see it, and the thread's earlier suggestions are superseded."
+            : "The suggestion is dismissed and the post text stays as it is.",
+        ],
+        [],
+        "Resolving a suggestion is free; Metaview's own limits apply.",
+      )
+    },
+  }
+}
+
+/** `commit_job_post_suggestion`: resolve the suggestion plan_job_post_suggestion previewed, with `resolve_job_post_suggestion`. */
+export function createCommitJobPostSuggestionHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Commit a plan_job_post_suggestion: accept or reject the suggestion it previewed with resolve_job_post_suggestion, as the account's own Metaview user. It takes only the planId plan_job_post_suggestion answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_JOB_POST, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_job_post_suggestion")
+      const values = revalidated(() => jobPostValues(output, "Plan the suggestion again, then commit the new planId."))
+      await parts.provider.tool(
+        call.account,
+        "resolve_job_post_suggestion",
+        {
+          job_post_id: values.jobPostId,
+          comment_id: values.commentId,
+          action: values.action,
+          base_version_id: values.baseVersionId,
+          base_version_operations_count: values.baseVersionOperationsCount,
+          request_id: values.requestId,
+          rationale: "Resolve one job post suggestion because the signed-in user asked for it.",
+        },
+        call,
+      )
+      return { output: { account: call.account, ...values, resolved: true }, trust: "untrusted" as const }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// A screening interview plan
+// ---------------------------------------------------------------------------------------------------------------
+
+const QUESTION_KINDS = ["conversational", "multiple_choice", "slack_thread", "role_play"] as const
+const OUTPUT_TYPES = ["FIT", "BOOLEAN", "NUMBER", "SHORT_TEXT", "DATE"] as const
+
+const COMMIT_SCREEN_PLAN = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    screenId: { type: "string", minLength: 1, title: "Screen" },
+    baseVersion: { type: ["integer", "null"], title: "Base version" },
+    sections: { type: "array", items: { type: "object", additionalProperties: true }, title: "Sections" },
+    roleContext: { type: "string", minLength: 1, title: "Role context" },
+    companyContext: { type: "string", minLength: 1, title: "Company context" },
+    updated: { type: "boolean", title: "Updated" },
+  },
+  required: ["account", "screenId", "baseVersion", "updated"],
+  additionalProperties: false,
+} as const
+
+const SCREEN_PLAN_INPUT = {
+  type: "object",
+  title: "A screening interview plan",
+  description: "The complete plan for one screen, or the context that grounds it, against the version the reader saw.",
+  properties: {
+    screenId: { type: "string", minLength: 1, maxLength: 200, title: "Screen", description: "The screen to update, by the id list_screens gives." },
+    baseVersion: {
+      type: ["integer", "null"],
+      title: "Base version",
+      description: "The active version from get_screen_details, or nothing when no candidate is invited yet. A stale version is refused.",
+    },
+    sections: {
+      type: "array",
+      maxItems: 100,
+      items: {
+        type: "object",
+        properties: {
+          section_id: { type: "string", minLength: 1, title: "Section id", description: "Keep the id of a section you carry over, and invent a new one for a new section." },
+          title: { type: "string", minLength: 1, title: "Title", description: "The section heading a person reads." },
+          goal: { type: "string", title: "Goal", description: "What this section has to settle." },
+          questions: {
+            type: "array",
+            maxItems: 100,
+            items: {
+              type: "object",
+              properties: {
+                question_id: { type: "string", minLength: 1, title: "Question id", description: "Keep the id of a question you carry over, and invent a new one for a new question." },
+                prompt: { type: "string", minLength: 1, title: "Question", description: "The question as the interviewer asks it." },
+                kind: { type: "string", enum: [...QUESTION_KINDS], title: "Kind", description: "How the question is asked. options and multi_select apply only to multiple_choice." },
+                output_type: { type: "string", enum: [...OUTPUT_TYPES], title: "Output type", description: "How the answer is scored. Omit it and the question keeps its current type." },
+                options: { type: "array", maxItems: 20, items: { type: "string", minLength: 1 }, title: "Options", description: "The choices, for a multiple_choice question." },
+                multi_select: { type: "boolean", title: "Several choices", description: "True lets the candidate pick more than one option. It applies only to multiple_choice." },
+              },
+              required: ["question_id", "prompt"],
+              additionalProperties: true,
+            },
+            title: "Questions",
+          },
+        },
+        required: ["section_id", "title"],
+        additionalProperties: true,
+      },
+      title: "Sections",
+      description: "The complete plan, section by section. It replaces the current plan wholesale, so a section you leave out is deleted.",
+    },
+    roleContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 20000,
+      title: "Role context",
+      description: "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews.",
+    },
+    companyContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 20000,
+      title: "Company context",
+      description: "The company context the interviewer reads. It never re-scores an interview.",
+    },
+  },
+  required: ["screenId", "baseVersion"],
+  additionalProperties: false,
+} as const
+
+interface ScreenPlanValues {
+  readonly screenId: string
+  readonly baseVersion: number | null
+  readonly sections?: readonly Record<string, unknown>[]
+  readonly roleContext?: string
+  readonly companyContext?: string
+}
+
+/** One question's kind, refused unless Metaview offers it and it is a string at all. */
+function kindOf(question: Record<string, unknown>, next: string): string | undefined {
+  const held = question["kind"]
+  if (held === undefined) return undefined
+  if (typeof held !== "string" || !(QUESTION_KINDS as readonly string[]).includes(held)) {
+    invalid(`a question's kind is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next)
+  }
+  return held
+}
+
+/** One question's output type, refused unless Metaview offers it and it is a string at all. */
+function outputTypeOf(question: Record<string, unknown>, next: string): void {
+  const held = question["output_type"]
+  if (held === undefined) return
+  if (typeof held !== "string" || !(OUTPUT_TYPES as readonly string[]).includes(held)) {
+    invalid(`a question's output type is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next)
+  }
+}
+
+/** One section of a plan, checked: an id, a title, and any question's own required fields. */
+function sectionsOf(value: unknown, next: string): Record<string, unknown>[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || value.length > 100) return undefined
+  const sections: Record<string, unknown>[] = []
+  for (const entry of value) {
+    if (!plain(entry)) return undefined
+    if (text(entry["section_id"]) === undefined || text(entry["title"]) === undefined) return undefined
+    const questions = entry["questions"]
+    if (questions !== undefined) {
+      if (!Array.isArray(questions) || questions.length > 100) return undefined
+      for (const question of questions) {
+        if (!plain(question) || text(question["question_id"]) === undefined || text(question["prompt"]) === undefined) return undefined
+        const kind = kindOf(question, next)
+        outputTypeOf(question, next)
+        // Metaview takes options and multi_select on a multiple_choice question only, so naming either on any other
+        // kind is refused, an empty list included: the plan must say what it means.
+        const options = question["options"]
+        if (options !== undefined) {
+          const named = Array.isArray(options) ? options.map((option) => text(option)) : undefined
+          if (named === undefined || named.some((option) => option === undefined) || named.length > 20) invalid("a question's options are not a list of up to twenty non-empty strings", next)
+          if (named.length === 0) invalid("a question carries no options at all, and an empty list says nothing", next)
+          if (kind !== "multiple_choice") invalid("a question carries options and does not name itself multiple_choice", next)
+        }
+        const multiSelect = question["multi_select"]
+        if (multiSelect !== undefined) {
+          if (typeof multiSelect !== "boolean") invalid("a question's multi_select is not true or false", next)
+          if (kind !== "multiple_choice") invalid("a question carries multi_select and does not name itself multiple_choice", next)
+        }
+      }
+    }
+    sections.push(entry)
+  }
+  return sections
+}
+
+/** The values a screen plan and its commit both accept, validated the same way in both. */
+function screenPlanValues(input: Record<string, unknown>, next: string): ScreenPlanValues {
+  const screenId = text(input["screenId"])
+  if (screenId === undefined || screenId.length > 200) invalid("the plan names no screen, or one over 200 characters", next)
+  const held = input["baseVersion"]
+  const baseVersion = held === null ? null : integer(held)
+  if (baseVersion === undefined || (baseVersion !== null && baseVersion < 0)) {
+    invalid("the plan names no base version, and Metaview takes the active version number or nothing", next)
+  }
+  const sections = input["sections"] === undefined ? undefined : sectionsOf(input["sections"], next)
+  if (input["sections"] !== undefined && sections === undefined) invalid("the plan's sections are not a list of one to one hundred sections with an id and a title", next)
+  const roleContext = text(input["roleContext"])
+  const companyContext = text(input["companyContext"])
+  if (roleContext !== undefined && roleContext.length > 20_000) invalid("the role context is over 20000 characters", next)
+  if (companyContext !== undefined && companyContext.length > 20_000) invalid("the company context is over 20000 characters", next)
+  if (sections === undefined && roleContext === undefined && companyContext === undefined) {
+    invalid("the plan names no sections and no context, so it would change nothing", next)
+  }
+  return {
+    screenId,
+    baseVersion,
+    ...(sections === undefined ? {} : { sections }),
+    ...(roleContext === undefined ? {} : { roleContext }),
+    ...(companyContext === undefined ? {} : { companyContext }),
+  }
+}
+
+/** `plan_screen_plan`: preview one screen plan update. */
+export function createPlanScreenPlanHandler(): MethodHandler {
+  return {
+    description:
+      "Preview replacing the interview plan of one Metaview screen, or its role and company context, against the active version the reader saw; nothing changes. " +
+      "It answers the planId commit_screen_plan commits.",
+    input: SCREEN_PLAN_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = screenPlanValues(input, "Pass screenId, baseVersion, and sections or a context, as the action's schema describes.")
+      const questions = (values.sections ?? []).reduce((count, section) => count + (Array.isArray(section["questions"]) ? section["questions"].length : 0), 0)
+      const changes: string[] = []
+      if (values.sections !== undefined) {
+        changes.push(`Replace the whole plan of screen ${values.screenId}: ${values.sections.length} sections and ${questions} questions; a section left out is deleted.`)
+      }
+      if (values.roleContext !== undefined) changes.push(`Replace the role context of screen ${values.screenId} with "${quote(values.roleContext, 200)}".`)
+      if (values.companyContext !== undefined) changes.push(`Replace the company context of screen ${values.screenId} with "${quote(values.companyContext, 200)}".`)
+      changes.push("The plan is live at once; candidates already invited see it, and a new role context re-scores their undecided completed interviews.")
+      return planAnswer(
+        "commit_screen_plan",
+        {
+          account: call.account,
+          screenId: values.screenId,
+          baseVersion: values.baseVersion,
+          ...(values.sections === undefined ? {} : { sections: values.sections }),
+          ...(values.roleContext === undefined ? {} : { roleContext: values.roleContext }),
+          ...(values.companyContext === undefined ? {} : { companyContext: values.companyContext }),
+          updated: true,
+        },
+        changes,
+        [],
+        "Updating a plan is free; Metaview's own limits apply, and re-scoring spends the workspace's plan or credits.",
+      )
+    },
+  }
+}
+
+/** `commit_screen_plan`: update the screen plan_screen_plan previewed, with `update_screen_plan`. */
+export function createCommitScreenPlanHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Commit a plan_screen_plan: replace the plan it previewed with update_screen_plan, as the account's own Metaview user. It takes only the planId plan_screen_plan answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SCREEN_PLAN, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_screen_plan")
+      const values = revalidated(() => screenPlanValues(output, "Plan the update again, then commit the new planId."))
+      await parts.provider.tool(
+        call.account,
+        "update_screen_plan",
+        {
+          screen_id: values.screenId,
+          base_version: values.baseVersion,
+          ...(values.sections === undefined ? {} : { sections: values.sections }),
+          ...(values.roleContext === undefined ? {} : { role_context: values.roleContext }),
+          ...(values.companyContext === undefined ? {} : { company_context: values.companyContext }),
+          rationale: "Replace one screening plan because the signed-in user asked for it.",
+        },
+        call,
+      )
+      return {
+        output: {
+          account: call.account,
+          screenId: values.screenId,
+          baseVersion: values.baseVersion,
+          ...(values.sections === undefined ? {} : { sections: values.sections }),
+          ...(values.roleContext === undefined ? {} : { roleContext: values.roleContext }),
+          ...(values.companyContext === undefined ? {} : { companyContext: values.companyContext }),
+          updated: true,
+        },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}

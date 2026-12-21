@@ -26,7 +26,10 @@ npm run check
 | `test/provider.test.ts` | the pages, cursors, scope, probe and refusals |
 | `test/handlers.test.ts` | every handler's answer, checked with the contract's own consumer check |
 | `test/fixture.test.ts` | every recorded conformance answer replays through the handlers without drift |
-| `test/manifest.test.ts` | the package name, the 72-method table by class, the 68 pass-through tools against the recorded tool list, the source and the handler table |
+| `test/manifest.test.ts` | the package name, the 92-method table by class, the 73 pass-through tools against the recorded tool list, both sources, the seven actions and the handler table |
+| `test/conversations-list.test.ts` | the `conversations-list` table: its rows, its bounds and its refusals |
+| `test/actions.test.ts` | the seven preview and commit pairs, each commit's one vendor tool and parameters, and the plan a commit must read |
+| `test/grants.test.ts` | the recorded action grants: one valid and the four refusals the contract names |
 | `test/host.test.ts` | the tested range and the clean `HOST_UNTESTED` refusal |
 | `test/host/skills.test.ts` | every `skills/*/SKILL.md` is registered, and every alias's server, on the real OpenCode 2.6.4 host |
 | `test/host/events.test.ts` | `events_list` answers over the RPC door, past the page schema's pattern keywords |

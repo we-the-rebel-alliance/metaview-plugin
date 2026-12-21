@@ -6,14 +6,29 @@ import type { MethodCall } from "@we-the-rebel-alliance/plugin-contract/register
 import { manifest, packageName, version } from "../../src/manifest.ts"
 import { handlersFor, type HandlerRuntime } from "../../src/handlers/index.ts"
 import { createProvider, type ProviderCall, type ProviderHost } from "../../src/provider/client.ts"
-import { fakeHost, NOW, type FakeOptions } from "./fake-metaview.ts"
+import { fakeHost, type FakeCall, type FakeOptions, NOW } from "./fake-metaview.ts"
 
 export { NOW }
 
 /** The options the fixture and the T1 host use: two aliases. */
 const OPTIONS = { accounts: { work: {}, personal: {} } } as const
 
-const BUS: Bus = { name: "metaview", emit: async () => ({ ok: true }) }
+/** The bus every call writes to, recording each event it is given. */
+export interface RecordedBus extends Bus {
+  readonly events: { readonly event: string; readonly data: Readonly<Record<string, unknown>> }[]
+}
+
+/** A bus that records every nudge, in order. */
+export function recordingBus(events: { event: string; data: Readonly<Record<string, unknown>> }[] = []): RecordedBus {
+  return {
+    name: "metaview",
+    events,
+    emit: async (event, data) => {
+      events.push({ event, data: data as Readonly<Record<string, unknown>> })
+      return { ok: true }
+    },
+  }
+}
 
 /** A runtime with the real manifest, the fake provider and a fixed clock. */
 export function runtimeFor(options: Readonly<Record<string, unknown>> = OPTIONS, host: ProviderHost = fakeHost(), overrides: Partial<HandlerRuntime> = {}): HandlerRuntime {
@@ -48,7 +63,7 @@ export function callFor(account: string, overrides: Partial<MethodCall> = {}): M
     account,
     door: "tool",
     traceparent: "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
-    bus: BUS,
+    bus: recordingBus(),
     unguardedAgents: async () => ({ ok: true, agents: [] }),
     ...overrides,
   }
@@ -67,9 +82,17 @@ export function providerCall(): ProviderCall {
   }
 }
 
+/** Every method the handler table registers, by name. */
+export type MethodName = keyof ReturnType<typeof handlersFor>
+
 /** Run one handler with an account and the input `register` would pass. */
-export async function run(runtime: HandlerRuntime, method: "status" | "accounts_list" | "probe" | "events_list", input: Readonly<Record<string, unknown>>, account = "work", call: Partial<MethodCall> = {}): Promise<unknown> {
+export async function run(runtime: HandlerRuntime, method: MethodName, input: Readonly<Record<string, unknown>>, account = "work", call: Partial<MethodCall> = {}): Promise<unknown> {
   const handler = handlersFor(runtime)[method]
   if (handler === undefined) throw new Error(`the handler table has no ${method} handler`)
   return handler.run(input, callFor(account, call))
+}
+
+/** The calls the fake server received, from one runtime's own host. */
+export function callsOf(host: ProviderHost): readonly FakeCall[] {
+  return (host as unknown as { readonly calls?: readonly FakeCall[] }).calls ?? []
 }

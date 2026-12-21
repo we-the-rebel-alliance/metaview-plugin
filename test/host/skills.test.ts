@@ -9,6 +9,7 @@ import type { Plugin } from "@opencode/plugin"
 import { load, resolve } from "@opencode/plugin/host"
 import { createHost, waitForActivation } from "@we-the-rebel-alliance/plugin-contract/kit"
 import { parse as parseYaml } from "yaml"
+import { manifest } from "../../src/manifest.ts"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 
@@ -189,14 +190,16 @@ test("each account's MCP server is registered with the real OpenCode 2.6.4 host"
   }
 })
 
-test("the real host registers the plugin's four methods and no vendor tool as its own", { timeout: 120_000 }, async () => {
+test("the real host registers the plugin's own methods and no vendor tool as its own", { timeout: 120_000 }, async () => {
   const run = await createHost({ directory: root, version: "2.6.4", pluginId: "metaview" })
   try {
-    assert.deepEqual(
-      run.tools.map((tool) => tool.permission).sort(),
-      ["metaview.accounts_list", "metaview.events_list", "metaview.probe", "metaview.status"],
-    )
-    assert.deepEqual([...(run.rpc?.methods ?? [])].sort(), ["accounts_list", "events_list", "probe", "status"])
+    const own = Object.keys(manifest.methods)
+      .filter((method) => !method.startsWith("mcp:"))
+      .sort()
+    assert.deepEqual(run.tools.map((tool) => tool.permission).sort(), own.map((method) => `metaview.${method}`))
+    assert.deepEqual([...(run.rpc?.methods ?? [])].sort(), own)
+    // Metaview's own tools stay the vendor server's: the plugin registers no tool for them.
+    assert.ok(!run.tools.some((tool) => tool.permission.includes("_get_user_context")))
   } finally {
     await run.close()
   }

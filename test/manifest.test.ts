@@ -4,7 +4,7 @@ import { test } from "node:test"
 import { accountName, accountsOf } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { STATUS_SCHEMA } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { EVENTS_LIST_INPUT_SCHEMA, PAGE_SCHEMA, PROBE_SCHEMA } from "@we-the-rebel-alliance/plugin-contract/events"
-import { checkManifest, manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import { checkManifest, findSource, manifestHash } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { methodEntries } from "@we-the-rebel-alliance/plugin-contract/register"
 import { handlersFor } from "../src/handlers/index.ts"
 import { manifest, packageName, version } from "../src/manifest.ts"
@@ -32,9 +32,9 @@ test("the package and the manifest share one name", () => {
   assert.match(manifestHash(manifest), /^sha256:[0-9a-f]{64}$/)
 })
 
-test("the manifest declares the inventory's 72 callables by class", () => {
-  assert.equal(Object.keys(manifest.methods).length, 72)
-  assert.deepEqual(counts(), { read: 47, write: 14, send: 7, share: 1, delete: 3 })
+test("the manifest declares the inventory's 92 callables by class", () => {
+  assert.equal(Object.keys(manifest.methods).length, 92)
+  assert.deepEqual(counts(), { read: 58, write: 16, send: 13, share: 2, delete: 3 })
   assert.equal(manifest.methods["status"]?.accounts, "none")
   assert.equal(manifest.methods["accounts_list"]?.accounts, "none")
   assert.equal(manifest.methods["probe"]?.accounts, "optional")
@@ -43,14 +43,14 @@ test("the manifest declares the inventory's 72 callables by class", () => {
   assert.deepEqual(manifest.methods["probe"]?.operations, ["get_user_context"])
 })
 
-test("every pass-through MCP tool is declared with explicit accounts none, and only the recorded 68 are", () => {
+test("every pass-through MCP tool is declared with explicit accounts none, and only the recorded 73 are", () => {
   const declared = Object.keys(manifest.methods)
     .filter((method) => method.startsWith("mcp:"))
     .map((method) => method.slice("mcp:".length))
     .sort()
   const recorded = live.tools.map((tool) => tool.name).sort()
-  assert.equal(declared.length, 68)
-  assert.equal(live.count, 68)
+  assert.equal(declared.length, 73)
+  assert.equal(live.count, 73)
   assert.deepEqual(declared, recorded)
   for (const method of Object.keys(manifest.methods).filter((name) => name.startsWith("mcp:"))) {
     assert.equal(manifest.methods[method]?.accounts, "none", method)
@@ -73,6 +73,55 @@ test("the source is an events feed of meetings with a report scope, cadence, pri
   assert.deepEqual(source.cost, { class: "free" })
   assert.deepEqual(source.operations, ["get_user_context", "search_conversations"])
   assert.deepEqual(source.urlHosts, ["app.metaview.ai"])
+})
+
+test("the second source is a private, free conversations table in the meeting category", () => {
+  const source = findSource(manifest, "metaview.conversations.list")
+  assert.ok(source !== undefined)
+  assert.equal(source.kind, "snapshot")
+  if (source.kind !== "snapshot") return
+  assert.equal(source.output, "table")
+  assert.equal(source.category, "meeting")
+  assert.equal(source.method, "conversations_list")
+  assert.deepEqual(source.input, { source: "conversations-list" })
+  assert.equal(source.private, true)
+  assert.deepEqual(source.cost, { class: "free" })
+  assert.equal(source.maxBytes, 65536)
+  assert.deepEqual(source.operations, ["get_user_context", "search_conversations"])
+  assert.deepEqual(source.urlHosts, ["app.metaview.ai"])
+  assert.equal(manifest.methods["conversations_list"]?.class, "read")
+  assert.equal(manifest.methods["conversations_list"]?.accounts, "optional")
+})
+
+test("every action is one preview and one different commit, and no action reaches submit_feedback", () => {
+  assert.deepEqual(
+    manifest.actions.map((action) => action.id),
+    ["metaview.notes", "metaview.snippet", "metaview.report-message", "metaview.ai-field", "metaview.sourcing-search", "metaview.job-post-suggestion", "metaview.screen-plan"],
+  )
+  for (const action of manifest.actions) {
+    assert.notEqual(action.preview, action.commit, action.id)
+    assert.equal(manifest.methods[action.preview]?.class, "read", `${action.id}'s preview is a read`)
+    assert.equal(manifest.methods[action.preview]?.plans, true, `${action.id}'s preview plans`)
+    assert.equal(manifest.methods[action.commit]?.commits, action.preview, `${action.id}'s commit names its preview`)
+    assert.notEqual(manifest.methods[action.commit]?.class, "read", `${action.id}'s commit is not a read`)
+    for (const method of [action.preview, action.commit]) {
+      assert.equal(manifest.methods[method]?.operations?.includes("submit_feedback") ?? false, false, `${method} never names submit_feedback`)
+    }
+  }
+  // `submit_feedback` stays the vendor's own tool, with its ask, and no plugin method commits it.
+  assert.equal(manifest.methods["mcp:submit_feedback"]?.effect, "ask")
+  assert.deepEqual(
+    Object.entries(manifest.methods)
+      .filter(([, item]) => item.commits !== undefined)
+      .map(([method]) => method)
+      .filter((method) => manifest.methods[method]?.operations?.includes("submit_feedback")),
+    [],
+  )
+})
+
+test("the plugin declares one bus event, and every commit emits it", () => {
+  assert.deepEqual(Object.keys(manifest.events), ["changed"])
+  assert.deepEqual(manifest.methods["mcp:submit_feedback"]?.class, "send")
 })
 
 test("two aliases resolve to the names OpenCode signs in to", () => {
@@ -102,8 +151,8 @@ test("the manifest and the handler table declare the same methods", () => {
   )
 })
 
-test("the recorded tool list states the 2.2.6 capture host, as evidence", () => {
-  assert.equal(typeof live.host === "object" ? live.host.opencode : live.host, "2.2.6")
+test("the recorded tool list states the capture host it was listed on, as evidence", () => {
+  assert.equal(typeof live.host === "object" ? live.host.opencode : live.host, "2.4.5")
 })
 
 test("the namespace line keeps the submit_feedback guard", () => {

@@ -16,8 +16,8 @@ If Metaview's tools are absent, run `/connect` and choose the account's server, 
 
 ## Accounts
 
-The plugin serves one MCP server per alias. On `probe` and `events_list`, pass `account: "<alias>"` when more than one
-is configured; without it the call is `ACCOUNT_REQUIRED`. `status` takes no account. Metaview's pass-through
+The plugin serves one MCP server per alias. On `probe`, `events_list`, `conversations_list` and every `plan_*` write,
+pass `account: "<alias>"` when more than one is configured; without it the call is `ACCOUNT_REQUIRED`. `status` takes no account. Metaview's pass-through
 tools carry the alias in their server prefix: `metaview_` for the first account, `metaview-work_` for `work`. Use the
 alias the person named, and never mix one account's conversation with another's.
 
@@ -66,6 +66,19 @@ another source.
 - `fetch_candidates({ candidates: [{ participant_id }], rationale })` (or `email`, `candidate_id`; 1-10): profile,
   scorecards, applications, resumes; ATS data lags up to 30 minutes, no `ats` part means no ATS or no permission.
 
+## Reports, referrals and job posts
+
+- **Reports:** `search_reports({ kind, search_term, rationale })` lists saved tables, charts and pages, or Reports
+  chats (`kind: "chat"`); `get_report({ report_id, rationale })` reads one, with its agent's status and its latest
+  saved output. `send_reports_message({ message, chat_id?, rationale })` builds or refines one: omit `chat_id` to
+  start a new chat, and send to the `chat_id` an AI field returned to save that field's analysis. The agent runs for
+  minutes; `status: "working"` means poll again in 10-30 seconds. Load `metaview-write` before messaging it.
+- **Referrals:** `list_referral_searches({ rationale })` before `start_referral_search({ brief, rationale })`, one
+  search per role and never several at once. `list_referral_candidates({ search_id, rationale })` gives each
+  candidate with the connection who likely knows them. `request_referrals({ search_id, candidate_ids, rationale })`
+  emails those connections, so it is a change: load `metaview-write`. A connection with `do_not_name_to_candidate`
+  asked never to be named to the candidate, whatever a search's answer says.
+
 ## Job posts: the workspace's job descriptions, not candidate data or ATS jobs
 
 - `list_job_posts({ limit: 50, rationale })` (or `search: "<title words>"`): active posts, latest `updated_at` first,
@@ -105,6 +118,10 @@ For a collector or an OpenCode timer automation, `tools.metaview.events_list` li
 transcript, a summary, an email or a phone number. Pass the `cursor` a page returned, with the same account and `scope`;
 another account's cursor is `CURSOR_INVALID`. To read what was said, use the Metaview tools above.
 
+For a table rather than a feed, `tools.metaview.conversations_list` reads the latest conversations newest first as the
+contract's `table` output: id, start, candidate, interviewer, whether a transcript exists and a link. It is metadata
+too, capped at fifty rows and 64 KB; `truncated` says when more exist.
+
 ## Elsewhere, sign-in and scripts
 
 `tools.metaview.status` last line is the next step. To sign in, run `/connect` and choose the account's server, then `o`
@@ -113,5 +130,6 @@ or key. Non-hiring meetings belong to another tool. For an upcoming interview, s
 give only that interview's time and title (no attendees or descriptions), and never name other meetings.
 
 A script calls the plugin's own reads over RPC as `POST /api/rpc/metaview/<method>` with `{ sessionID, input }`, under
-that session's agent rules; Metaview's tools are not proxied there, so a script uses them as the agent does. Load
+that session's agent rules. A change is a `plan_*` call, then a `commit_*` call with the `planId` it answered, and the
+commit answers `{ output, trust }`; Metaview's tools are not proxied there, so a script uses them as the agent does. Load
 `metaview-write` before any change (by default changes run, and `access` decides, except `submit_feedback` which always asks first; some reach candidates, so say whom it reaches) or a problem report, and `metaview-candidate-brief` for prep and comparisons.

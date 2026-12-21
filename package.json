@@ -132,6 +132,126 @@
           "search_conversations"
         ]
       },
+      "conversations_list": {
+        "class": "read",
+        "accounts": "optional",
+        "operations": [
+          "get_user_context",
+          "search_conversations"
+        ]
+      },
+      "plan_notes": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "generate_notes"
+        ]
+      },
+      "commit_notes": {
+        "class": "write",
+        "accounts": "none",
+        "commits": "plan_notes",
+        "operations": [
+          "generate_notes"
+        ]
+      },
+      "plan_snippet": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "create_snippet"
+        ]
+      },
+      "commit_snippet": {
+        "class": "share",
+        "accounts": "none",
+        "commits": "plan_snippet",
+        "operations": [
+          "create_snippet"
+        ]
+      },
+      "plan_report_message": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "send_reports_message"
+        ]
+      },
+      "commit_report_message": {
+        "class": "send",
+        "accounts": "none",
+        "commits": "plan_report_message",
+        "operations": [
+          "send_reports_message"
+        ]
+      },
+      "plan_ai_field": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "create_ai_field"
+        ]
+      },
+      "commit_ai_field": {
+        "class": "write",
+        "accounts": "none",
+        "commits": "plan_ai_field",
+        "operations": [
+          "create_ai_field"
+        ]
+      },
+      "plan_sourcing_search": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "send_sourcing_message"
+        ]
+      },
+      "commit_sourcing_search": {
+        "class": "send",
+        "accounts": "none",
+        "commits": "plan_sourcing_search",
+        "operations": [
+          "send_sourcing_message"
+        ]
+      },
+      "plan_job_post_suggestion": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "resolve_job_post_suggestion"
+        ]
+      },
+      "commit_job_post_suggestion": {
+        "class": "write",
+        "accounts": "none",
+        "commits": "plan_job_post_suggestion",
+        "operations": [
+          "resolve_job_post_suggestion"
+        ]
+      },
+      "plan_screen_plan": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "update_screen_plan"
+        ]
+      },
+      "commit_screen_plan": {
+        "class": "send",
+        "accounts": "none",
+        "commits": "plan_screen_plan",
+        "operations": [
+          "update_screen_plan"
+        ]
+      },
       "mcp:fetch_candidates": {
         "class": "read",
         "accounts": "none",
@@ -207,6 +327,13 @@
         "accounts": "none",
         "operations": [
           "get_platform_credits"
+        ]
+      },
+      "mcp:get_report": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "get_report"
         ]
       },
       "mcp:get_screen_details": {
@@ -363,6 +490,20 @@
           "list_note_templates"
         ]
       },
+      "mcp:list_referral_candidates": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "list_referral_candidates"
+        ]
+      },
+      "mcp:list_referral_searches": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "list_referral_searches"
+        ]
+      },
       "mcp:list_screen_candidates": {
         "class": "read",
         "accounts": "none",
@@ -445,13 +586,6 @@
         "accounts": "none",
         "operations": [
           "create_job_post_check"
-        ]
-      },
-      "mcp:create_report": {
-        "class": "write",
-        "accounts": "none",
-        "operations": [
-          "create_report"
         ]
       },
       "mcp:enrich_candidate_contacts": {
@@ -552,6 +686,13 @@
           "post_sourcing_candidates_to_ats"
         ]
       },
+      "mcp:request_referrals": {
+        "class": "send",
+        "accounts": "none",
+        "operations": [
+          "request_referrals"
+        ]
+      },
       "mcp:send_job_post_message": {
         "class": "send",
         "accounts": "none",
@@ -559,11 +700,25 @@
           "send_job_post_message"
         ]
       },
+      "mcp:send_reports_message": {
+        "class": "send",
+        "accounts": "none",
+        "operations": [
+          "send_reports_message"
+        ]
+      },
       "mcp:send_sourcing_message": {
         "class": "send",
         "accounts": "none",
         "operations": [
           "send_sourcing_message"
+        ]
+      },
+      "mcp:start_referral_search": {
+        "class": "send",
+        "accounts": "none",
+        "operations": [
+          "start_referral_search"
         ]
       },
       "mcp:submit_feedback": {
@@ -644,10 +799,887 @@
         "urlHosts": [
           "app.metaview.ai"
         ]
+      },
+      {
+        "id": "metaview.conversations.list",
+        "kind": "snapshot",
+        "category": "meeting",
+        "output": "table",
+        "method": "conversations_list",
+        "input": {
+          "source": "conversations-list"
+        },
+        "service": {
+          "id": "metaview.conversations",
+          "label": "Conversations"
+        },
+        "operations": [
+          "get_user_context",
+          "search_conversations"
+        ],
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 65536,
+        "urlHosts": [
+          "app.metaview.ai"
+        ]
       }
     ],
-    "actions": [],
-    "events": {}
+    "actions": [
+      {
+        "id": "metaview.notes",
+        "title": "Write AI notes for a conversation",
+        "description": "Draft new AI notes for one conversation with a template, then write them when the person confirms.",
+        "reversible": false,
+        "effect": "spend",
+        "preview": "plan_notes",
+        "commit": "commit_notes",
+        "appliesTo": {
+          "sources": [
+            "metaview.conversations"
+          ]
+        },
+        "input": {
+          "type": "object",
+          "title": "AI notes for a conversation",
+          "description": "One conversation, and the notes template to write its notes with.",
+          "properties": {
+            "conversationId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Conversation",
+              "description": "The conversation to write notes for, by its Metaview id as a string. It must have a transcript."
+            },
+            "template": {
+              "type": "string",
+              "enum": [
+                "question_and_answer",
+                "conversational",
+                "recruiter_screen",
+                "generic_debrief",
+                "team_role_debrief",
+                "technical_role_debrief",
+                "intake_call",
+                "candidate_pack",
+                "custom_definition",
+                "coding_interview",
+                "system_design_interview",
+                "role_alignment",
+                "client_call",
+                "screening_scorecard"
+              ],
+              "title": "Template",
+              "description": "The notes template to use. Omit it to let Metaview pick the best template for the conversation."
+            },
+            "templateDefinitionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Custom template",
+              "description": "The custom notes template to use, from list_note_templates. Required when template is custom_definition, and refused with any other template."
+            }
+          },
+          "required": [
+            "conversationId"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "conversationId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Conversation"
+            },
+            "template": {
+              "type": "string",
+              "enum": [
+                "question_and_answer",
+                "conversational",
+                "recruiter_screen",
+                "generic_debrief",
+                "team_role_debrief",
+                "technical_role_debrief",
+                "intake_call",
+                "candidate_pack",
+                "custom_definition",
+                "coding_interview",
+                "system_design_interview",
+                "role_alignment",
+                "client_call",
+                "screening_scorecard"
+              ],
+              "title": "Template"
+            },
+            "templateDefinitionId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Custom template"
+            },
+            "queued": {
+              "type": "boolean",
+              "title": "Queued"
+            },
+            "status": {
+              "type": "string",
+              "title": "Metaview status"
+            }
+          },
+          "required": [
+            "account",
+            "conversationId",
+            "queued"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "metaview.snippet",
+        "title": "Save a snippet of a conversation",
+        "description": "Draft one clip of one conversation, with its share scope, then save it when the person confirms.",
+        "reversible": true,
+        "effect": "notify",
+        "preview": "plan_snippet",
+        "commit": "commit_snippet",
+        "appliesTo": {
+          "sources": [
+            "metaview.conversations"
+          ]
+        },
+        "input": {
+          "type": "object",
+          "title": "A snippet of one conversation",
+          "description": "One clip of one conversation and the word on who can open its share link.",
+          "properties": {
+            "conversationId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "title": "Conversation",
+              "description": "The conversation the clip comes from, by its Metaview id."
+            },
+            "startMs": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Start",
+              "description": "Where the clip starts, in milliseconds from the start of the conversation."
+            },
+            "endMs": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "End",
+              "description": "Where the clip ends, in milliseconds. The clip is at most five minutes."
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "title": "Title",
+              "description": "A short title, at most seven words. Omit it and Metaview writes one, more slowly."
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "title": "Note",
+              "description": "One sentence on what the moment reveals and why it matters."
+            },
+            "shareScope": {
+              "type": "string",
+              "enum": [
+                "anyone_in_org",
+                "anyone_with_link"
+              ],
+              "title": "Share scope",
+              "description": "Who can open the share link. anyone_in_org is the default and opens for signed-in workspace members; anyone_with_link is public and takes an explicit request."
+            }
+          },
+          "required": [
+            "conversationId",
+            "startMs",
+            "endMs"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "conversationId": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "title": "Conversation"
+            },
+            "startMs": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Start"
+            },
+            "endMs": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "End"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Title"
+            },
+            "note": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Note"
+            },
+            "shareScope": {
+              "type": "string",
+              "enum": [
+                "anyone_in_org",
+                "anyone_with_link"
+              ],
+              "title": "Share scope"
+            },
+            "snippetId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Snippet"
+            },
+            "shareUrl": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Share link"
+            },
+            "snippetsTabUrl": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Snippets tab"
+            },
+            "created": {
+              "type": "boolean",
+              "title": "Created"
+            }
+          },
+          "required": [
+            "account",
+            "conversationId",
+            "startMs",
+            "endMs",
+            "shareScope",
+            "created"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "metaview.report-message",
+        "title": "Message the Reports agent",
+        "description": "Draft a message to Metaview's Reports agent, then send it when the person confirms.",
+        "reversible": true,
+        "effect": "spend",
+        "preview": "plan_report_message",
+        "commit": "commit_report_message",
+        "input": {
+          "type": "object",
+          "title": "A message to the Reports agent",
+          "description": "One instruction for Metaview's Reports agent: a new report, or a refinement of one report chat.",
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000,
+              "title": "Message",
+              "description": "The report to build or the refinement to make: its filters, columns and grouping. The agent runs for minutes and saves tables, charts or pages in Metaview."
+            },
+            "chatId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Reports chat",
+              "description": "The existing Reports chat to refine, by the id search_reports or an earlier message answered. Omit it to start a new chat."
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Message"
+            },
+            "chatId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Reports chat"
+            },
+            "requestId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Request key"
+            },
+            "chatUrl": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Reports chat link"
+            },
+            "sent": {
+              "type": "boolean",
+              "title": "Sent"
+            }
+          },
+          "required": [
+            "account",
+            "message",
+            "requestId",
+            "sent"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "metaview.ai-field",
+        "title": "Create an AI field",
+        "description": "Draft an AI field and the instruction it runs on every conversation, then create it when the person confirms.",
+        "reversible": true,
+        "effect": "notify",
+        "preview": "plan_ai_field",
+        "commit": "commit_ai_field",
+        "input": {
+          "type": "object",
+          "title": "An AI field",
+          "description": "One AI field, the instruction it runs on every conversation and the type of value it answers.",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Name",
+              "description": "The field name a person reads, such as Candidate salary expectation."
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "title": "Prompt",
+              "description": "The instruction on what to extract from each transcript. Metaview assesses and improves it before it saves the field."
+            },
+            "valueType": {
+              "type": "string",
+              "enum": [
+                "single_line_text",
+                "long_text",
+                "list",
+                "number",
+                "currency",
+                "date",
+                "boolean"
+              ],
+              "title": "Value type",
+              "description": "The type of value the field answers. Prefer boolean, number or single_line_text so the values can be filtered and grouped."
+            },
+            "chatId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Reports chat",
+              "description": "The Reports chat the field belongs to. Omit it and Metaview starts a report named after the field."
+            }
+          },
+          "required": [
+            "name",
+            "prompt",
+            "valueType"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Name"
+            },
+            "prompt": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Prompt"
+            },
+            "valueType": {
+              "type": "string",
+              "enum": [
+                "single_line_text",
+                "long_text",
+                "list",
+                "number",
+                "currency",
+                "date",
+                "boolean"
+              ],
+              "title": "Value type"
+            },
+            "chatId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Reports chat"
+            },
+            "fieldId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "AI field"
+            },
+            "created": {
+              "type": "boolean",
+              "title": "Created"
+            }
+          },
+          "required": [
+            "account",
+            "name",
+            "prompt",
+            "valueType",
+            "created"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "metaview.sourcing-search",
+        "title": "Brief a sourcing search",
+        "description": "Draft a message to the sourcing agent, then send it when the person confirms.",
+        "reversible": false,
+        "effect": "spend",
+        "preview": "plan_sourcing_search",
+        "commit": "commit_sourcing_search",
+        "input": {
+          "type": "object",
+          "title": "A sourcing search brief",
+          "description": "One message to the sourcing agent: a new brief, or a refinement of one search.",
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 10000,
+              "title": "Brief",
+              "description": "The role and its key constraints, or a refinement of an existing search. Keep it short: the agent writes the profile itself."
+            },
+            "searchId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Search",
+              "description": "The existing search to refine. Omit it to start a new search, at most one per role."
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "agent",
+                "research"
+              ],
+              "title": "Search type",
+              "description": "agent for a candidate search, research for market or talent research. It applies only to a new search and cannot change afterwards."
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Brief"
+            },
+            "searchId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Search"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "agent",
+                "research"
+              ],
+              "title": "Search type"
+            },
+            "sent": {
+              "type": "boolean",
+              "title": "Sent"
+            }
+          },
+          "required": [
+            "account",
+            "message",
+            "sent"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "metaview.job-post-suggestion",
+        "title": "Resolve a job post suggestion",
+        "description": "Draft accepting or rejecting one suggestion on a job post, then resolve it when the person confirms.",
+        "reversible": true,
+        "effect": "notify",
+        "preview": "plan_job_post_suggestion",
+        "commit": "commit_job_post_suggestion",
+        "input": {
+          "type": "object",
+          "title": "A job post suggestion",
+          "description": "One suggestion on one job post, and the version it applies to.",
+          "properties": {
+            "jobPostId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Job post",
+              "description": "The editable job post, by the id list_job_posts gives."
+            },
+            "commentId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Suggestion",
+              "description": "The suggestion's comment id, as get_job_post_thread names it. It is the comment, not its thread."
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "accept",
+                "reject"
+              ],
+              "title": "Action",
+              "description": "accept applies the suggestion to the post; reject dismisses it."
+            },
+            "baseVersionId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Base version",
+              "description": "The version id get_job_post_thread returned with the thread."
+            },
+            "baseVersionOperationsCount": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Base version operations",
+              "description": "The operation count returned with that same version id. Metaview refuses a resolve that does not match it."
+            },
+            "requestId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Request key",
+              "description": "A unique key for this action, reused unchanged on a retry, so Metaview never resolves one suggestion twice."
+            }
+          },
+          "required": [
+            "jobPostId",
+            "commentId",
+            "action",
+            "baseVersionId",
+            "baseVersionOperationsCount",
+            "requestId"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "jobPostId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Job post"
+            },
+            "commentId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Suggestion"
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "accept",
+                "reject"
+              ],
+              "title": "Action"
+            },
+            "baseVersionId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Base version"
+            },
+            "baseVersionOperationsCount": {
+              "type": "integer",
+              "minimum": 0,
+              "title": "Base version operations"
+            },
+            "requestId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Request key"
+            },
+            "resolved": {
+              "type": "boolean",
+              "title": "Resolved"
+            }
+          },
+          "required": [
+            "account",
+            "jobPostId",
+            "commentId",
+            "action",
+            "baseVersionId",
+            "baseVersionOperationsCount",
+            "requestId",
+            "resolved"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "metaview.screen-plan",
+        "title": "Replace a screening plan",
+        "description": "Draft a complete screening interview plan or its context, then replace the plan when the person confirms.",
+        "reversible": true,
+        "effect": "notify",
+        "preview": "plan_screen_plan",
+        "commit": "commit_screen_plan",
+        "input": {
+          "type": "object",
+          "title": "A screening interview plan",
+          "description": "The complete plan for one screen, or the context that grounds it, against the version the reader saw.",
+          "properties": {
+            "screenId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Screen",
+              "description": "The screen to update, by the id list_screens gives."
+            },
+            "baseVersion": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Base version",
+              "description": "The active version from get_screen_details, or nothing when no candidate is invited yet. A stale version is refused."
+            },
+            "sections": {
+              "type": "array",
+              "maxItems": 100,
+              "items": {
+                "type": "object",
+                "properties": {
+                  "section_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Section id",
+                    "description": "Keep the id of a section you carry over, and invent a new one for a new section."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "title": "Title",
+                    "description": "The section heading a person reads."
+                  },
+                  "goal": {
+                    "type": "string",
+                    "title": "Goal",
+                    "description": "What this section has to settle."
+                  },
+                  "questions": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "question_id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "title": "Question id",
+                          "description": "Keep the id of a question you carry over, and invent a new one for a new question."
+                        },
+                        "prompt": {
+                          "type": "string",
+                          "minLength": 1,
+                          "title": "Question",
+                          "description": "The question as the interviewer asks it."
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "conversational",
+                            "multiple_choice",
+                            "slack_thread",
+                            "role_play"
+                          ],
+                          "title": "Kind",
+                          "description": "How the question is asked. options and multi_select apply only to multiple_choice."
+                        },
+                        "output_type": {
+                          "type": "string",
+                          "enum": [
+                            "FIT",
+                            "BOOLEAN",
+                            "NUMBER",
+                            "SHORT_TEXT",
+                            "DATE"
+                          ],
+                          "title": "Output type",
+                          "description": "How the answer is scored. Omit it and the question keeps its current type."
+                        },
+                        "options": {
+                          "type": "array",
+                          "maxItems": 20,
+                          "items": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "title": "Options",
+                          "description": "The choices, for a multiple_choice question."
+                        },
+                        "multi_select": {
+                          "type": "boolean",
+                          "title": "Several choices",
+                          "description": "True lets the candidate pick more than one option. It applies only to multiple_choice."
+                        }
+                      },
+                      "required": [
+                        "question_id",
+                        "prompt"
+                      ],
+                      "additionalProperties": true
+                    },
+                    "title": "Questions"
+                  }
+                },
+                "required": [
+                  "section_id",
+                  "title"
+                ],
+                "additionalProperties": true
+              },
+              "title": "Sections",
+              "description": "The complete plan, section by section. It replaces the current plan wholesale, so a section you leave out is deleted."
+            },
+            "roleContext": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000,
+              "title": "Role context",
+              "description": "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews."
+            },
+            "companyContext": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000,
+              "title": "Company context",
+              "description": "The company context the interviewer reads. It never re-scores an interview."
+            }
+          },
+          "required": [
+            "screenId",
+            "baseVersion"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "screenId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Screen"
+            },
+            "baseVersion": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Base version"
+            },
+            "sections": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": true
+              },
+              "title": "Sections"
+            },
+            "roleContext": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Role context"
+            },
+            "companyContext": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Company context"
+            },
+            "updated": {
+              "type": "boolean",
+              "title": "Updated"
+            }
+          },
+          "required": [
+            "account",
+            "screenId",
+            "baseVersion",
+            "updated"
+          ],
+          "additionalProperties": false
+        }
+      }
+    ],
+    "events": {
+      "changed": {}
+    }
   },
   "scripts": {
     "bundle": "node scripts/build.mjs",

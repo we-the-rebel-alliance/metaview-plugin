@@ -23,6 +23,11 @@ With the conversation found, the agent reads it through Metaview's tools: the tr
 scorecard or a saved report. Which tools appear depends on the Metaview products you have. Admin and member roles decide
 which conversations the account can see at all.
 
+A saved report is now one message to the Reports agent: `search_reports` finds a table, chart or page, `get_report`
+reads it with its agent's status and latest saved output, and `send_reports_message` builds or refines one. The agent
+runs for minutes, so the agent polls `get_report` rather than reporting back early. `metaview.report-message` previews
+one such message and commits it only when the person confirms.
+
 ## Prepare a brief
 
 The `metaview-candidate-brief` skill covers interview prep, a debrief, an evidence pack, a finalist comparison, a

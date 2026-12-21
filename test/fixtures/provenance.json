@@ -3,25 +3,25 @@
     {
       "fixture": "live-tools.json",
       "evidence": "live-observed",
-      "listedAt": "2026-11-14",
+      "listedAt": "2026-12-21",
       "server": "metaview",
       "endpoint": "https://mcp.metaview.ai/mcp",
-      "source": "the server's own tools/list, signed in",
-      "host": "2.2.6",
+      "source": "the server's own tool list, signed in",
+      "host": "2.4.5",
       "protocol": "2025-06-18",
-      "count": 68,
+      "count": 73,
       "annotations": "every tool",
       "schemas": "recorded",
       "digest": {
         "algorithm": "sha256",
         "of": "canonical JSON of the recorded tools, sorted by name",
-        "value": "3b3659a67e6dbbcef9bc5da5b46720f9ea3cb28186edbc3a65829d7f9a68cff9"
+        "value": "65f3388e59349f216acf468610f56d449195a81c0fa56c9ef5313ffd551e02e7"
       }
     }
   ],
   "live": {
     "fixture": "live-tools.json",
-    "listedAt": "2026-11-14"
+    "listedAt": "2026-12-21"
   },
   "note": "Digests are for drift detection, not a security signature. live names the newest live-observed capture, which the release gate requires to be at most 14 days old."
 }

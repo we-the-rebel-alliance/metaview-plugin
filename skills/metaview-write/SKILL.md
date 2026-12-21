@@ -5,7 +5,25 @@ description: "Before any Metaview change: notes, snippets and clips, reports, AI
 
 # Changes in Metaview
 
-Use this skill before any change in Metaview. Make a change only when the user asked for it. Before each write call,
+Use this skill before any change in Metaview. Make a change only when the user asked for it.
+
+## Prefer a typed write
+
+Seven changes have a typed write: a `plan_*` method previews it and a `commit_*` method commits the plan. Use one when
+it covers the change, because its preview is the sentence a person reads before they say yes.
+
+- AI notes for one conversation: `plan_notes`, then `commit_notes` with its `planId`.
+- One clip of one conversation: `plan_snippet`, then `commit_snippet` with its `planId`.
+- One message to the Reports agent, new or a refinement: `plan_report_message`, then `commit_report_message` with its
+  `planId`.
+- One AI field: `plan_ai_field`, then `commit_ai_field` with its `planId`.
+- A sourcing brief: `plan_sourcing_search`, then `commit_sourcing_search` with its `planId`.
+- One job post suggestion: `plan_job_post_suggestion`, then `commit_job_post_suggestion` with its `planId`.
+- One screening plan: `plan_screen_plan`, then `commit_screen_plan` with its `planId`.
+
+Read the plan's `output`, `reaches`, `changes` and `cost` back to the user in your one sentence, then commit that exact
+`planId`. A plan is single-use and lives about fifteen minutes; a refusal means plan again, never guess another id. Every
+other change is Metaview's own tool, as below. Before each write call,
 write one sentence in your reply on what the call does and **whom it reaches** (a job post edit: every workspace member
 who can see the post), then make the call in the same turn. That sentence is chat text, not a question: the prompt shows
 only the tool input and is the user's yes. Ask in chat first only when something must be chosen: which candidates,
@@ -52,9 +70,13 @@ automatically at their deadline, and `manage_sequence` with `set_enabled: true` 
   candidates, so only when the user asked for exactly that. Before either call, say whom it reaches.
 - **The ATS:** `post_sourcing_candidates_to_ats`, which cannot be undone from Metaview. Name the candidates, the
   posting type and the ATS job (`list_ats_jobs`, `job_required`; ask if the job is not clear); it runs in the background.
-- **The whole workspace:** `create_report` (only when the user asks for a saved report; when creating, `filters` is
-  required, `[]` for all), `create_ai_field`, `manage_note_template`, workspace-scope `manage_sourcing_knowledge`,
-  `update_application_review_rules`; `generate_notes` and `manage_notes_sources` change the notes the team sees.
+- **The whole workspace:** `send_reports_message` (a saved table, chart or page the Reports agent builds; it takes
+  `message`, and `chat_id` to refine an existing chat), `create_ai_field`, `manage_note_template`, workspace-scope
+  `manage_sourcing_knowledge`, `update_application_review_rules`; `generate_notes` and `manage_notes_sources` change
+  the notes the team sees.
+- **A colleague's inbox:** `request_referrals` emails each chosen candidate's connection to ask whether they would
+  refer them. Only for candidates the user chose, with ids from `list_referral_candidates`; a connection who asked
+  not to be named to the candidate (`do_not_name_to_candidate`) is never named in anything the candidate sees.
 - **Credits:** `enrich_candidate_contacts`. First `get_enrichment_status({ candidate_ids, rationale })`, then tell the
   user the type, candidate count, estimate (3 credits per email, 10 per phone, none for `free_candidate_ids`), credits
   available and what remains; the final charge follows what is found. State those figures, then make the call.
@@ -82,6 +104,10 @@ automatically at their deadline, and `manage_sequence` with `set_enabled: true` 
   Read the steps with `list_sequences` first; `find_candidate_in_sequences` before adding a candidate.
 - Sourcing: `list_sourcing_searches` before `send_sourcing_message`. One search per role: put every company or
   location in one brief, never a search per segment and never several at once. `mode` is set only when creating.
+- Referrals: `list_referral_searches` before `start_referral_search`, one search per role and never several at once.
+  Read the candidates with `list_referral_candidates`, then `request_referrals` for the ones the user chose.
+- Reports: `search_reports` to find a saved table, chart or page, `get_report` to read it, and `send_reports_message`
+  to build or refine one. The agent runs for minutes: poll `get_report` and do not report back early.
 - AI fields: `list_fields({ search_term, rationale })`, then state the name, prompt and `value_type` (prefer boolean,
   number, list or single_line_text) and call `create_ai_field`. A create may return an existing field
   (`already_existed`): say so instead of creating a near-copy.
@@ -96,7 +122,7 @@ drop whatever you do not pass. Show the before and after, then make the call.
 
 ## Slow changes
 
-`generate_notes` (`conversation_id` as a string; it needs a transcript) and `manage_notes_sources` take about 30 s:
+`generate_notes` (the conversation `id` as a string; it needs a transcript) and `manage_notes_sources` take about 30 s:
 wait, then poll `search_conversations({ conversation_ids: [<id>], fields: ["default:summary"], rationale })` without
 asking. A sourcing search runs for minutes: check `get_search_details` a few times, then stop with a note, never loop.
 
