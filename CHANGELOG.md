@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.0.8 (2026-12-21)
+
+Wave 4 (`#73`) gives the plugin a conversations table snapshot and seven typed actions that preview a change and then
+commit it, and brings the pass-through tool list and its parameter shapes up to Metaview's live catalogue.
 
 - **A conversations table.** `metaview.conversations.list` is a private, free `table` snapshot over the same two
   Metaview reads, newest first: id, start, candidate, interviewer, transcript and link, at most fifty rows and its own
