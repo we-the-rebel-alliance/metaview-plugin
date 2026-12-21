@@ -6,13 +6,18 @@
 // be rebuilt. A real deployment records from two signed-in accounts with `npx plugin-kit record --account <alias>`.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { manifest, packageName } from "../src/manifest.ts"
-import { run, runtimeFor } from "../test/support/handlers.ts"
+import { grants } from "../test/support/grants.ts"
+import { recordingBus, run, runtimeFor } from "../test/support/handlers.ts"
 
 const runtime = runtimeFor()
-const source = manifest.sources[0]
-if (source === undefined) throw new Error("the manifest declares no source")
+const source = manifest.sources.find((item) => item.kind === "events")
+if (source === undefined) throw new Error("the manifest declares no events source")
 const sourceName = typeof source.input?.["source"] === "string" ? source.input["source"] : source.id
 const since = "2026-11-01T00:00:00.000Z"
+
+const listSource = manifest.sources.find((item) => item.kind === "snapshot")
+if (listSource === undefined) throw new Error("the manifest declares no snapshot source")
+const listName = typeof listSource.input?.["source"] === "string" ? listSource.input["source"] : listSource.id
 
 const page = (input) => run(runtime, "events_list", input, input.account ?? "work")
 const workPage = await page({ source: sourceName, account: "work", since })
@@ -33,8 +38,57 @@ async function refusal(input, chosen = "work") {
 const cursorRefusal = await refusal({ source: sourceName, cursor: workPage.cursor }, "personal")
 const sourceRefusal = await refusal({ source: "other" })
 
+const snapshot = await run(runtime, "conversations_list", { source: listName })
+const personalSnapshot = await run(runtime, "conversations_list", { source: listName }, "personal")
+async function snapshotRefusal() {
+  try {
+    await run(runtime, "conversations_list", { source: "other" })
+  } catch (error) {
+    if (error instanceof Error) return error.message
+    throw error
+  }
+  throw new Error("expected a refusal")
+}
+const snapshotRefused = await snapshotRefusal()
+
 const probe = await run(runtime, "probe", { source: sourceName }, "work")
+const listProbe = await run(runtime, "probe", { source: listName }, "work")
 const status = await run(runtime, "status", {})
+
+/** Each action's preview input, its preview answer and the answer its commit gives the plan. */
+const PLAN_INPUTS = {
+  plan_notes: { conversationId: 9001, template: "technical_role_debrief" },
+  plan_snippet: { conversationId: 9002, startMs: 40_000, endMs: 65_000, title: "System design trade off", shareScope: "anyone_in_org" },
+  plan_report_create: {
+    name: "Technical debriefs",
+    description: "Platform interviews",
+    filters: [{ field_id: "default:start_time", operation: "after", value: { scope: "relative", value: -2_592_000 } }],
+  },
+  plan_ai_field: { name: "Notice period", prompt: "Extract the candidate's notice period in weeks.", valueType: "number" },
+  plan_sourcing_search: { message: "Senior platform engineer in Amsterdam, Go and Kubernetes." },
+  plan_job_post_suggestion: {
+    jobPostId: "jp-8c1f",
+    commentId: "cm-3a2b",
+    action: "accept",
+    baseVersionId: "pv-3",
+    baseVersionOperationsCount: 4,
+    requestId: "resolve-jp-8c1f-cm-3a2b",
+  },
+  plan_screen_plan: { screenId: "scr-8c1f", baseVersion: 2, roleContext: "A platform engineer who owns reliability." },
+}
+
+const events = []
+const actions = []
+for (const action of manifest.actions) {
+  const input = PLAN_INPUTS[action.preview]
+  if (input === undefined) throw new Error(`no recorded input for ${action.preview}`)
+  const planned = await run(runtime, action.preview, input, "work")
+  const bus = recordingBus(events)
+  const committed = await run(runtime, action.commit, { planId: planned.planId }, "work", { bus, plan: planned })
+  // The register adds the planId and keeps `method`; a recorded preview carries only §8's five preview fields.
+  const previewAnswer = { output: planned.output, ...(planned.reaches === undefined ? {} : { reaches: planned.reaches }), changes: planned.changes, cost: planned.cost, trust: planned.trust }
+  actions.push({ id: action.id, preview: { answer: previewAnswer }, commit: { answer: committed } })
+}
 
 const fixture = {
   plugin: packageName,
@@ -67,8 +121,19 @@ const fixture = {
       ],
       probe: { input: { source: sourceName, account: "work" }, answer: probe },
     },
+    [listSource.id]: {
+      snapshot: { input: { source: listName, account: "work" }, answer: snapshot },
+      cases: [
+        { case: "a personal table", input: { source: listName, account: "personal" }, expect: "page", answer: personalSnapshot },
+        { case: "an unknown source is refused", input: { source: "other", account: "work" }, expect: "SOURCE_UNKNOWN", refuses: snapshotRefused },
+      ],
+      probe: { input: { source: listName, account: "work" }, answer: listProbe },
+    },
   },
-  events: { emitted: [], status },
+  actions,
+  grants,
+  rpc: { inputs: PLAN_INPUTS },
+  events: { emitted: [...new Set(events.map((event) => event.event))], status },
   namespace: manifest.plugin.summary,
 }
 

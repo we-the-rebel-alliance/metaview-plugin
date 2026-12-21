@@ -5,7 +5,24 @@ description: "Before any Metaview change: notes, snippets and clips, reports, AI
 
 # Changes in Metaview
 
-Use this skill before any change in Metaview. Make a change only when the user asked for it. Before each write call,
+Use this skill before any change in Metaview. Make a change only when the user asked for it.
+
+## Prefer a typed write
+
+Seven changes have a typed write: a `plan_*` method previews it and a `commit_*` method commits the plan. Use one when
+it covers the change, because its preview is the sentence a person reads before they say yes.
+
+- AI notes for one conversation: `plan_notes`, then `commit_notes` with its `planId`.
+- One clip of one conversation: `plan_snippet`, then `commit_snippet` with its `planId`.
+- One saved report: `plan_report_create`, then `commit_report_create` with its `planId`.
+- One AI field: `plan_ai_field`, then `commit_ai_field` with its `planId`.
+- A sourcing brief: `plan_sourcing_search`, then `commit_sourcing_search` with its `planId`.
+- One job post suggestion: `plan_job_post_suggestion`, then `commit_job_post_suggestion` with its `planId`.
+- One screening plan: `plan_screen_plan`, then `commit_screen_plan` with its `planId`.
+
+Read the plan's `output`, `reaches`, `changes` and `cost` back to the user in your one sentence, then commit that exact
+`planId`. A plan is single-use and lives about fifteen minutes; a refusal means plan again, never guess another id. Every
+other change is Metaview's own tool, as below. Before each write call,
 write one sentence in your reply on what the call does and **whom it reaches** (a job post edit: every workspace member
 who can see the post), then make the call in the same turn. That sentence is chat text, not a question: the prompt shows
 only the tool input and is the user's yes. Ask in chat first only when something must be chosen: which candidates,

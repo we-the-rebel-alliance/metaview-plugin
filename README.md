@@ -41,15 +41,17 @@ and read that work and change it within the access you allow. It is for recruite
 work in Metaview and OpenCode, and it serves several Metaview workspaces at once: one account alias per workspace, each
 with its own sign-in.
 
-OpenCode holds the credentials in its MCP servers; this plugin holds no token. It adds three reads of its own on top of
-Metaview's tools: the conversations a collector follows as a cursor-based feed, the signed-in person a probe reports, and
-the status of every account.
+OpenCode holds the credentials in its MCP servers; this plugin holds no token. It adds reads and typed writes of its
+own on top of Metaview's tools: the conversations a collector follows as a cursor-based feed, a table of the latest
+conversations, the signed-in person a probe reports, the status of every account, and seven writes that preview a change
+before a person confirms it.
 
 ## What it does
 
 - Find and read interviews, transcripts, summaries, AI notes, candidates, scorecards, reports, sourcing, screening,
   sequences and job posts through Metaview's 68 MCP tools.
-- Follow new conversations as a cursor-based feed, a page of metadata per read.
+- Follow new conversations as a cursor-based feed, a page of metadata per read, or read the latest as a table.
+- Change Metaview through seven typed writes that show exactly what they send before they send it.
 - Read the signed-in person and workspace with `probe`, and every account's state with `status`.
 - Prepare a candidate brief, a debrief or a finalist comparison with the `metaview-candidate-brief` skill, leaving
   every hiring decision to the person.
@@ -60,8 +62,8 @@ the status of every account.
 
 - **For:** anyone who works with Metaview interviews in OpenCode: find and read interviews, transcripts, AI notes,
   candidates, scorecards, reports, sourcing, screening, sequences and job posts through Metaview's 68 tools; follow
-  new conversations as a metadata feed; read the signed-in person and workspace; and keep several workspaces apart
-  with one sign-in each.
+  new conversations as a metadata feed or a table; read the signed-in person and workspace; change Metaview through
+  seven previewed writes; and keep several workspaces apart with one sign-in each.
 - **Not for:** the contract between a plugin and its host, which `plugin-contract` holds; OpenCode's engine, sign-in
   and MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
   experience, which Metaview holds. This repository is Metaview's tools and three metadata reads for an OpenCode
@@ -86,13 +88,16 @@ The host chooses an available account method and verifies the selected account a
 
 - **Metaview's own tools, unchanged.** Every one of the 68 tools is declared and classified: 43 read, 14 write, seven
   send, three delete and one share.
-- **Metadata only.** A page carries a conversation's start, its candidate and interviewers by name and Metaview id, and a
-  link into Metaview; never a transcript, a summary, an email, a phone number or a scorecard.
+- **Metadata only.** A page or a table row carries a conversation's start, its candidate and interviewers by name and
+  Metaview id, and a link into Metaview; never a transcript, a summary, an email, a phone number or a scorecard.
+- **Preview, then commit.** Each typed write answers the exact values it would send, whom it reaches and what changes,
+  and writes only when a person confirms the plan it answered.
 - **A cursor that never skips.** Its position is the pair of the conversation's start and its Metaview id, and a page
   resumes strictly after that pair, so two conversations that share a start are never skipped at a page boundary.
 - **One account per alias.** `metaview` for the default, `metaview-<alias>` for the others, each signed in with
   `/connect`.
-- **One ceiling for everything.** `all`, `ask-changes` or `read-only` covers the plugin's reads and Metaview's tools.
+- **One ceiling for everything.** `all`, `ask-changes` or `read-only` covers the plugin's reads, its typed writes and
+  Metaview's tools.
 - **No runtime dependencies.** The built entry is committed, so the install needs no build step.
 - **Provider text is data.** Every answer is marked `trust: "untrusted"`, and a conversation title never chooses the next
   tool.
@@ -138,6 +143,21 @@ The site is at **https://we-the-rebel-alliance.github.io/metaview-plugin/**.
 | `accounts_list` | read | none | none |
 | `probe` | read | optional | `get_user_context` |
 | `events_list` | read | optional | `get_user_context`, `search_conversations` |
+| `conversations_list` | read | optional | `get_user_context`, `search_conversations` |
+| `plan_notes` | read | optional | `generate_notes` |
+| `commit_notes` | write | none | `generate_notes` |
+| `plan_snippet` | read | optional | `create_snippet` |
+| `commit_snippet` | share | none | `create_snippet` |
+| `plan_report_create` | read | optional | `create_report` |
+| `commit_report_create` | write | none | `create_report` |
+| `plan_ai_field` | read | optional | `create_ai_field` |
+| `commit_ai_field` | write | none | `create_ai_field` |
+| `plan_sourcing_search` | read | optional | `send_sourcing_message` |
+| `commit_sourcing_search` | send | none | `send_sourcing_message` |
+| `plan_job_post_suggestion` | read | optional | `resolve_job_post_suggestion` |
+| `commit_job_post_suggestion` | write | none | `resolve_job_post_suggestion` |
+| `plan_screen_plan` | read | optional | `update_screen_plan` |
+| `commit_screen_plan` | send | none | `update_screen_plan` |
 | `mcp:fetch_candidates` | read | none | `fetch_candidates` |
 | `mcp:find_candidate_in_sequences` | read | none | `find_candidate_in_sequences` |
 | `mcp:get_application_review_details` | read | none | `get_application_review_details` |
@@ -212,14 +232,23 @@ The site is at **https://we-the-rebel-alliance.github.io/metaview-plugin/**.
 | Source | Kind | Reads or output | Method | Cost |
 |---|---|---|---|---|
 | `metaview.conversations` | events | `meeting` | `events_list` | free |
+| `metaview.conversations.list` | snapshot | `table` | `conversations_list` | free |
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `metaview.notes` | spend | `plan_notes` | `commit_notes` |
+| `metaview.snippet` | notify | `plan_snippet` | `commit_snippet` |
+| `metaview.report` | notify | `plan_report_create` | `commit_report_create` |
+| `metaview.ai-field` | notify | `plan_ai_field` | `commit_ai_field` |
+| `metaview.sourcing-search` | spend | `plan_sourcing_search` | `commit_sourcing_search` |
+| `metaview.job-post-suggestion` | notify | `plan_job_post_suggestion` | `commit_job_post_suggestion` |
+| `metaview.screen-plan` | notify | `plan_screen_plan` | `commit_screen_plan` |
 
 ### Bus events
 
-None.
+`rpc.metaview.changed`
 <!-- /generated:capabilities -->
 
 ## Errors

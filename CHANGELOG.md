@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **A conversations table.** `metaview.conversations.list` is a private, free `table` snapshot over the same two
+  Metaview reads, newest first: id, start, candidate, interviewer, transcript and link, at most fifty rows and 64 KB,
+  with `truncated` when either bound left more behind.
+- **Seven typed writes.** `metaview.notes`, `metaview.snippet`, `metaview.report`, `metaview.ai-field`,
+  `metaview.sourcing-search`, `metaview.job-post-suggestion` and `metaview.screen-plan` each preview a change and then
+  commit the plan it answered, running the one Metaview tool the action declares. Every parameter is validated in the
+  preview and again in the commit, against Metaview's own names.
+- **One bus event.** A commit emits `changed` for the source its write reaches, and a write that changes neither source
+  emits nothing.
+- **`submit_feedback` stays the vendor's own tool.** It keeps its `effect: "ask"`, and no action or commit names it.
+
 ## 0.0.7 (2026-12-20)
 
 - Export `presentation.v1.json` and the SVG and PNG icons for neutral and branded hosts.

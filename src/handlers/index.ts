@@ -8,6 +8,23 @@ import type { AccountProfile } from "@we-the-rebel-alliance/plugin-contract/acco
 import type { HandlerTable } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { AccountListEntry } from "../accounts.ts"
 import { accountsHandler } from "./accounts.ts"
+import {
+  createCommitAiFieldHandler,
+  createCommitJobPostSuggestionHandler,
+  createCommitNotesHandler,
+  createCommitReportHandler,
+  createCommitScreenPlanHandler,
+  createCommitSnippetHandler,
+  createCommitSourcingHandler,
+  createPlanAiFieldHandler,
+  createPlanJobPostSuggestionHandler,
+  createPlanNotesHandler,
+  createPlanReportHandler,
+  createPlanScreenPlanHandler,
+  createPlanSnippetHandler,
+  createPlanSourcingHandler,
+} from "./actions.ts"
+import { conversationsListHandler } from "./conversations-list.ts"
 import { eventsListHandler } from "./events-list.ts"
 import { probeHandler } from "./probe.ts"
 import { statusHandler } from "./status.ts"
@@ -34,10 +51,26 @@ export interface HandlerRuntime {
 
 /** Every method's handler. Pass-through MCP tools are the vendor server's and have no handler. */
 export function handlersFor(runtime: HandlerRuntime): HandlerTable {
+  const parts = { provider: runtime.provider }
   return {
     status: statusHandler(runtime),
     accounts_list: accountsHandler(runtime),
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
+    conversations_list: conversationsListHandler(runtime),
+    plan_notes: createPlanNotesHandler(),
+    commit_notes: createCommitNotesHandler(parts),
+    plan_snippet: createPlanSnippetHandler(),
+    commit_snippet: createCommitSnippetHandler(parts),
+    plan_report_create: createPlanReportHandler(),
+    commit_report_create: createCommitReportHandler(parts),
+    plan_ai_field: createPlanAiFieldHandler(),
+    commit_ai_field: createCommitAiFieldHandler(parts),
+    plan_sourcing_search: createPlanSourcingHandler(),
+    commit_sourcing_search: createCommitSourcingHandler(parts),
+    plan_job_post_suggestion: createPlanJobPostSuggestionHandler(),
+    commit_job_post_suggestion: createCommitJobPostSuggestionHandler(parts),
+    plan_screen_plan: createPlanScreenPlanHandler(),
+    commit_screen_plan: createCommitScreenPlanHandler(parts),
   }
 }

@@ -11,6 +11,21 @@ Every method, source, action and bus event the manifest declares.
 | `accounts_list` | read | none | none |
 | `probe` | read | optional | `get_user_context` |
 | `events_list` | read | optional | `get_user_context`, `search_conversations` |
+| `conversations_list` | read | optional | `get_user_context`, `search_conversations` |
+| `plan_notes` | read | optional | `generate_notes` |
+| `commit_notes` | write | none | `generate_notes` |
+| `plan_snippet` | read | optional | `create_snippet` |
+| `commit_snippet` | share | none | `create_snippet` |
+| `plan_report_create` | read | optional | `create_report` |
+| `commit_report_create` | write | none | `create_report` |
+| `plan_ai_field` | read | optional | `create_ai_field` |
+| `commit_ai_field` | write | none | `create_ai_field` |
+| `plan_sourcing_search` | read | optional | `send_sourcing_message` |
+| `commit_sourcing_search` | send | none | `send_sourcing_message` |
+| `plan_job_post_suggestion` | read | optional | `resolve_job_post_suggestion` |
+| `commit_job_post_suggestion` | write | none | `resolve_job_post_suggestion` |
+| `plan_screen_plan` | read | optional | `update_screen_plan` |
+| `commit_screen_plan` | send | none | `update_screen_plan` |
 | `mcp:fetch_candidates` | read | none | `fetch_candidates` |
 | `mcp:find_candidate_in_sequences` | read | none | `find_candidate_in_sequences` |
 | `mcp:get_application_review_details` | read | none | `get_application_review_details` |
@@ -85,21 +100,36 @@ Every method, source, action and bus event the manifest declares.
 | Source | Kind | Reads or output | Method | Cost |
 |---|---|---|---|---|
 | `metaview.conversations` | events | `meeting` | `events_list` | free |
+| `metaview.conversations.list` | snapshot | `table` | `conversations_list` | free |
 
 ### Actions
 
-None.
+| Action | Effect | Preview | Commit |
+|---|---|---|---|
+| `metaview.notes` | spend | `plan_notes` | `commit_notes` |
+| `metaview.snippet` | notify | `plan_snippet` | `commit_snippet` |
+| `metaview.report` | notify | `plan_report_create` | `commit_report_create` |
+| `metaview.ai-field` | notify | `plan_ai_field` | `commit_ai_field` |
+| `metaview.sourcing-search` | spend | `plan_sourcing_search` | `commit_sourcing_search` |
+| `metaview.job-post-suggestion` | notify | `plan_job_post_suggestion` | `commit_job_post_suggestion` |
+| `metaview.screen-plan` | notify | `plan_screen_plan` | `commit_screen_plan` |
 
 ### Bus events
 
-None.
+`rpc.metaview.changed`
 <!-- /generated:capabilities -->
 
 ## Notes
 
 - **`status`** reads no account. It reports the plugin's version, the OpenCode host, the state of every alias and any
   next step. It carries no conversation and no credential.
-- **`probe`** reads one account's signed-in Metaview owner, from `get_user_context`, and nothing else.
+- **`probe`** reads one account's signed-in Metaview owner, from `get_user_context`, and nothing else. Name
+  `conversations` or `conversations-list`; either answer is the same sign-in.
+- **`conversations_list`** reads the `conversations-list` source for one account as the contract's `table` output: one
+  row per recent conversation, newest first, with its Metaview id, its start, its candidate and interviewer by name,
+  whether Metaview holds a transcript, and its link. It never carries a transcript, a summary, an email or a phone
+  number. Fifty rows is the bound, and the source's 64 KB answer cuts a long table further; `truncated` is true
+  whenever either bound left more behind.
 - **`events_list`** reads the `conversations` source for one account, oldest first. A page is metadata only: each
   conversation is a `meeting` event with its start, its candidate and interviewers by name and Metaview id, and a link
   into Metaview. A transcript, a summary, an email or a phone number is never in a page.
@@ -111,6 +141,18 @@ None.
   proxy or re-implement them; each row's class and `operations` tell a consumer how risky the call is before it runs.
   `mcp:create_snippet` is `share` because every snippet gets a share link, and `share_scope: "anyone_with_link"` opens it
   without a sign-in; a workspace-only scope is the narrower case, and the class stays `share`.
-- **No actions and no bus events.** The plugin makes no Metaview write of its own: every write is the vendor's MCP tool,
-  with its own permission action. A `changed` nudge belongs after a write the plugin makes, so the manifest declares
-  none. A consumer that wants a write confirmation gets it from the vendor tool's own permission rule.
+- **The seven actions are the plugin's typed writes.** Each is a preview then a commit: `plan_notes` and
+  `commit_notes` for AI notes, `plan_snippet` and `commit_snippet` for a clip, `plan_report_create` and
+  `commit_report_create` for a saved report, `plan_ai_field` and `commit_ai_field` for an AI field,
+  `plan_sourcing_search` and `commit_sourcing_search` for a sourcing message, `plan_job_post_suggestion` and
+  `commit_job_post_suggestion` for a job post suggestion, and `plan_screen_plan` and `commit_screen_plan` for a
+  screening plan. A preview writes nothing and calls Metaview not at all; it answers the exact values the commit would
+  send, whom it reaches, what changes and the cost. A commit takes only the `planId` the preview answered, reads the
+  plan the register stored, validates its values again, and runs the one Metaview tool the action declares. The
+  commit's account is the plan's own, so a plan made for `work` is never committed under `personal`.
+- **One bus event.** A commit emits `changed` for the source its write reaches: `metaview.conversations` after notes
+  and a snippet, and `metaview.conversations.list` after a report and an AI field. A sourcing message, a job post
+  suggestion and a screening plan change neither source, so they emit nothing, and a consumer is never told to re-read
+  a source that did not change.
+- **`submit_feedback` stays the vendor's own tool.** It is the one method narrowed to `effect: "ask"`, and no action
+  or commit names it: a plugin method never sends a report to Metaview's team unasked.

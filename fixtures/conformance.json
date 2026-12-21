@@ -407,10 +407,626 @@
           "trust": "untrusted"
         }
       }
+    },
+    "metaview.conversations.list": {
+      "snapshot": {
+        "input": {
+          "source": "conversations-list",
+          "account": "work"
+        },
+        "answer": {
+          "account": "work",
+          "data": {
+            "columns": [
+              {
+                "name": "id",
+                "type": "string",
+                "label": "Conversation"
+              },
+              {
+                "name": "start",
+                "type": "date-time",
+                "label": "Start"
+              },
+              {
+                "name": "candidate",
+                "type": "string",
+                "label": "Candidate"
+              },
+              {
+                "name": "interviewer",
+                "type": "string",
+                "label": "Interviewer"
+              },
+              {
+                "name": "recorded",
+                "type": "boolean",
+                "label": "Recorded"
+              },
+              {
+                "name": "url",
+                "type": "string",
+                "label": "Link"
+              }
+            ],
+            "rows": [
+              {
+                "id": "9004",
+                "start": "2026-11-21T09:00:00.000Z",
+                "candidate": "<redacted:personal>",
+                "interviewer": "<redacted:personal>",
+                "recorded": true,
+                "url": "https://app.metaview.ai/conversations/9004"
+              },
+              {
+                "id": "9003",
+                "start": "2026-11-20T14:05:00.000Z",
+                "candidate": "<redacted:personal>",
+                "interviewer": "<redacted:personal>",
+                "recorded": true,
+                "url": "https://app.metaview.ai/conversations/9003"
+              },
+              {
+                "id": "9002",
+                "start": "2026-11-19T08:40:00.000Z",
+                "candidate": "<redacted:personal>",
+                "interviewer": "<redacted:personal>",
+                "recorded": true,
+                "url": "https://app.metaview.ai/conversations/9002"
+              },
+              {
+                "id": "9001",
+                "start": "2026-11-18T10:15:00.000Z",
+                "candidate": "<redacted:personal>",
+                "interviewer": "<redacted:personal>",
+                "recorded": true,
+                "url": "https://app.metaview.ai/conversations/9001"
+              }
+            ],
+            "truncated": false
+          },
+          "asOf": "2026-11-25T09:00:00.000Z",
+          "trust": "untrusted"
+        }
+      },
+      "cases": [
+        {
+          "case": "a personal table",
+          "input": {
+            "source": "conversations-list",
+            "account": "personal"
+          },
+          "expect": "page",
+          "answer": {
+            "account": "personal",
+            "data": {
+              "columns": [
+                {
+                  "name": "id",
+                  "type": "string",
+                  "label": "Conversation"
+                },
+                {
+                  "name": "start",
+                  "type": "date-time",
+                  "label": "Start"
+                },
+                {
+                  "name": "candidate",
+                  "type": "string",
+                  "label": "Candidate"
+                },
+                {
+                  "name": "interviewer",
+                  "type": "string",
+                  "label": "Interviewer"
+                },
+                {
+                  "name": "recorded",
+                  "type": "boolean",
+                  "label": "Recorded"
+                },
+                {
+                  "name": "url",
+                  "type": "string",
+                  "label": "Link"
+                }
+              ],
+              "rows": [
+                {
+                  "id": "9102",
+                  "start": "2026-11-22T11:30:00.000Z",
+                  "candidate": "<redacted:personal>",
+                  "interviewer": "<redacted:personal>",
+                  "recorded": true,
+                  "url": "https://app.metaview.ai/conversations/9102"
+                },
+                {
+                  "id": "9101",
+                  "start": "2026-11-17T19:05:00.000Z",
+                  "candidate": "<redacted:personal>",
+                  "interviewer": "<redacted:personal>",
+                  "recorded": true,
+                  "url": "https://app.metaview.ai/conversations/9101"
+                }
+              ],
+              "truncated": false
+            },
+            "asOf": "2026-11-25T09:00:00.000Z",
+            "trust": "untrusted"
+          }
+        },
+        {
+          "case": "an unknown source is refused",
+          "input": {
+            "source": "other",
+            "account": "work"
+          },
+          "expect": "SOURCE_UNKNOWN",
+          "refuses": "SOURCE_UNKNOWN: other is not a source of metaview. Next step: Read the conversations source, or omit source."
+        }
+      ],
+      "probe": {
+        "input": {
+          "source": "conversations-list",
+          "account": "work"
+        },
+        "answer": {
+          "source": "conversations-list",
+          "account": "work",
+          "owner": {
+            "id": "metaview:participant:8d1f5c7e-0000-4000-8000-000000000101",
+            "label": "Northwind Recruiting"
+          },
+          "trust": "untrusted"
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "id": "metaview.notes",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "conversationId": 9001,
+            "template": "technical_role_debrief",
+            "queued": true,
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Write new AI notes for conversation 9001 with the technical_role_debrief template.",
+            "The earlier notes stay as a version the workspace can revert to, and everyone who can see the conversation sees the new notes."
+          ],
+          "cost": "Writing notes spends the workspace's plan or credits; Metaview's own limits apply.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "account": "work",
+          "conversationId": 9001,
+          "template": "technical_role_debrief",
+          "queued": true,
+          "status": "generation_queued",
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "metaview.snippet",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "conversationId": 9002,
+            "startMs": 40000,
+            "endMs": 65000,
+            "title": "System design trade off",
+            "shareScope": "anyone_in_org",
+            "created": true,
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Save the clip from 40.0 s to 65.0 s of conversation 9002 as a snippet titled \"System design trade off\".",
+            "The share link opens for signed-in members of the workspace only."
+          ],
+          "cost": "Saving a snippet is free; Metaview's own limits apply, and its clip renders about a minute after the call.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "account": "work",
+          "conversationId": 9002,
+          "startMs": 40000,
+          "endMs": 65000,
+          "title": "System design trade off",
+          "shareScope": "anyone_in_org",
+          "snippetId": "snippet-9002",
+          "snippetsTabUrl": "https://app.metaview.ai/conversations/9002/snippets",
+          "created": true,
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "metaview.report",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "name": "Technical debriefs",
+            "description": "Platform interviews",
+            "filters": [
+              {
+                "field_id": "default:start_time",
+                "operation": "after",
+                "value": {
+                  "scope": "relative",
+                  "value": -2592000
+                }
+              }
+            ],
+            "created": true,
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Save the report \"Technical debriefs\" over default:start_time after {\"scope\":\"relative\",\"value\":-2592000}.",
+            "Every workspace member who can see reports sees the new report, and a conversation source may be scoped to it."
+          ],
+          "cost": "Saving a report is free; Metaview's own limits apply.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "account": "work",
+          "name": "Technical debriefs",
+          "description": "Platform interviews",
+          "filters": [
+            {
+              "field_id": "default:start_time",
+              "operation": "after",
+              "value": {
+                "scope": "relative",
+                "value": -2592000
+              }
+            }
+          ],
+          "reportId": "rpt-created",
+          "created": true,
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "metaview.ai-field",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "name": "Notice period",
+            "prompt": "Extract the candidate's notice period in weeks.",
+            "valueType": "number",
+            "created": true,
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Create the AI field \"Notice period\" of type number over a new report named after the field.",
+            "It answers: \"Extract the candidate's notice period in weeks.\". Metaview may improve the instruction before it saves the field, so the stored prompt can differ.",
+            "Every workspace member who can see the report sees the new field, and its values are worked out on every conversation as the field is read."
+          ],
+          "cost": "Creating an AI field is free; reading its values over many conversations spends the workspace's plan or credits.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "account": "work",
+          "name": "Notice period",
+          "prompt": "Extract the candidate's notice period in weeks.",
+          "valueType": "number",
+          "chatId": "chat-created",
+          "fieldId": "AI:created",
+          "created": true,
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "metaview.sourcing-search",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "message": "Senior platform engineer in Amsterdam, Go and Kubernetes.",
+            "sent": true,
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Start a new agent search with the brief \"Senior platform engineer in Amsterdam, Go and Kubernetes.\".",
+            "The sourcing agent runs for minutes and its candidates appear in the workspace the signed-in user can see. It reaches no candidate by itself."
+          ],
+          "cost": "A sourcing search spends the workspace's plan or credits while the agent works.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "account": "work",
+          "message": "Senior platform engineer in Amsterdam, Go and Kubernetes.",
+          "searchId": "search-created",
+          "sent": true,
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "metaview.job-post-suggestion",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "jobPostId": "jp-8c1f",
+            "commentId": "cm-3a2b",
+            "action": "accept",
+            "baseVersionId": "pv-3",
+            "baseVersionOperationsCount": 4,
+            "requestId": "resolve-jp-8c1f-cm-3a2b",
+            "resolved": true,
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Accept suggestion cm-3a2b on job post jp-8c1f, against version pv-3.",
+            "The shared post text changes for every member who can see it, and the thread's earlier suggestions are superseded."
+          ],
+          "cost": "Resolving a suggestion is free; Metaview's own limits apply.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "account": "work",
+          "jobPostId": "jp-8c1f",
+          "commentId": "cm-3a2b",
+          "action": "accept",
+          "baseVersionId": "pv-3",
+          "baseVersionOperationsCount": 4,
+          "requestId": "resolve-jp-8c1f-cm-3a2b",
+          "resolved": true,
+          "trust": "untrusted"
+        }
+      }
+    },
+    {
+      "id": "metaview.screen-plan",
+      "preview": {
+        "answer": {
+          "output": {
+            "account": "work",
+            "screenId": "scr-8c1f",
+            "baseVersion": 2,
+            "roleContext": "A platform engineer who owns reliability.",
+            "updated": true,
+            "trust": "untrusted"
+          },
+          "changes": [
+            "Replace the role context of screen scr-8c1f with \"A platform engineer who owns reliability.\".",
+            "The plan is live at once; candidates already invited see it, and a new role context re-scores their undecided completed interviews."
+          ],
+          "cost": "Updating a plan is free; Metaview's own limits apply, and re-scoring spends the workspace's plan or credits.",
+          "trust": "untrusted"
+        }
+      },
+      "commit": {
+        "answer": {
+          "account": "work",
+          "screenId": "scr-8c1f",
+          "baseVersion": 2,
+          "roleContext": "A platform engineer who owns reliability.",
+          "updated": true,
+          "trust": "untrusted"
+        }
+      }
+    }
+  ],
+  "grants": {
+    "publicKey": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAZr5+Myx6RTMyvZ0Kf32wVfXF7xoGraZtmLOftoEMRzo=\n-----END PUBLIC KEY-----",
+    "cases": [
+      {
+        "name": "valid",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL21ldGF2aWV3LXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6bWV0YXZpZXctZml4dHVyZSIsImNhcGFiaWxpdHkiOiJtZXRhdmlldy5jb21taXRfbm90ZXMiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoibWV0YXZpZXcubm90ZXMiLCJkaWdlc3QiOiJzaGEyNTY6Mjk1YmJiZWI3M2YxNGY2YzVjYjc2MWQzN2ExNDhiZWM0MzVhZTQ2OTU0NDYzMGExNTQ4YzU2MzVkYWFmMDQwMSIsIm1hbmlmZXN0Ijoic2hhMjU2OmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoibWV0YXZpZXdfbm90ZXNfdmFsaWRfMSIsImNmbSI6dHJ1ZX0.i34BoMQaQCE2RE2jJMKeevWrdw3GVtVjxDC4W13yFFCAUgdp0V63N3mJzUgxaq0qBT5SuuiP1Hd4TFbH9ORcAw",
+        "input": {
+          "planId": "plan_fixture_notes_1"
+        },
+        "request": {
+          "act": "metaview.notes",
+          "actions": {
+            "metaview.notes": "required"
+          },
+          "audience": "@we-the-rebel-alliance/metaview-plugin",
+          "consumer": "consumer:metaview-fixture",
+          "capability": "metaview.commit_notes",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": true
+        }
+      },
+      {
+        "name": "wrong audience",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL290aGVyLXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6bWV0YXZpZXctZml4dHVyZSIsImNhcGFiaWxpdHkiOiJtZXRhdmlldy5jb21taXRfbm90ZXMiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoibWV0YXZpZXcubm90ZXMiLCJkaWdlc3QiOiJzaGEyNTY6Mjk1YmJiZWI3M2YxNGY2YzVjYjc2MWQzN2ExNDhiZWM0MzVhZTQ2OTU0NDYzMGExNTQ4YzU2MzVkYWFmMDQwMSIsIm1hbmlmZXN0Ijoic2hhMjU2OmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoibWV0YXZpZXdfbm90ZXNfd3JvbmdfYXVkXzEiLCJjZm0iOnRydWV9.eGkGAiNf2I6NNAUun9NZTiz7MUE_S_2VFMX1bZgUWY39kUxMXD5OLs8aF_UHeMuxEGh1wYMKJgLCg_QUdlfDBg",
+        "input": {
+          "planId": "plan_fixture_notes_1"
+        },
+        "request": {
+          "act": "metaview.notes",
+          "actions": {
+            "metaview.notes": "required"
+          },
+          "audience": "@we-the-rebel-alliance/metaview-plugin",
+          "consumer": "consumer:metaview-fixture",
+          "capability": "metaview.commit_notes",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_AUDIENCE_MISMATCH"
+        }
+      },
+      {
+        "name": "replayed",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL21ldGF2aWV3LXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6bWV0YXZpZXctZml4dHVyZSIsImNhcGFiaWxpdHkiOiJtZXRhdmlldy5jb21taXRfbm90ZXMiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoibWV0YXZpZXcubm90ZXMiLCJkaWdlc3QiOiJzaGEyNTY6Mjk1YmJiZWI3M2YxNGY2YzVjYjc2MWQzN2ExNDhiZWM0MzVhZTQ2OTU0NDYzMGExNTQ4YzU2MzVkYWFmMDQwMSIsIm1hbmlmZXN0Ijoic2hhMjU2OmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoibWV0YXZpZXdfbm90ZXNfdmFsaWRfMSIsImNmbSI6dHJ1ZX0.i34BoMQaQCE2RE2jJMKeevWrdw3GVtVjxDC4W13yFFCAUgdp0V63N3mJzUgxaq0qBT5SuuiP1Hd4TFbH9ORcAw",
+        "input": {
+          "planId": "plan_fixture_notes_1"
+        },
+        "request": {
+          "act": "metaview.notes",
+          "actions": {
+            "metaview.notes": "required"
+          },
+          "audience": "@we-the-rebel-alliance/metaview-plugin",
+          "consumer": "consumer:metaview-fixture",
+          "capability": "metaview.commit_notes",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "now": 1800000000
+        },
+        "store": {
+          "used": [
+            "metaview_notes_valid_1"
+          ]
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_REPLAYED"
+        }
+      },
+      {
+        "name": "expired",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL21ldGF2aWV3LXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6bWV0YXZpZXctZml4dHVyZSIsImNhcGFiaWxpdHkiOiJtZXRhdmlldy5jb21taXRfbm90ZXMiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoibWV0YXZpZXcubm90ZXMiLCJkaWdlc3QiOiJzaGEyNTY6Mjk1YmJiZWI3M2YxNGY2YzVjYjc2MWQzN2ExNDhiZWM0MzVhZTQ2OTU0NDYzMGExNTQ4YzU2MzVkYWFmMDQwMSIsIm1hbmlmZXN0Ijoic2hhMjU2OmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJpYXQiOjE3OTk5OTk4ODAsImV4cCI6MTc5OTk5OTk0MCwianRpIjoibWV0YXZpZXdfbm90ZXNfZXhwaXJlZF8xIiwiY2ZtIjp0cnVlfQ.71LdV6e9LgZ_DJC6NZoVRw_DHgukSYpQ7xShGi24eDGK3Bv0TIombSk9AYDMwnxi4YQBEOLBiL0eLuwoPXBbBQ",
+        "input": {
+          "planId": "plan_fixture_notes_1"
+        },
+        "request": {
+          "act": "metaview.notes",
+          "actions": {
+            "metaview.notes": "required"
+          },
+          "audience": "@we-the-rebel-alliance/metaview-plugin",
+          "consumer": "consumer:metaview-fixture",
+          "capability": "metaview.commit_notes",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_EXPIRED"
+        }
+      },
+      {
+        "name": "digest mismatch",
+        "token": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoiaG9zdF8yMDI2XzEyIiwidHlwIjoicGx1Z2luLWNvbnRyYWN0LWFjdCtqd3QifQ.eyJhdWQiOiJAd2UtdGhlLXJlYmVsLWFsbGlhbmNlL21ldGF2aWV3LXBsdWdpbiIsImNvbnN1bWVyIjoiY29uc3VtZXI6bWV0YXZpZXctZml4dHVyZSIsImNhcGFiaWxpdHkiOiJtZXRhdmlldy5jb21taXRfbm90ZXMiLCJhY2NvdW50Ijoid29yayIsInNjb3BlIjp7fSwiYWN0IjoibWV0YXZpZXcubm90ZXMiLCJkaWdlc3QiOiJzaGEyNTY6N2I1NjA5NTdhMzMwMWE1NDlhZGJhN2RiOWRlZjk2M2NkZGEwZDRmNDNlMWQyYmM1YjcyNzEyNGIyMGQ3MTUwNSIsIm1hbmlmZXN0Ijoic2hhMjU2OmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmJiYmIiLCJpYXQiOjE3OTk5OTk5OTUsImV4cCI6MTgwMDAwMDA1NSwianRpIjoibWV0YXZpZXdfbm90ZXNfZGlnZXN0XzEiLCJjZm0iOnRydWV9.Wgfe3grcoBGbBy6WRkruqU2E3VabVqR26cIa-mTvXUVDDVgomXaodC4hlG2WktCfMxjaurVVtjODDURKfEGRCg",
+        "input": {
+          "planId": "plan_fixture_notes_1"
+        },
+        "request": {
+          "act": "metaview.notes",
+          "actions": {
+            "metaview.notes": "required"
+          },
+          "audience": "@we-the-rebel-alliance/metaview-plugin",
+          "consumer": "consumer:metaview-fixture",
+          "capability": "metaview.commit_notes",
+          "account": "work",
+          "scope": {},
+          "manifest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "now": 1800000000
+        },
+        "store": {
+          "used": []
+        },
+        "expect": {
+          "ok": false,
+          "code": "GRANT_DIGEST_MISMATCH"
+        }
+      }
+    ]
+  },
+  "rpc": {
+    "inputs": {
+      "plan_notes": {
+        "conversationId": 9001,
+        "template": "technical_role_debrief"
+      },
+      "plan_snippet": {
+        "conversationId": 9002,
+        "startMs": 40000,
+        "endMs": 65000,
+        "title": "System design trade off",
+        "shareScope": "anyone_in_org"
+      },
+      "plan_report_create": {
+        "name": "Technical debriefs",
+        "description": "Platform interviews",
+        "filters": [
+          {
+            "field_id": "default:start_time",
+            "operation": "after",
+            "value": {
+              "scope": "relative",
+              "value": -2592000
+            }
+          }
+        ]
+      },
+      "plan_ai_field": {
+        "name": "Notice period",
+        "prompt": "Extract the candidate's notice period in weeks.",
+        "valueType": "number"
+      },
+      "plan_sourcing_search": {
+        "message": "Senior platform engineer in Amsterdam, Go and Kubernetes."
+      },
+      "plan_job_post_suggestion": {
+        "jobPostId": "jp-8c1f",
+        "commentId": "cm-3a2b",
+        "action": "accept",
+        "baseVersionId": "pv-3",
+        "baseVersionOperationsCount": 4,
+        "requestId": "resolve-jp-8c1f-cm-3a2b"
+      },
+      "plan_screen_plan": {
+        "screenId": "scr-8c1f",
+        "baseVersion": 2,
+        "roleContext": "A platform engineer who owns reliability."
+      }
     }
   },
   "events": {
-    "emitted": [],
+    "emitted": [
+      "changed"
+    ],
     "status": {
       "name": "metaview",
       "version": "0.0.7",

@@ -9,15 +9,17 @@ this file is silent, they decide.
 
 A connector to Metaview, the recruiting-interview product. Metaview's MCP server holds the credentials and its tools;
 the plugin registers one server per account alias (`metaview`, `metaview-work`, `metaview-personal`), passes the
-vendor's tools through untouched, and adds the contract's three reads: `status`, `probe` and `events_list` for the
-`metaview.conversations` metadata source. The vendor's tools are the only way to read a transcript or make a change.
+vendor's tools through untouched, and adds the contract's reads and its seven typed writes: `status`, `probe`,
+`events_list` for the `metaview.conversations` feed, `conversations_list` for the `metaview.conversations.list` table,
+and a `plan_*` then `commit_*` pair for each action. The vendor's tools are the only way to read a transcript, and each
+commit runs exactly one of them.
 
 ## Names
 
 | Thing | Value |
 |---|---|
 | Plugin id, tool namespace, RPC id | `metaview` |
-| Capability ids | `metaview.conversations` |
+| Capability ids | `metaview.conversations`, `metaview.conversations.list`, and the seven `metaview.*` action ids |
 | Accounts | `mcp`: `metaview` for `default`, `metaview-work` for `work`, `metaview-personal` for `personal` |
 | Permission actions | `metaview.<method>`, on resources `<alias>:<operation>`; a vendor tool is `<server>_<tool>` |
 
@@ -42,7 +44,7 @@ The tests use Node 24's own test runner. `npm run check` needs the built `dist/`
 
 ```
 src/index.ts, src/manifest.ts   Plugin.define, the host gate and the manifest read from package.json
-src/accounts.ts, src/handlers/  one MCP server per alias; one file per method: status, probe, events_list
+src/accounts.ts, src/handlers/  one MCP server per alias; one file per method, and actions.ts for the seven pairs
 src/provider/                   Metaview's two read tools, executed through OpenCode's tool domain
 test/, fixtures/                the fake server, the host tests, the fixture replay and its recording
 skills/, docs/, scripts/        the three skills, the MkDocs site and the bundle and fixture scripts
@@ -57,9 +59,10 @@ skills/, docs/, scripts/        the three skills, the MkDocs site and the bundle
 3. **Classify every method truthfully.** A delete is `delete`, a send is `send`, a share is `share`. If in doubt, choose
    the stricter class. Every one of Metaview's 68 tools is in `methods`, including the pass-through rows; the class is
    what `access` and a person's rule use.
-4. **Writes are the vendor's, not the plugin's.** Do not add a handler for `mcp:*`; do not proxy a vendor tool. The
-   plugin's own methods are reads. If a future read needs a vendor tool, execute it through `ctx.tool` and keep its
-   permission rule. The 68 `mcp:` rows deliberately omit `accounts` (default `none`): a pass-through tool has no
+4. **Every write is one vendor tool, behind a plan.** Do not add a handler for `mcp:*`; do not proxy a vendor tool. A
+   `plan_*` method reads and writes nothing, and a `commit_*` method runs exactly the one vendor tool its action
+   declares, through the provider's `tool`, so the vendor tool's own permission rule still applies. Validate every
+   input strictly in the preview and again in the commit, and never wrap a tool whose row is `effect: "deny"`. The 68 `mcp:` rows deliberately omit `accounts` (default `none`): a pass-through tool has no
    `account` input, `register` does not own its handler, and the access module writes per-alias `<server>_<tool>` rules;
    the alias is chosen by the server prefix.
 5. **`submit_feedback` always asks.** Its method carries `effect: "ask"`, so `rulesFor` narrows every access level to
@@ -82,8 +85,9 @@ skills/, docs/, scripts/        the three skills, the MkDocs site and the bundle
   `register` and the handler.
 - **Reuse the output schemas.** `STATUS_SCHEMA`, `PAGE_SCHEMA` and `PROBE_SCHEMA` come from the contract. Copying those
   shapes into the plugin is drift.
-- **The bus is empty.** The manifest declares no event; `register` gives every call its `call.bus` writer, so do not
-  call `ctx.rpc.register` yourself.
+- **One bus event, and only for a declared source.** A commit emits `changed` for the source its write reaches, and a
+  write that changes neither source (a sourcing search, a job post, a screening plan) emits nothing. `register` gives
+  every call its `call.bus` writer, so do not call `ctx.rpc.register` yourself.
 - **The source is metadata only.** Never add a transcript, summary, email or phone number to an event. Candidate data
   is personal data; a page names people, not their contact details.
 - **The cursor is a total order.** A page resumes strictly after `(occurred_at, external_id)`, so two conversations that

@@ -26,6 +26,8 @@ export interface FakeOptions {
   readonly denyTool?: string
   /** Refuse this tool id as a rejected permission ask. */
   readonly askTool?: string
+  /** Answers a write tool returns instead of the fake's own, by bare tool name. */
+  readonly answers?: FakeAnswers
 }
 
 const REDACTED = "<redacted:personal>"
@@ -220,11 +222,22 @@ function search(conversations: readonly Conversation[], input: Record<string, un
   }
 }
 
-/** The plugin's structural provider host, backed by the fake Metaview server. */
+/** One call the fake server received: the account, the bare tool name and its input. */
+export interface FakeCall {
+  readonly account: string
+  readonly tool: string
+  readonly input: Record<string, unknown>
+}
+
+/** Answers a fake server gives its write tools: the tool's bare name, and the answer it returns. */
+export type FakeAnswers = Readonly<Record<string, unknown>>
+
+/** The plugin's structural provider host, backed by the fake Metaview server. Every call is recorded, in order. */
 export function fakeHost(options: FakeOptions = {}): ProviderHost {
   const accounts = ["work", "personal"] as const
   const state = options.serverState ?? "connected"
   const omit = new Set(options.omit ?? [])
+  const calls: FakeCall[] = []
 
   // A server that is not connected lists no tools, as OpenCode lists an MCP server's tools only once it is connected.
   const tools = state === "connected" ? accounts.flatMap((account) => {
@@ -235,12 +248,15 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
       description: `Fake Metaview ${name}`,
       input: { type: "object" },
       execute: async (input: Record<string, unknown>) => {
+        calls.push({ account, tool: name, input })
         if (options.denyTool === `${server}_${name}`) {
           throw Object.assign(new Error("Permission denied"), { _tag: "Tool.Error", error: { _tag: "Permission.BlockedError" } })
         }
         if (options.askTool === `${server}_${name}`) {
           throw Object.assign(new Error("Permission declined"), { _tag: "Tool.Error", error: { _tag: "Permission.DeclinedError" } })
         }
+        const answers = options.answers ?? {}
+        if (Object.hasOwn(answers, name)) return { output: answers[name] }
         return { output: execute(input) }
       },
     })
@@ -259,6 +275,22 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
               return search(dataset, input)
             }),
           ]),
+      // The seven write tools the plugin's actions commit, each answering what Metaview documents.
+      tool("generate_notes", () => ({ status: "generation_queued" })),
+      tool("create_snippet", (input) => {
+        const id = typeof input["conversation_id"] === "number" ? input["conversation_id"] : 0
+        return {
+          conversation_id: id,
+          snippet: { snippet_id: `snippet-${id}`, start_ms: input["start_ms"], end_ms: input["end_ms"], title: "Example moment" },
+          snippets_tab_url: `https://app.metaview.ai/conversations/${id}/snippets`,
+          share_link: input["share_scope"] === "anyone_with_link" ? { url: `https://app.metaview.ai/snippets/snippet-${id}`, scope: "anyone_with_link" } : null,
+        }
+      }),
+      tool("create_report", (input) => ({ report_id: "rpt-created", name: input["name"] })),
+      tool("create_ai_field", (input) => ({ field_id: "AI:created", chat_id: "chat-created", name: input["name"] })),
+      tool("send_sourcing_message", () => ({ search_id: "search-created", status: "queued" })),
+      tool("resolve_job_post_suggestion", () => ({ resolved: true })),
+      tool("update_screen_plan", () => ({ updated: true })),
     ]
   }) : []
 
@@ -266,6 +298,7 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
     tool: {
       list: async () => tools,
     },
+    calls,
     mcp: {
       list: async () => {
         return {

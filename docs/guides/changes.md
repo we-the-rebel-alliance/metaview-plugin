@@ -1,12 +1,31 @@
 # Writing changes
 
-Metaview's own MCP tools make every change. The plugin writes nothing of its own and keeps no plan: a change is one of
-Metaview's tools, declared in the manifest with its class so access can decide it.
+A change is one of Metaview's own MCP tools, declared in the manifest with its class so access can decide it. The
+plugin adds seven typed writes on top, each a preview then a commit. A preview writes nothing and calls Metaview not at
+all: it answers the exact values the commit would send, whom the change reaches, what changes and the cost. A commit
+takes only the `planId` the preview answered and runs the one Metaview tool its action declares.
+
+| Action | Preview | Commit | Changes |
+|---|---|---|---|
+| `metaview.notes` | `plan_notes` | `commit_notes` | new AI notes for one conversation, keeping the old ones as a version |
+| `metaview.snippet` | `plan_snippet` | `commit_snippet` | one clip of one conversation, with its share scope |
+| `metaview.report` | `plan_report_create` | `commit_report_create` | one saved report and the conversations it covers |
+| `metaview.ai-field` | `plan_ai_field` | `commit_ai_field` | one AI field and the instruction it runs |
+| `metaview.sourcing-search` | `plan_sourcing_search` | `commit_sourcing_search` | a brief to the sourcing agent, new or a refinement |
+| `metaview.job-post-suggestion` | `plan_job_post_suggestion` | `commit_job_post_suggestion` | one suggestion accepted or rejected on a job post |
+| `metaview.screen-plan` | `plan_screen_plan` | `commit_screen_plan` | one screening interview plan, or its context |
+
+The other writes stay the vendor tool's own, with its own permission action. Prefer an action when one covers the
+change: its preview is the sentence a person reads before they say yes.
 
 Load the `metaview-write` skill before any change. It names whom a call reaches, what to do when the person declines, and
 when the agent asks in chat first.
 
 ## What a change reaches
+
+A commit emits `changed` for the source its write reaches: `metaview.conversations` after notes and a snippet, and
+`metaview.conversations.list` after a report and an AI field. A sourcing message, a job post suggestion and a screening
+plan change neither source, so they emit nothing.
 
 | Class | Tools | What it does |
 |---|---|---|

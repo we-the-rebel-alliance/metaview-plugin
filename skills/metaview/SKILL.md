@@ -16,8 +16,8 @@ If Metaview's tools are absent, run `/connect` and choose the account's server, 
 
 ## Accounts
 
-The plugin serves one MCP server per alias. On `probe` and `events_list`, pass `account: "<alias>"` when more than one
-is configured; without it the call is `ACCOUNT_REQUIRED`. `status` takes no account. Metaview's pass-through
+The plugin serves one MCP server per alias. On `probe`, `events_list`, `conversations_list` and every `plan_*` write,
+pass `account: "<alias>"` when more than one is configured; without it the call is `ACCOUNT_REQUIRED`. `status` takes no account. Metaview's pass-through
 tools carry the alias in their server prefix: `metaview_` for the first account, `metaview-work_` for `work`. Use the
 alias the person named, and never mix one account's conversation with another's.
 
@@ -105,6 +105,10 @@ For a collector or an OpenCode timer automation, `tools.metaview.events_list` li
 transcript, a summary, an email or a phone number. Pass the `cursor` a page returned, with the same account and `scope`;
 another account's cursor is `CURSOR_INVALID`. To read what was said, use the Metaview tools above.
 
+For a table rather than a feed, `tools.metaview.conversations_list` reads the latest conversations newest first as the
+contract's `table` output: id, start, candidate, interviewer, whether a transcript exists and a link. It is metadata
+too, capped at fifty rows and 64 KB; `truncated` says when more exist.
+
 ## Elsewhere, sign-in and scripts
 
 `tools.metaview.status` last line is the next step. To sign in, run `/connect` and choose the account's server, then `o`
@@ -113,5 +117,5 @@ or key. Non-hiring meetings belong to another tool. For an upcoming interview, s
 give only that interview's time and title (no attendees or descriptions), and never name other meetings.
 
 A script calls the plugin's own reads over RPC as `POST /api/rpc/metaview/<method>` with `{ sessionID, input }`, under
-that session's agent rules; Metaview's tools are not proxied there, so a script uses them as the agent does. Load
+that session's agent rules. A change is a `plan_*` call, then a `commit_*` call with the `planId` it answered; Metaview's tools are not proxied there, so a script uses them as the agent does. Load
 `metaview-write` before any change (by default changes run, and `access` decides, except `submit_feedback` which always asks first; some reach candidates, so say whom it reaches) or a problem report, and `metaview-candidate-brief` for prep and comparisons.
