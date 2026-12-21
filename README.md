@@ -70,8 +70,8 @@ before a person confirms it.
   session alone, not an MCP server or a client library for other software to import.
 - **Publishes:** a GitHub Release for each `v<version>` tag with the packed plugin tarball (manifest capabilities
   version 1, on plugin-contract v0), its conformance report (plugin-contract v0) and `SHA256SUMS`; nothing to npm.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.10.0, pinned in `package-lock.json` at commit
-  `2b82d278d07186852382fba26b51f974f3529466`; OpenCode's `@opencode/plugin` 2.6.4 host API, pinned exactly in
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta, pinned in `package-lock.json` at commit
+  `06404083bb6a9f201e05c95410afefcbee0ca570`; OpenCode's `@opencode/plugin` 2.6.4 host API, pinned exactly in
   `devDependencies`, with hosts from 2.5.1 to below 2.7.0 accepted and 2.6.4 tested; and Metaview's MCP server at
   `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
@@ -81,7 +81,7 @@ before a person confirms it.
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.10.0/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta/docs/reference/presentation.md).
 The host chooses an available account method and verifies the selected account after approval.
 
 ## Highlights
