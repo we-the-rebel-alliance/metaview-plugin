@@ -26,7 +26,7 @@ npm run check
 | `test/provider.test.ts` | the pages, cursors, scope, probe and refusals |
 | `test/handlers.test.ts` | every handler's answer, checked with the contract's own consumer check |
 | `test/fixture.test.ts` | every recorded conformance answer replays through the handlers without drift |
-| `test/manifest.test.ts` | the package name, the 87-method table by class, the 68 pass-through tools against the recorded tool list, both sources, the seven actions and the handler table |
+| `test/manifest.test.ts` | the package name, the 92-method table by class, the 73 pass-through tools against the recorded tool list, both sources, the seven actions and the handler table |
 | `test/conversations-list.test.ts` | the `conversations-list` table: its rows, its bounds and its refusals |
 | `test/actions.test.ts` | the seven preview and commit pairs, each commit's one vendor tool and parameters, and the plan a commit must read |
 | `test/grants.test.ts` | the recorded action grants: one valid and the four refusals the contract names |

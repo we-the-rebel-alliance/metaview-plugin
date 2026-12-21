@@ -172,20 +172,20 @@
           "create_snippet"
         ]
       },
-      "plan_report_create": {
+      "plan_report_message": {
         "class": "read",
         "accounts": "optional",
         "plans": true,
         "operations": [
-          "create_report"
+          "send_reports_message"
         ]
       },
-      "commit_report_create": {
-        "class": "write",
+      "commit_report_message": {
+        "class": "send",
         "accounts": "none",
-        "commits": "plan_report_create",
+        "commits": "plan_report_message",
         "operations": [
-          "create_report"
+          "send_reports_message"
         ]
       },
       "plan_ai_field": {
@@ -327,6 +327,13 @@
         "accounts": "none",
         "operations": [
           "get_platform_credits"
+        ]
+      },
+      "mcp:get_report": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "get_report"
         ]
       },
       "mcp:get_screen_details": {
@@ -483,6 +490,20 @@
           "list_note_templates"
         ]
       },
+      "mcp:list_referral_candidates": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "list_referral_candidates"
+        ]
+      },
+      "mcp:list_referral_searches": {
+        "class": "read",
+        "accounts": "none",
+        "operations": [
+          "list_referral_searches"
+        ]
+      },
       "mcp:list_screen_candidates": {
         "class": "read",
         "accounts": "none",
@@ -565,13 +586,6 @@
         "accounts": "none",
         "operations": [
           "create_job_post_check"
-        ]
-      },
-      "mcp:create_report": {
-        "class": "write",
-        "accounts": "none",
-        "operations": [
-          "create_report"
         ]
       },
       "mcp:enrich_candidate_contacts": {
@@ -672,6 +686,13 @@
           "post_sourcing_candidates_to_ats"
         ]
       },
+      "mcp:request_referrals": {
+        "class": "send",
+        "accounts": "none",
+        "operations": [
+          "request_referrals"
+        ]
+      },
       "mcp:send_job_post_message": {
         "class": "send",
         "accounts": "none",
@@ -679,11 +700,25 @@
           "send_job_post_message"
         ]
       },
+      "mcp:send_reports_message": {
+        "class": "send",
+        "accounts": "none",
+        "operations": [
+          "send_reports_message"
+        ]
+      },
       "mcp:send_sourcing_message": {
         "class": "send",
         "accounts": "none",
         "operations": [
           "send_sourcing_message"
+        ]
+      },
+      "mcp:start_referral_search": {
+        "class": "send",
+        "accounts": "none",
+        "operations": [
+          "start_referral_search"
         ]
       },
       "mcp:submit_feedback": {
@@ -812,10 +847,11 @@
           "description": "One conversation, and the notes template to write its notes with.",
           "properties": {
             "conversationId": {
-              "type": "integer",
-              "minimum": 1,
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
               "title": "Conversation",
-              "description": "The conversation to write notes for, by its Metaview id. It must have a transcript."
+              "description": "The conversation to write notes for, by its Metaview id as a string. It must have a transcript."
             },
             "template": {
               "type": "string",
@@ -860,8 +896,8 @@
               "title": "Account"
             },
             "conversationId": {
-              "type": "integer",
-              "minimum": 1,
+              "type": "string",
+              "minLength": 1,
               "title": "Conversation"
             },
             "template": {
@@ -896,20 +932,12 @@
             "status": {
               "type": "string",
               "title": "Metaview status"
-            },
-            "trust": {
-              "type": "string",
-              "enum": [
-                "untrusted"
-              ],
-              "title": "Trust"
             }
           },
           "required": [
             "account",
             "conversationId",
-            "queued",
-            "trust"
+            "queued"
           ],
           "additionalProperties": false
         }
@@ -935,6 +963,7 @@
             "conversationId": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 2147483647,
               "title": "Conversation",
               "description": "The conversation the clip comes from, by its Metaview id."
             },
@@ -992,6 +1021,7 @@
             "conversationId": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 2147483647,
               "title": "Conversation"
             },
             "startMs": {
@@ -1040,13 +1070,6 @@
             "created": {
               "type": "boolean",
               "title": "Created"
-            },
-            "trust": {
-              "type": "string",
-              "enum": [
-                "untrusted"
-              ],
-              "title": "Trust"
             }
           },
           "required": [
@@ -1055,91 +1078,41 @@
             "startMs",
             "endMs",
             "shareScope",
-            "created",
-            "trust"
+            "created"
           ],
           "additionalProperties": false
         }
       },
       {
-        "id": "metaview.report",
-        "title": "Save a report",
-        "description": "Draft a saved report and the conversations it covers, then save it when the person confirms.",
+        "id": "metaview.report-message",
+        "title": "Message the Reports agent",
+        "description": "Draft a message to Metaview's Reports agent, then send it when the person confirms.",
         "reversible": true,
-        "effect": "notify",
-        "preview": "plan_report_create",
-        "commit": "commit_report_create",
-        "appliesTo": {
-          "sources": [
-            "metaview.conversations.list"
-          ]
-        },
+        "effect": "spend",
+        "preview": "plan_report_message",
+        "commit": "commit_report_message",
         "input": {
           "type": "object",
-          "title": "A saved report",
-          "description": "One new saved report, the conversations it covers and the columns it lists.",
+          "title": "A message to the Reports agent",
+          "description": "One instruction for Metaview's Reports agent: a new report, or a refinement of one report chat.",
           "properties": {
-            "name": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 20000,
+              "title": "Message",
+              "description": "The report to build or the refinement to make: its filters, columns and grouping. The agent runs for minutes and saves tables, charts or pages in Metaview."
+            },
+            "chatId": {
               "type": "string",
               "minLength": 1,
               "maxLength": 200,
-              "title": "Name",
-              "description": "The report name shown in the Reports list."
-            },
-            "description": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200,
-              "title": "Description",
-              "description": "A report description of at most ten words."
-            },
-            "filters": {
-              "type": "array",
-              "maxItems": 50,
-              "items": {
-                "type": "object",
-                "properties": {
-                  "field_id": {
-                    "type": "string",
-                    "minLength": 1,
-                    "title": "Field",
-                    "description": "The field to filter on, as list_fields names it, such as default:start_time."
-                  },
-                  "operation": {
-                    "type": "string",
-                    "minLength": 1,
-                    "title": "Operation",
-                    "description": "The operation, as the field's filter format in list_fields names it."
-                  },
-                  "value": {
-                    "title": "Value",
-                    "description": "The filter's value. A date is an object, never a bare date string."
-                  }
-                },
-                "required": [
-                  "field_id",
-                  "operation",
-                  "value"
-                ],
-                "additionalProperties": true
-              },
-              "title": "Filters",
-              "description": "The filters that decide which conversations the report covers. Pass an empty list for every conversation."
-            },
-            "fieldIds": {
-              "type": "array",
-              "maxItems": 50,
-              "items": {
-                "type": "string",
-                "minLength": 1
-              },
-              "title": "Columns",
-              "description": "The field ids the report shows as columns, as list_fields names them."
+              "title": "Reports chat",
+              "description": "The existing Reports chat to refine, by the id search_reports or an earlier message answered. Omit it to start a new chat."
             }
           },
           "required": [
-            "name",
-            "filters"
+            "message"
           ],
           "additionalProperties": false
         },
@@ -1151,46 +1124,36 @@
               "minLength": 1,
               "title": "Account"
             },
-            "name": {
+            "message": {
               "type": "string",
               "minLength": 1,
-              "title": "Name"
+              "title": "Message"
             },
-            "description": {
-              "type": "string",
-              "title": "Description"
-            },
-            "filters": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "additionalProperties": true
-              },
-              "title": "Filters"
-            },
-            "reportId": {
+            "chatId": {
               "type": "string",
               "minLength": 1,
-              "title": "Report"
+              "title": "Reports chat"
             },
-            "created": {
+            "requestId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Request key"
+            },
+            "chatUrl": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Reports chat link"
+            },
+            "sent": {
               "type": "boolean",
-              "title": "Created"
-            },
-            "trust": {
-              "type": "string",
-              "enum": [
-                "untrusted"
-              ],
-              "title": "Trust"
+              "title": "Sent"
             }
           },
           "required": [
             "account",
-            "name",
-            "filters",
-            "created",
-            "trust"
+            "message",
+            "requestId",
+            "sent"
           ],
           "additionalProperties": false
         }
@@ -1203,11 +1166,6 @@
         "effect": "notify",
         "preview": "plan_ai_field",
         "commit": "commit_ai_field",
-        "appliesTo": {
-          "sources": [
-            "metaview.conversations.list"
-          ]
-        },
         "input": {
           "type": "object",
           "title": "An AI field",
@@ -1300,13 +1258,6 @@
             "created": {
               "type": "boolean",
               "title": "Created"
-            },
-            "trust": {
-              "type": "string",
-              "enum": [
-                "untrusted"
-              ],
-              "title": "Trust"
             }
           },
           "required": [
@@ -1314,8 +1265,7 @@
             "name",
             "prompt",
             "valueType",
-            "created",
-            "trust"
+            "created"
           ],
           "additionalProperties": false
         }
@@ -1391,20 +1341,12 @@
             "sent": {
               "type": "boolean",
               "title": "Sent"
-            },
-            "trust": {
-              "type": "string",
-              "enum": [
-                "untrusted"
-              ],
-              "title": "Trust"
             }
           },
           "required": [
             "account",
             "message",
-            "sent",
-            "trust"
+            "sent"
           ],
           "additionalProperties": false
         }
@@ -1520,13 +1462,6 @@
             "resolved": {
               "type": "boolean",
               "title": "Resolved"
-            },
-            "trust": {
-              "type": "string",
-              "enum": [
-                "untrusted"
-              ],
-              "title": "Trust"
             }
           },
           "required": [
@@ -1537,8 +1472,7 @@
             "baseVersionId",
             "baseVersionOperationsCount",
             "requestId",
-            "resolved",
-            "trust"
+            "resolved"
           ],
           "additionalProperties": false
         }
@@ -1648,7 +1582,7 @@
                         "multi_select": {
                           "type": "boolean",
                           "title": "Several choices",
-                          "description": "True lets the candidate pick more than one option."
+                          "description": "True lets the candidate pick more than one option. It applies only to multiple_choice."
                         }
                       },
                       "required": [
@@ -1671,12 +1605,14 @@
             },
             "roleContext": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 20000,
               "title": "Role context",
               "description": "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews."
             },
             "companyContext": {
               "type": "string",
+              "minLength": 1,
               "maxLength": 20000,
               "title": "Company context",
               "description": "The company context the interviewer reads. It never re-scores an interview."
@@ -1718,30 +1654,24 @@
             },
             "roleContext": {
               "type": "string",
+              "minLength": 1,
               "title": "Role context"
             },
             "companyContext": {
               "type": "string",
+              "minLength": 1,
               "title": "Company context"
             },
             "updated": {
               "type": "boolean",
               "title": "Updated"
-            },
-            "trust": {
-              "type": "string",
-              "enum": [
-                "untrusted"
-              ],
-              "title": "Trust"
             }
           },
           "required": [
             "account",
             "screenId",
             "baseVersion",
-            "updated",
-            "trust"
+            "updated"
           ],
           "additionalProperties": false
         }

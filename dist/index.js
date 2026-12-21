@@ -23805,10 +23805,21 @@ function timeOf(row) {
   if (entry === void 0) return void 0;
   const raw = entry["value"] ?? entry["label"];
   const value = plain7(raw) ? raw["value"] : raw;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return void 0;
-  const time3 = Date.parse(value);
-  return Number.isFinite(time3) ? time3 : void 0;
+  if (typeof value === "number") return Number.isFinite(value) && Math.abs(value) <= MAX_TIME_MS ? value : void 0;
+  if (typeof value !== "string") return void 0;
+  const iso = ISO_TIMESTAMP.exec(value.trim());
+  if (iso === null) return void 0;
+  const [, year, month, day, hour, minute, second] = iso;
+  if (!realDay(Number(year), Number(month), Number(day), Number(hour), Number(minute), Number(second))) return void 0;
+  const time3 = Date.parse(value.trim());
+  return Number.isFinite(time3) && Math.abs(time3) <= MAX_TIME_MS ? time3 : void 0;
+}
+var MAX_TIME_MS = 864e13;
+var ISO_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+function realDay(year, month, day, hour, minute, second) {
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return false;
+  const held = new Date(Date.UTC(year, month - 1, day));
+  return held.getUTCFullYear() === year && held.getUTCMonth() === month - 1 && held.getUTCDate() === day;
 }
 function slug(value) {
   return value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 200) || "unknown";
@@ -23821,16 +23832,22 @@ function personActor(entry, role) {
   const id = value !== void 0 ? `metaview:contact:${slug(value)}` : `metaview:person:${slug(name)}`;
   return { role, id, name };
 }
+var MAX_URL_CHARS = 2048;
 function appUrl(value) {
   const raw = text3(value);
   if (raw === void 0) return void 0;
   try {
     const url2 = new URL(raw);
     if (url2.protocol !== "https:" || url2.hostname !== "app.metaview.ai" || url2.username !== "" || url2.password !== "") return void 0;
-    return `${url2.origin}${url2.pathname}`;
+    if (url2.port !== "") return void 0;
+    const link = `${url2.origin}${url2.pathname}`;
+    return link.length <= MAX_URL_CHARS ? link : void 0;
   } catch {
     return void 0;
   }
+}
+function holdsSecret2(values) {
+  return values.some((value) => value !== void 0 && secretKinds(value).length > 0);
 }
 function conversationEvent(row, account, owner) {
   const external = text3(row["id"]);
@@ -23973,6 +23990,7 @@ function tableRow(row) {
   const interviewer = fieldRows(row, "default:interviewer").map((entry) => text3(entry["label"]) ?? text3(entry["value"])).find((name) => name !== void 0);
   const recorded = flag(row["has_transcript"]);
   const url2 = appUrl(row["url"]);
+  if (holdsSecret2([id, candidate, interviewer, url2])) return void 0;
   return {
     id: cell(id),
     start: time3 === void 0 ? null : new Date(time3).toISOString(),
@@ -24016,7 +24034,7 @@ function createProvider(host2, options) {
       }
       const hasMore = plain7(answer) && answer["has_more"] === true;
       const asOf = new Date(now).toISOString();
-      const limit = options.maxBytes ?? MAX_PAGE_BYTES;
+      const limit = options.listMaxBytes ?? options.maxBytes ?? MAX_PAGE_BYTES;
       const snapshot = (count2) => ({
         account,
         data: { columns: TABLE_COLUMNS, rows: listed.slice(0, count2), truncated: hasMore || count2 < listed.length },
@@ -24258,13 +24276,13 @@ function accountsHandler(runtime) {
 }
 
 // src/handlers/actions.ts
+import { createHash as createHash6 } from "node:crypto";
 var CONVERSATIONS = SOURCE_ID2;
-var CONVERSATIONS_LIST = LIST_SOURCE_ID;
 var MAX_CHANGES = 20;
 var MAX_CHANGE_CHARS = 500;
 var MAX_REACHES = 20;
-var MAX_FILTERS = 50;
 var MAX_CLIP_MS = 3e5;
+var MAX_CONVERSATION_ID = 2147483647;
 var plain8 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var text4 = (value) => typeof value === "string" && value.trim() !== "" ? value.trim() : void 0;
 var integer2 = (value) => typeof value === "number" && Number.isSafeInteger(value) ? value : void 0;
@@ -24289,23 +24307,31 @@ function storedPlan(call, method) {
   }
   return output;
 }
+function changeLine(line) {
+  const held = line.trim();
+  return held.length <= MAX_CHANGE_CHARS ? held : `${held.slice(0, MAX_CHANGE_CHARS - 3)}...`;
+}
 function planAnswer2(method, output, changes, reaches, cost2) {
-  if (changes.length === 0 || changes.length > MAX_CHANGES) {
-    throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names ${changes.length} changes, and the contract allows 1 to ${MAX_CHANGES}`, "Report it to the plugin's maintainers."));
+  const lines = changes.map(changeLine);
+  if (lines.length === 0 || lines.length > MAX_CHANGES) {
+    throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names ${lines.length} changes, and the contract allows 1 to ${MAX_CHANGES}`, "Report it to the plugin's maintainers."));
   }
-  for (const change of changes) {
-    if (change.trim() === "" || change.length > MAX_CHANGE_CHARS) {
-      throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names a change of ${change.length} characters, over ${MAX_CHANGE_CHARS}`, "Report it to the plugin's maintainers."));
-    }
+  for (const line of lines) {
+    if (line === "") throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names an empty change`, "Report it to the plugin's maintainers."));
   }
-  return {
+  const answer = {
     method,
     output,
     ...reaches.length === 0 ? {} : { reaches: reaches.slice(0, MAX_REACHES).map((id) => ({ id })) },
-    changes,
+    changes: lines,
     cost: cost2,
     trust: "untrusted"
   };
+  const size = Buffer.byteLength(JSON.stringify(answer));
+  if (size >= PLAN_MAX_BYTES) {
+    invalid(`the plan is ${size} bytes of JSON, at or over the contract's ${PLAN_MAX_BYTES}-byte limit`, "Shorten the text the plan carries, then plan the change again.");
+  }
+  return answer;
 }
 function idIn(answer, keys) {
   if (!plain8(answer)) return void 0;
@@ -24322,24 +24348,6 @@ function statusIn(answer) {
   if (!plain8(answer)) return void 0;
   const data = plain8(answer["data"]) ? answer["data"] : {};
   return text4(answer["status"]) ?? text4(data["status"]);
-}
-function filtersOf(value) {
-  if (!Array.isArray(value) || value.length > MAX_FILTERS) return void 0;
-  const filters = [];
-  for (const entry of value) {
-    if (!plain8(entry)) return void 0;
-    const field = text4(entry["field_id"]);
-    const operation = text4(entry["operation"]);
-    if (field === void 0 || operation === void 0 || !Object.hasOwn(entry, "value")) return void 0;
-    const held = entry["value"];
-    if (held === void 0 || typeof held === "function" || typeof held === "symbol" || typeof held === "bigint") return void 0;
-    filters.push({ field_id: field, operation, value: held });
-  }
-  return filters;
-}
-function describeFilter(filter) {
-  const value = typeof filter.value === "string" ? filter.value : JSON.stringify(filter.value) ?? "";
-  return `${filter.field_id} ${filter.operation} ${value.length > 60 ? `${value.slice(0, 60)}\u2026` : value}`.trim();
 }
 function quote(value, room) {
   return value.length <= room ? value : `${value.slice(0, Math.max(1, room - 1))}\u2026`;
@@ -24364,14 +24372,13 @@ var COMMIT_NOTES = {
   type: "object",
   properties: {
     account: { type: "string", minLength: 1, title: "Account" },
-    conversationId: { type: "integer", minimum: 1, title: "Conversation" },
+    conversationId: { type: "string", minLength: 1, title: "Conversation" },
     template: { type: "string", enum: [...NOTE_TEMPLATES], title: "Template" },
     templateDefinitionId: { type: "string", minLength: 1, title: "Custom template" },
     queued: { type: "boolean", title: "Queued" },
-    status: { type: "string", title: "Metaview status" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" }
+    status: { type: "string", title: "Metaview status" }
   },
-  required: ["account", "conversationId", "queued", "trust"],
+  required: ["account", "conversationId", "queued"],
   additionalProperties: false
 };
 var NOTES_INPUT = {
@@ -24380,10 +24387,11 @@ var NOTES_INPUT = {
   description: "One conversation, and the notes template to write its notes with.",
   properties: {
     conversationId: {
-      type: "integer",
-      minimum: 1,
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
       title: "Conversation",
-      description: "The conversation to write notes for, by its Metaview id. It must have a transcript."
+      description: "The conversation to write notes for, by its Metaview id as a string. It must have a transcript."
     },
     template: {
       type: "string",
@@ -24403,13 +24411,16 @@ var NOTES_INPUT = {
   additionalProperties: false
 };
 function notesValues(input, next) {
-  const conversationId = integer2(input["conversationId"]);
-  if (conversationId === void 0 || conversationId < 1) invalid("the notes name no conversation id, or one that is not a whole number", next);
+  const conversationId = text4(input["conversationId"]);
+  if (conversationId === void 0 || conversationId.length > 200) {
+    invalid("the notes name no conversation id, or one over 200 characters", next);
+  }
   const template = text4(input["template"]);
   const definition = text4(input["templateDefinitionId"]);
   if (template !== void 0 && !NOTE_TEMPLATES.includes(template)) {
     invalid(`the notes name the template ${template}, which Metaview does not offer`, next);
   }
+  if (definition !== void 0 && definition.length > 200) invalid("the custom notes template id is over 200 characters", next);
   if (template === "custom_definition" && definition === void 0) invalid("the notes name the custom_definition template and no custom template", next);
   if (template !== "custom_definition" && definition !== void 0) {
     invalid("the notes name a custom template beside another template, and Metaview takes one or the other", next);
@@ -24420,7 +24431,7 @@ function createPlanNotesHandler() {
   return {
     description: "Preview writing new AI notes for one Metaview conversation, with a template or the one Metaview picks; nothing is written. Generation runs in about thirty seconds and preserves the earlier notes as a version. It answers the planId commit_notes commits.",
     input: NOTES_INPUT,
-    output: COMMIT_NOTES,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = notesValues(input, "Pass conversationId, and template or templateDefinitionId, as the action's schema describes.");
       return planAnswer2(
@@ -24430,8 +24441,7 @@ function createPlanNotesHandler() {
           conversationId: values.conversationId,
           ...values.template === void 0 ? {} : { template: values.template },
           ...values.templateDefinitionId === void 0 ? {} : { templateDefinitionId: values.templateDefinitionId },
-          queued: true,
-          trust: "untrusted"
+          queued: true
         },
         [
           `Write new AI notes for conversation ${values.conversationId}${values.template === void 0 ? " with the template Metaview picks" : ` with the ${values.template} template`}.`,
@@ -24447,7 +24457,12 @@ function createCommitNotesHandler(parts) {
   return {
     description: "Commit a plan_notes: write the notes it previewed with generate_notes, as the account's own Metaview user. It takes only the planId plan_notes answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_NOTES,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_NOTES, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_notes");
       const values = revalidated(() => notesValues(output, "Plan the notes again, then commit the new planId."));
@@ -24465,12 +24480,14 @@ function createCommitNotesHandler(parts) {
       const status = statusIn(answer);
       await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "notes" });
       return {
-        account: call.account,
-        conversationId: values.conversationId,
-        ...values.template === void 0 ? {} : { template: values.template },
-        ...values.templateDefinitionId === void 0 ? {} : { templateDefinitionId: values.templateDefinitionId },
-        queued: true,
-        ...status === void 0 ? {} : { status },
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          ...values.template === void 0 ? {} : { template: values.template },
+          ...values.templateDefinitionId === void 0 ? {} : { templateDefinitionId: values.templateDefinitionId },
+          queued: true,
+          ...status === void 0 ? {} : { status }
+        },
         trust: "untrusted"
       };
     }
@@ -24481,7 +24498,7 @@ var COMMIT_SNIPPET = {
   type: "object",
   properties: {
     account: { type: "string", minLength: 1, title: "Account" },
-    conversationId: { type: "integer", minimum: 1, title: "Conversation" },
+    conversationId: { type: "integer", minimum: 1, maximum: MAX_CONVERSATION_ID, title: "Conversation" },
     startMs: { type: "integer", minimum: 0, title: "Start" },
     endMs: { type: "integer", minimum: 1, title: "End" },
     title: { type: "string", minLength: 1, title: "Title" },
@@ -24490,10 +24507,9 @@ var COMMIT_SNIPPET = {
     snippetId: { type: "string", minLength: 1, title: "Snippet" },
     shareUrl: { type: "string", minLength: 1, title: "Share link" },
     snippetsTabUrl: { type: "string", minLength: 1, title: "Snippets tab" },
-    created: { type: "boolean", title: "Created" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" }
+    created: { type: "boolean", title: "Created" }
   },
-  required: ["account", "conversationId", "startMs", "endMs", "shareScope", "created", "trust"],
+  required: ["account", "conversationId", "startMs", "endMs", "shareScope", "created"],
   additionalProperties: false
 };
 var SNIPPET_INPUT = {
@@ -24501,7 +24517,13 @@ var SNIPPET_INPUT = {
   title: "A snippet of one conversation",
   description: "One clip of one conversation and the word on who can open its share link.",
   properties: {
-    conversationId: { type: "integer", minimum: 1, title: "Conversation", description: "The conversation the clip comes from, by its Metaview id." },
+    conversationId: {
+      type: "integer",
+      minimum: 1,
+      maximum: MAX_CONVERSATION_ID,
+      title: "Conversation",
+      description: "The conversation the clip comes from, by its Metaview id."
+    },
     startMs: { type: "integer", minimum: 0, title: "Start", description: "Where the clip starts, in milliseconds from the start of the conversation." },
     endMs: { type: "integer", minimum: 1, title: "End", description: "Where the clip ends, in milliseconds. The clip is at most five minutes." },
     title: { type: "string", minLength: 1, maxLength: 120, title: "Title", description: "A short title, at most seven words. Omit it and Metaview writes one, more slowly." },
@@ -24521,6 +24543,7 @@ function snippetValues(input, next) {
   const startMs = integer2(input["startMs"]);
   const endMs = integer2(input["endMs"]);
   if (conversationId === void 0 || conversationId < 1) invalid("the snippet names no conversation id, or one that is not a whole number", next);
+  if (conversationId > MAX_CONVERSATION_ID) invalid(`the snippet names conversation ${conversationId}, over Metaview's largest of ${MAX_CONVERSATION_ID}`, next);
   if (startMs === void 0 || startMs < 0) invalid("the snippet names no start, or one before the conversation", next);
   if (endMs === void 0 || endMs <= startMs) invalid("the snippet's end is not after its start", next);
   if (endMs - startMs > MAX_CLIP_MS) invalid(`the snippet covers ${endMs - startMs} milliseconds, and Metaview takes at most ${MAX_CLIP_MS}`, next);
@@ -24543,7 +24566,7 @@ function createPlanSnippetHandler() {
   return {
     description: "Preview saving one clip of one Metaview conversation as a snippet, with its title, its note and who can open its share link; nothing is saved. It answers the planId commit_snippet commits.",
     input: SNIPPET_INPUT,
-    output: COMMIT_SNIPPET,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = snippetValues(input, "Pass conversationId, startMs and endMs, as the action's schema describes.");
       const from = (values.startMs / 1e3).toFixed(1);
@@ -24558,8 +24581,7 @@ function createPlanSnippetHandler() {
           ...values.title === void 0 ? {} : { title: values.title },
           ...values.note === void 0 ? {} : { note: values.note },
           shareScope: values.shareScope,
-          created: true,
-          trust: "untrusted"
+          created: true
         },
         [
           `Save the clip from ${from} s to ${to} s of conversation ${values.conversationId} as a snippet${values.title === void 0 ? "" : ` titled "${quote(values.title, 120)}"`}.`,
@@ -24575,7 +24597,12 @@ function createCommitSnippetHandler(parts) {
   return {
     description: "Commit a plan_snippet: save the clip it previewed with create_snippet, as the account's own Metaview user. It takes only the planId plan_snippet answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_SNIPPET,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SNIPPET, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_snippet");
       const values = revalidated(() => snippetValues(output, "Plan the snippet again, then commit the new planId."));
@@ -24600,151 +24627,135 @@ function createCommitSnippetHandler(parts) {
       const tab = text4(plain8(answer) ? answer["snippets_tab_url"] : void 0);
       await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "snippet" });
       return {
-        account: call.account,
-        conversationId: values.conversationId,
-        startMs: values.startMs,
-        endMs: values.endMs,
-        ...values.title === void 0 ? {} : { title: values.title },
-        ...values.note === void 0 ? {} : { note: values.note },
-        shareScope: values.shareScope,
-        ...snippetId === void 0 ? {} : { snippetId },
-        ...shareUrl === void 0 ? {} : { shareUrl },
-        ...tab === void 0 ? {} : { snippetsTabUrl: tab },
-        created: true,
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          startMs: values.startMs,
+          endMs: values.endMs,
+          ...values.title === void 0 ? {} : { title: values.title },
+          ...values.note === void 0 ? {} : { note: values.note },
+          shareScope: values.shareScope,
+          ...snippetId === void 0 ? {} : { snippetId },
+          ...shareUrl === void 0 ? {} : { shareUrl },
+          ...tab === void 0 ? {} : { snippetsTabUrl: tab },
+          created: true
+        },
         trust: "untrusted"
       };
     }
   };
 }
-var COMMIT_REPORT = {
+var MAX_REPORT_MESSAGE_CHARS = 2e4;
+var COMMIT_REPORT_MESSAGE = {
   type: "object",
   properties: {
     account: { type: "string", minLength: 1, title: "Account" },
-    name: { type: "string", minLength: 1, title: "Name" },
-    description: { type: "string", title: "Description" },
-    filters: { type: "array", items: { type: "object", additionalProperties: true }, title: "Filters" },
-    reportId: { type: "string", minLength: 1, title: "Report" },
-    created: { type: "boolean", title: "Created" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" }
+    message: { type: "string", minLength: 1, title: "Message" },
+    chatId: { type: "string", minLength: 1, title: "Reports chat" },
+    requestId: { type: "string", minLength: 1, title: "Request key" },
+    chatUrl: { type: "string", minLength: 1, title: "Reports chat link" },
+    sent: { type: "boolean", title: "Sent" }
   },
-  required: ["account", "name", "filters", "created", "trust"],
+  required: ["account", "message", "requestId", "sent"],
   additionalProperties: false
 };
-var REPORT_INPUT = {
+var REPORT_MESSAGE_INPUT = {
   type: "object",
-  title: "A saved report",
-  description: "One new saved report, the conversations it covers and the columns it lists.",
+  title: "A message to the Reports agent",
+  description: "One instruction for Metaview's Reports agent: a new report, or a refinement of one report chat.",
   properties: {
-    name: { type: "string", minLength: 1, maxLength: 200, title: "Name", description: "The report name shown in the Reports list." },
-    description: { type: "string", minLength: 1, maxLength: 200, title: "Description", description: "A report description of at most ten words." },
-    filters: {
-      type: "array",
-      maxItems: MAX_FILTERS,
-      items: {
-        type: "object",
-        properties: {
-          field_id: { type: "string", minLength: 1, title: "Field", description: "The field to filter on, as list_fields names it, such as default:start_time." },
-          operation: { type: "string", minLength: 1, title: "Operation", description: "The operation, as the field's filter format in list_fields names it." },
-          value: { title: "Value", description: "The filter's value. A date is an object, never a bare date string." }
-        },
-        required: ["field_id", "operation", "value"],
-        additionalProperties: true
-      },
-      title: "Filters",
-      description: "The filters that decide which conversations the report covers. Pass an empty list for every conversation."
+    message: {
+      type: "string",
+      minLength: 1,
+      maxLength: MAX_REPORT_MESSAGE_CHARS,
+      title: "Message",
+      description: "The report to build or the refinement to make: its filters, columns and grouping. The agent runs for minutes and saves tables, charts or pages in Metaview."
     },
-    fieldIds: {
-      type: "array",
-      maxItems: 50,
-      items: { type: "string", minLength: 1 },
-      title: "Columns",
-      description: "The field ids the report shows as columns, as list_fields names them."
+    chatId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Reports chat",
+      description: "The existing Reports chat to refine, by the id search_reports or an earlier message answered. Omit it to start a new chat."
     }
   },
-  required: ["name", "filters"],
+  required: ["message"],
   additionalProperties: false
 };
-function reportValues(input, next) {
-  const name = text4(input["name"]);
-  if (name === void 0) invalid("the report has no name", next);
-  if (name.length > 200) invalid("the report's name is over 200 characters", next);
-  const description = text4(input["description"]);
-  if (description !== void 0 && (description.length > 200 || description.split(/\s+/).length > 10)) {
-    invalid("the report's description is over ten words or 200 characters, and Metaview takes ten words", next);
-  }
-  const filters = filtersOf(input["filters"]);
-  if (filters === void 0) invalid("the report's filters are not a list of field, operation and value objects, or the list is over fifty", next);
-  const named = input["fieldIds"];
-  const fieldIds = Array.isArray(named) ? named.map((entry) => text4(entry)) : void 0;
-  if (named !== void 0 && (fieldIds === void 0 || fieldIds.some((entry) => entry === void 0) || fieldIds.length > 50)) {
-    invalid("the report's columns are not a list of up to fifty non-empty field ids", next);
-  }
-  return {
-    name,
-    ...description === void 0 ? {} : { description },
-    filters,
-    ...fieldIds === void 0 || fieldIds.some((entry) => entry === void 0) ? {} : { fieldIds }
-  };
+function reportMessageValues(input, next) {
+  const message2 = text4(input["message"]);
+  if (message2 === void 0) invalid("the Reports message is empty", next);
+  if (message2.length > MAX_REPORT_MESSAGE_CHARS) invalid(`the Reports message is over ${MAX_REPORT_MESSAGE_CHARS} characters`, next);
+  const chatId = text4(input["chatId"]);
+  if (chatId !== void 0 && chatId.length > 200) invalid("the Reports chat id is over 200 characters", next);
+  return { message: message2, ...chatId === void 0 ? {} : { chatId } };
 }
-function createPlanReportHandler() {
+function requestIdOf(values) {
+  const digest = createHash6("sha256").update(`${values.chatId ?? "new"}\0${values.message}`).digest("hex");
+  return `metaview-${digest.slice(0, 32)}`;
+}
+function createPlanReportMessageHandler() {
   return {
-    description: "Preview saving one new report in Metaview, with the filters that decide its conversations and the columns it lists; nothing is saved. It answers the planId commit_report_create commits.",
-    input: REPORT_INPUT,
-    output: COMMIT_REPORT,
+    description: "Preview one message to Metaview's Reports agent, which builds or refines saved tables, charts and pages; nothing is sent. It answers the planId commit_report_message commits.",
+    input: REPORT_MESSAGE_INPUT,
+    output: PLAN_OUTPUT,
     async run(input, call) {
-      const values = reportValues(input, "Pass name and filters, as the action's schema describes.");
-      const coverage = values.filters.length === 0 ? "every conversation the workspace can see" : values.filters.slice(0, 3).map(describeFilter).join("; ");
+      const values = reportMessageValues(input, "Pass message, and chatId to refine an existing chat, as the action's schema describes.");
       return planAnswer2(
-        "commit_report_create",
+        "commit_report_message",
         {
           account: call.account,
-          name: values.name,
-          ...values.description === void 0 ? {} : { description: values.description },
-          filters: values.filters,
-          ...values.fieldIds === void 0 ? {} : { fieldIds: values.fieldIds },
-          created: true,
-          trust: "untrusted"
+          message: values.message,
+          ...values.chatId === void 0 ? {} : { chatId: values.chatId },
+          requestId: requestIdOf(values),
+          sent: true
         },
         [
-          `Save the report "${quote(values.name, 120)}" over ${coverage}${values.filters.length > 3 ? `; ${values.filters.length - 3} more filters` : ""}.`,
-          "Every workspace member who can see reports sees the new report, and a conversation source may be scoped to it."
+          values.chatId === void 0 ? `Start a Reports chat with the request "${quote(values.message, 240)}".` : `Send Reports chat ${values.chatId} the request "${quote(values.message, 240)}".`,
+          "The agent runs for minutes and saves tables, charts and pages in Metaview, where every workspace member who can see reports reads them. It reaches no candidate by itself."
         ],
         [],
-        "Saving a report is free; Metaview's own limits apply."
+        "A Reports message spends the workspace's plan or credits while the agent works."
       );
     }
   };
 }
-function createCommitReportHandler(parts) {
+function createCommitReportMessageHandler(parts) {
   return {
-    description: "Commit a plan_report_create: save the report it previewed with create_report, as the account's own Metaview user. It takes only the planId plan_report_create answered.",
+    description: "Commit a plan_report_message: send the message it previewed with send_reports_message, as the account's own Metaview user. It takes only the planId plan_report_message answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_REPORT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_REPORT_MESSAGE, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
     async run(_input, call) {
-      const output = storedPlan(call, "commit_report_create");
-      const values = revalidated(() => reportValues(output, "Plan the report again, then commit the new planId."));
+      const output = storedPlan(call, "commit_report_message");
+      const values = revalidated(() => reportMessageValues(output, "Plan the message again, then commit the new planId."));
+      const requestId = text4(output["requestId"]) ?? requestIdOf(values);
       const answer = await parts.provider.tool(
         call.account,
-        "create_report",
+        "send_reports_message",
         {
-          name: values.name,
-          filters: values.filters,
-          ...values.description === void 0 ? {} : { description: values.description },
-          ...values.fieldIds === void 0 ? {} : { field_ids: values.fieldIds },
-          rationale: "Save one report for the workspace because the signed-in user asked for it."
+          message: values.message,
+          ...values.chatId === void 0 ? {} : { chat_id: values.chatId },
+          request_id: requestId,
+          rationale: "Send one message to the Reports agent because the signed-in user asked for that report."
         },
         call
       );
-      const reportId = idIn(answer, ["report_id", "id"]);
-      await call.bus.emit("changed", { capability: CONVERSATIONS_LIST, account: call.account, reason: "report" });
+      const chatId = values.chatId ?? idIn(answer, ["chat_id"]);
+      const chatUrl = idIn(answer, ["url"]);
       return {
-        account: call.account,
-        name: values.name,
-        ...values.description === void 0 ? {} : { description: values.description },
-        filters: values.filters,
-        ...values.fieldIds === void 0 ? {} : { fieldIds: values.fieldIds },
-        ...reportId === void 0 ? {} : { reportId },
-        created: true,
+        output: {
+          account: call.account,
+          message: values.message,
+          ...chatId === void 0 ? {} : { chatId },
+          requestId,
+          ...chatUrl === void 0 ? {} : { chatUrl },
+          sent: true
+        },
         trust: "untrusted"
       };
     }
@@ -24760,10 +24771,9 @@ var COMMIT_AI_FIELD = {
     valueType: { type: "string", enum: [...VALUE_TYPES], title: "Value type" },
     chatId: { type: "string", minLength: 1, title: "Reports chat" },
     fieldId: { type: "string", minLength: 1, title: "AI field" },
-    created: { type: "boolean", title: "Created" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" }
+    created: { type: "boolean", title: "Created" }
   },
-  required: ["account", "name", "prompt", "valueType", "created", "trust"],
+  required: ["account", "name", "prompt", "valueType", "created"],
   additionalProperties: false
 };
 var AI_FIELD_INPUT = {
@@ -24809,7 +24819,7 @@ function createPlanAiFieldHandler() {
   return {
     description: "Preview creating one AI field in Metaview, with the instruction it runs on every conversation and the type of value it answers; nothing is created. It answers the planId commit_ai_field commits.",
     input: AI_FIELD_INPUT,
-    output: COMMIT_AI_FIELD,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = fieldValues(input, "Pass name, prompt and valueType, as the action's schema describes.");
       return planAnswer2(
@@ -24820,8 +24830,7 @@ function createPlanAiFieldHandler() {
           prompt: values.prompt,
           valueType: values.valueType,
           ...values.chatId === void 0 ? {} : { chatId: values.chatId },
-          created: true,
-          trust: "untrusted"
+          created: true
         },
         [
           `Create the AI field "${quote(values.name, 120)}" of type ${values.valueType} over ${values.chatId === void 0 ? "a new report named after the field" : `report ${values.chatId}`}.`,
@@ -24838,7 +24847,12 @@ function createCommitAiFieldHandler(parts) {
   return {
     description: "Commit a plan_ai_field: create the field it previewed with create_ai_field, as the account's own Metaview user. It takes only the planId plan_ai_field answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_AI_FIELD,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_AI_FIELD, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_ai_field");
       const values = revalidated(() => fieldValues(output, "Plan the AI field again, then commit the new planId."));
@@ -24856,15 +24870,16 @@ function createCommitAiFieldHandler(parts) {
       );
       const fieldId = idIn(answer, ["field_id", "id"]);
       const chatId = idIn(answer, ["chat_id"]);
-      await call.bus.emit("changed", { capability: CONVERSATIONS_LIST, account: call.account, reason: "field" });
       return {
-        account: call.account,
-        name: values.name,
-        prompt: values.prompt,
-        valueType: values.valueType,
-        ...values.chatId !== void 0 ? { chatId: values.chatId } : chatId === void 0 ? {} : { chatId },
-        ...fieldId === void 0 ? {} : { fieldId },
-        created: true,
+        output: {
+          account: call.account,
+          name: values.name,
+          prompt: values.prompt,
+          valueType: values.valueType,
+          ...values.chatId !== void 0 ? { chatId: values.chatId } : chatId === void 0 ? {} : { chatId },
+          ...fieldId === void 0 ? {} : { fieldId },
+          created: true
+        },
         trust: "untrusted"
       };
     }
@@ -24878,10 +24893,9 @@ var COMMIT_SOURCING = {
     message: { type: "string", minLength: 1, title: "Brief" },
     searchId: { type: "string", minLength: 1, title: "Search" },
     type: { type: "string", enum: [...SEARCH_TYPES], title: "Search type" },
-    sent: { type: "boolean", title: "Sent" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" }
+    sent: { type: "boolean", title: "Sent" }
   },
-  required: ["account", "message", "sent", "trust"],
+  required: ["account", "message", "sent"],
   additionalProperties: false
 };
 var SOURCING_INPUT = {
@@ -24922,7 +24936,7 @@ function createPlanSourcingHandler() {
   return {
     description: "Preview one message to Metaview's sourcing agent: a new search brief, or a refinement of one existing search; nothing is sent. It answers the planId commit_sourcing_search commits.",
     input: SOURCING_INPUT,
-    output: COMMIT_SOURCING,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = sourcingValues(input, "Pass message, and searchId or type when they apply, as the action's schema describes.");
       const where = values.searchId === void 0 ? `Start a new ${values.type ?? "agent"} search` : `Refine sourcing search ${values.searchId}`;
@@ -24933,8 +24947,7 @@ function createPlanSourcingHandler() {
           message: values.message,
           ...values.searchId === void 0 ? {} : { searchId: values.searchId },
           ...values.type === void 0 ? {} : { type: values.type },
-          sent: true,
-          trust: "untrusted"
+          sent: true
         },
         [
           `${where} with the brief "${quote(values.message, 300)}".`,
@@ -24950,7 +24963,12 @@ function createCommitSourcingHandler(parts) {
   return {
     description: "Commit a plan_sourcing_search: send the brief it previewed with send_sourcing_message, as the account's own Metaview user. It takes only the planId plan_sourcing_search answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_SOURCING,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SOURCING, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_sourcing_search");
       const values = revalidated(() => sourcingValues(output, "Plan the search again, then commit the new planId."));
@@ -24967,11 +24985,13 @@ function createCommitSourcingHandler(parts) {
       );
       const searchId = idIn(answer, ["search_id"]);
       return {
-        account: call.account,
-        message: values.message,
-        ...values.searchId !== void 0 ? { searchId: values.searchId } : searchId === void 0 ? {} : { searchId },
-        ...values.type === void 0 ? {} : { type: values.type },
-        sent: true,
+        output: {
+          account: call.account,
+          message: values.message,
+          ...values.searchId !== void 0 ? { searchId: values.searchId } : searchId === void 0 ? {} : { searchId },
+          ...values.type === void 0 ? {} : { type: values.type },
+          sent: true
+        },
         trust: "untrusted"
       };
     }
@@ -24988,10 +25008,9 @@ var COMMIT_JOB_POST = {
     baseVersionId: { type: "string", minLength: 1, title: "Base version" },
     baseVersionOperationsCount: { type: "integer", minimum: 0, title: "Base version operations" },
     requestId: { type: "string", minLength: 1, title: "Request key" },
-    resolved: { type: "boolean", title: "Resolved" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" }
+    resolved: { type: "boolean", title: "Resolved" }
   },
-  required: ["account", "jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId", "resolved", "trust"],
+  required: ["account", "jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId", "resolved"],
   additionalProperties: false
 };
 var JOB_POST_INPUT = {
@@ -25047,12 +25066,12 @@ function createPlanJobPostSuggestionHandler() {
   return {
     description: "Preview accepting or rejecting one suggestion on one Metaview job post, against the version it was made on; nothing is resolved. It answers the planId commit_job_post_suggestion commits.",
     input: JOB_POST_INPUT,
-    output: COMMIT_JOB_POST,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = jobPostValues(input, "Pass jobPostId, commentId, action, baseVersionId, baseVersionOperationsCount and requestId, as the action's schema describes.");
       return planAnswer2(
         "commit_job_post_suggestion",
-        { account: call.account, ...values, resolved: true, trust: "untrusted" },
+        { account: call.account, ...values, resolved: true },
         [
           `${values.action === "accept" ? "Accept" : "Reject"} suggestion ${values.commentId} on job post ${values.jobPostId}, against version ${values.baseVersionId}.`,
           values.action === "accept" ? "The shared post text changes for every member who can see it, and the thread's earlier suggestions are superseded." : "The suggestion is dismissed and the post text stays as it is."
@@ -25067,7 +25086,12 @@ function createCommitJobPostSuggestionHandler(parts) {
   return {
     description: "Commit a plan_job_post_suggestion: accept or reject the suggestion it previewed with resolve_job_post_suggestion, as the account's own Metaview user. It takes only the planId plan_job_post_suggestion answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_JOB_POST,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_JOB_POST, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_job_post_suggestion");
       const values = revalidated(() => jobPostValues(output, "Plan the suggestion again, then commit the new planId."));
@@ -25085,7 +25109,7 @@ function createCommitJobPostSuggestionHandler(parts) {
         },
         call
       );
-      return { account: call.account, ...values, resolved: true, trust: "untrusted" };
+      return { output: { account: call.account, ...values, resolved: true }, trust: "untrusted" };
     }
   };
 }
@@ -25098,12 +25122,11 @@ var COMMIT_SCREEN_PLAN = {
     screenId: { type: "string", minLength: 1, title: "Screen" },
     baseVersion: { type: ["integer", "null"], title: "Base version" },
     sections: { type: "array", items: { type: "object", additionalProperties: true }, title: "Sections" },
-    roleContext: { type: "string", title: "Role context" },
-    companyContext: { type: "string", title: "Company context" },
-    updated: { type: "boolean", title: "Updated" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" }
+    roleContext: { type: "string", minLength: 1, title: "Role context" },
+    companyContext: { type: "string", minLength: 1, title: "Company context" },
+    updated: { type: "boolean", title: "Updated" }
   },
-  required: ["account", "screenId", "baseVersion", "updated", "trust"],
+  required: ["account", "screenId", "baseVersion", "updated"],
   additionalProperties: false
 };
 var SCREEN_PLAN_INPUT = {
@@ -25137,7 +25160,7 @@ var SCREEN_PLAN_INPUT = {
                 kind: { type: "string", enum: [...QUESTION_KINDS], title: "Kind", description: "How the question is asked. options and multi_select apply only to multiple_choice." },
                 output_type: { type: "string", enum: [...OUTPUT_TYPES], title: "Output type", description: "How the answer is scored. Omit it and the question keeps its current type." },
                 options: { type: "array", maxItems: 20, items: { type: "string", minLength: 1 }, title: "Options", description: "The choices, for a multiple_choice question." },
-                multi_select: { type: "boolean", title: "Several choices", description: "True lets the candidate pick more than one option." }
+                multi_select: { type: "boolean", title: "Several choices", description: "True lets the candidate pick more than one option. It applies only to multiple_choice." }
               },
               required: ["question_id", "prompt"],
               additionalProperties: true
@@ -25151,12 +25174,39 @@ var SCREEN_PLAN_INPUT = {
       title: "Sections",
       description: "The complete plan, section by section. It replaces the current plan wholesale, so a section you leave out is deleted."
     },
-    roleContext: { type: "string", maxLength: 2e4, title: "Role context", description: "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews." },
-    companyContext: { type: "string", maxLength: 2e4, title: "Company context", description: "The company context the interviewer reads. It never re-scores an interview." }
+    roleContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 2e4,
+      title: "Role context",
+      description: "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews."
+    },
+    companyContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 2e4,
+      title: "Company context",
+      description: "The company context the interviewer reads. It never re-scores an interview."
+    }
   },
   required: ["screenId", "baseVersion"],
   additionalProperties: false
 };
+function kindOf(question, next) {
+  const held = question["kind"];
+  if (held === void 0) return void 0;
+  if (typeof held !== "string" || !QUESTION_KINDS.includes(held)) {
+    invalid(`a question's kind is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next);
+  }
+  return held;
+}
+function outputTypeOf(question, next) {
+  const held = question["output_type"];
+  if (held === void 0) return;
+  if (typeof held !== "string" || !OUTPUT_TYPES.includes(held)) {
+    invalid(`a question's output type is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next);
+  }
+}
 function sectionsOf(value, next) {
   if (!Array.isArray(value) || value.length === 0 || value.length > 100) return void 0;
   const sections = [];
@@ -25168,17 +25218,19 @@ function sectionsOf(value, next) {
       if (!Array.isArray(questions) || questions.length > 100) return void 0;
       for (const question of questions) {
         if (!plain8(question) || text4(question["question_id"]) === void 0 || text4(question["prompt"]) === void 0) return void 0;
-        const kind = text4(question["kind"]);
-        if (kind !== void 0 && !QUESTION_KINDS.includes(kind)) invalid(`a question's kind is ${kind}, which Metaview does not offer`, next);
-        const outputType = text4(question["output_type"]);
-        if (outputType !== void 0 && !OUTPUT_TYPES.includes(outputType)) {
-          invalid(`a question's output type is ${outputType}, which Metaview does not offer`, next);
-        }
+        const kind = kindOf(question, next);
+        outputTypeOf(question, next);
         const options = question["options"];
         if (options !== void 0) {
           const named = Array.isArray(options) ? options.map((option) => text4(option)) : void 0;
           if (named === void 0 || named.some((option) => option === void 0) || named.length > 20) invalid("a question's options are not a list of up to twenty non-empty strings", next);
-          if (named.length > 0 && kind !== "multiple_choice") invalid("a question carries options and does not name itself multiple_choice", next);
+          if (named.length === 0) invalid("a question carries no options at all, and an empty list says nothing", next);
+          if (kind !== "multiple_choice") invalid("a question carries options and does not name itself multiple_choice", next);
+        }
+        const multiSelect = question["multi_select"];
+        if (multiSelect !== void 0) {
+          if (typeof multiSelect !== "boolean") invalid("a question's multi_select is not true or false", next);
+          if (kind !== "multiple_choice") invalid("a question carries multi_select and does not name itself multiple_choice", next);
         }
       }
     }
@@ -25215,7 +25267,7 @@ function createPlanScreenPlanHandler() {
   return {
     description: "Preview replacing the interview plan of one Metaview screen, or its role and company context, against the active version the reader saw; nothing changes. It answers the planId commit_screen_plan commits.",
     input: SCREEN_PLAN_INPUT,
-    output: COMMIT_SCREEN_PLAN,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = screenPlanValues(input, "Pass screenId, baseVersion, and sections or a context, as the action's schema describes.");
       const questions = (values.sections ?? []).reduce((count, section) => count + (Array.isArray(section["questions"]) ? section["questions"].length : 0), 0);
@@ -25235,8 +25287,7 @@ function createPlanScreenPlanHandler() {
           ...values.sections === void 0 ? {} : { sections: values.sections },
           ...values.roleContext === void 0 ? {} : { roleContext: values.roleContext },
           ...values.companyContext === void 0 ? {} : { companyContext: values.companyContext },
-          updated: true,
-          trust: "untrusted"
+          updated: true
         },
         changes,
         [],
@@ -25249,7 +25300,12 @@ function createCommitScreenPlanHandler(parts) {
   return {
     description: "Commit a plan_screen_plan: replace the plan it previewed with update_screen_plan, as the account's own Metaview user. It takes only the planId plan_screen_plan answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_SCREEN_PLAN,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SCREEN_PLAN, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_screen_plan");
       const values = revalidated(() => screenPlanValues(output, "Plan the update again, then commit the new planId."));
@@ -25267,13 +25323,15 @@ function createCommitScreenPlanHandler(parts) {
         call
       );
       return {
-        account: call.account,
-        screenId: values.screenId,
-        baseVersion: values.baseVersion,
-        ...values.sections === void 0 ? {} : { sections: values.sections },
-        ...values.roleContext === void 0 ? {} : { roleContext: values.roleContext },
-        ...values.companyContext === void 0 ? {} : { companyContext: values.companyContext },
-        updated: true,
+        output: {
+          account: call.account,
+          screenId: values.screenId,
+          baseVersion: values.baseVersion,
+          ...values.sections === void 0 ? {} : { sections: values.sections },
+          ...values.roleContext === void 0 ? {} : { roleContext: values.roleContext },
+          ...values.companyContext === void 0 ? {} : { companyContext: values.companyContext },
+          updated: true
+        },
         trust: "untrusted"
       };
     }
@@ -25450,8 +25508,8 @@ function handlersFor(runtime) {
     commit_notes: createCommitNotesHandler(parts),
     plan_snippet: createPlanSnippetHandler(),
     commit_snippet: createCommitSnippetHandler(parts),
-    plan_report_create: createPlanReportHandler(),
-    commit_report_create: createCommitReportHandler(parts),
+    plan_report_message: createPlanReportMessageHandler(),
+    commit_report_message: createCommitReportMessageHandler(parts),
     plan_ai_field: createPlanAiFieldHandler(),
     commit_ai_field: createCommitAiFieldHandler(parts),
     plan_sourcing_search: createPlanSourcingHandler(),
@@ -25545,6 +25603,10 @@ var src_default = Plugin.define({
     if (!plan.ok) throw new Error(`OPTIONS_INVALID: ${plan.problems.join("; ")}. Next step: fix the plugin's accounts option.`);
     const conversations = findSource(manifest, SOURCE_ID2);
     if (conversations === void 0) throw new Error(`OPTIONS_INVALID: the manifest declares no ${SOURCE_ID2} source. Next step: add the conversations source to capabilities.sources.`);
+    const conversationsList = findSource(manifest, LIST_SOURCE_ID);
+    if (conversationsList === void 0) {
+      throw new Error(`OPTIONS_INVALID: the manifest declares no ${LIST_SOURCE_ID} source. Next step: add the conversations table to capabilities.sources.`);
+    }
     const accounts = await registerMcpAccounts(context, manifest, options);
     const skills = readSkills();
     const skillRegistration = await registerSkills(context, skills);
@@ -25554,7 +25616,12 @@ var src_default = Plugin.define({
       hostVersion: context.app.version,
       accounts: plan.value.accounts,
       problems: [...accounts.problems],
-      provider: createProvider({ tool: context.tool, mcp: context.mcp }, { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations) }),
+      // Each read is held to its own source's maxBytes: the feed and the table declare different limits, so the
+      // provider is given both rather than the feed's, which would let a 64 KB table answer 256 KB.
+      provider: createProvider(
+        { tool: context.tool, mcp: context.mcp },
+        { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations), listMaxBytes: maxBytesOf(conversationsList) }
+      ),
       accountDetails: (alias) => accountDetailsFor(context, manifest.plugin.name, alias),
       clock: Date.now
     });

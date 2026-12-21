@@ -3,14 +3,26 @@
 ## Unreleased
 
 - **A conversations table.** `metaview.conversations.list` is a private, free `table` snapshot over the same two
-  Metaview reads, newest first: id, start, candidate, interviewer, transcript and link, at most fifty rows and 64 KB,
-  with `truncated` when either bound left more behind.
-- **Seven typed writes.** `metaview.notes`, `metaview.snippet`, `metaview.report`, `metaview.ai-field`,
+  Metaview reads, newest first: id, start, candidate, interviewer, transcript and link, at most fifty rows and its own
+  64 KB (separate from the feed's 256 KB), with `truncated` when either bound left more behind. A row holding a secret
+  in an id, a name or a link path is dropped before any cell is cut, a link with a port or an over-long path answers
+  `null` and is never truncated, and a start that is not a full ISO timestamp with a zone and a real calendar day
+  answers `null`.
+- **Seven typed writes.** `metaview.notes`, `metaview.snippet`, `metaview.report-message`, `metaview.ai-field`,
   `metaview.sourcing-search`, `metaview.job-post-suggestion` and `metaview.screen-plan` each preview a change and then
   commit the plan it answered, running the one Metaview tool the action declares. Every parameter is validated in the
-  preview and again in the commit, against Metaview's own names.
-- **One bus event.** A commit emits `changed` for the source its write reaches, and a write that changes neither source
-  emits nothing.
+  preview and again in the commit, against Metaview's own names. A commit answers the contract's `{ output, trust }`
+  envelope, every change sentence is clamped to 500 characters, and a plan whose JSON would reach the contract's 64 KB
+  limit is refused as `INPUT_INVALID` before it is stored.
+- **The live tool list, 73 tools.** The pass-through rows follow Metaview's live catalogue: `create_report` is gone, and
+  `get_report`, `send_reports_message`, `list_referral_candidates`, `list_referral_searches`, `request_referrals` and
+  `start_referral_search` are declared with their truthful classes. A saved report is now one message to the Reports
+  agent: `plan_report_message`, then `commit_report_message` with `send_reports_message`.
+- **Live parameter shapes.** `generate_notes` takes `conversation_id` as a string, and `create_snippet` bounds its
+  integer `conversation_id` at `2147483647`, as the live tools document.
+- **One bus event.** A commit emits `changed` only for the source its write reaches: `metaview.conversations` after
+  notes and a snippet. A Reports message, an AI field, a sourcing message, a job post suggestion and a screening plan
+  change neither declared source and emit nothing.
 - **`submit_feedback` stays the vendor's own tool.** It keeps its `effect: "ask"`, and no action or commit names it.
 
 ## 0.0.7 (2026-12-20)

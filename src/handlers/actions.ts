@@ -4,7 +4,7 @@
  * Every pair has the same shape. The preview validates the input, writes nothing and calls Metaview not at all; it
  * answers exactly the values the commit would send, the account, whom it reaches and what changes, and the `planId`
  * the commit takes. The commit reads the stored plan, refuses one whose account or values are not the ones this plugin
- * produced, runs the one Metaview MCP tool the pair declares, and emits `changed` for the source the write reaches.
+ * produced, runs the one Metaview MCP tool the pair declares, and answers `{ output, trust }` as §8 does.
  *
  * The commit's account is the plan's own, resolved by the register from the plan it stored, so a plan made for one
  * alias can never be committed under another. `submit_feedback` is deliberately absent: its manifest row is `ask`, and
@@ -14,21 +14,21 @@
  * therefore validates its own input strictly, in the preview and again in the commit, and sends only the parameter
  * names Metaview's own tools document.
  */
-import { COMMIT_INPUT, type MethodCall, type MethodHandler, refusal, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
-import { LIST_SOURCE_ID, SOURCE_ID, type Provider } from "../provider/client.ts"
+import { createHash } from "node:crypto"
+import { COMMIT_INPUT, type MethodCall, type MethodHandler, PLAN_MAX_BYTES, PLAN_OUTPUT, refusal, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
+import { SOURCE_ID, type Provider } from "../provider/client.ts"
 
-/** The two capabilities a write may nudge: the conversations feed and the conversations table. */
+/** The one capability a write may nudge: the conversations feed. */
 const CONVERSATIONS = SOURCE_ID
-const CONVERSATIONS_LIST = LIST_SOURCE_ID
 
 /** The contract's own bounds, kept explicit: each is a check this file makes before a plan is stored. */
 const MAX_CHANGES = 20
 const MAX_CHANGE_CHARS = 500
 const MAX_REACHES = 20
-/** The most filter objects one Metaview call takes, so a preview cannot promise a call the vendor refuses. */
-const MAX_FILTERS = 50
 /** The most milliseconds one snippet may cover: five minutes. */
 const MAX_CLIP_MS = 300_000
+/** The largest conversation id Metaview's own schema takes for a snippet. */
+const MAX_CONVERSATION_ID = 2_147_483_647
 
 const plain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 const text = (value: unknown): string | undefined => (typeof value === "string" && value.trim() !== "" ? value.trim() : undefined)
@@ -64,24 +64,39 @@ function storedPlan(call: MethodCall, method: string): Record<string, unknown> {
   return output
 }
 
+/**
+ * One change sentence, clamped to the contract's 500-character bound. A person's own text can be longer than that
+ * bound, so it is cut here rather than refused: the preview stays readable and the plan stays inside §8.
+ */
+function changeLine(line: string): string {
+  const held = line.trim()
+  return held.length <= MAX_CHANGE_CHARS ? held : `${held.slice(0, MAX_CHANGE_CHARS - 3)}...`
+}
+
 /** The plan a preview answers, with its fields checked against the contract's own bounds before they are stored. */
 function planAnswer(method: string, output: Record<string, unknown>, changes: readonly string[], reaches: readonly string[], cost: string): Record<string, unknown> {
-  if (changes.length === 0 || changes.length > MAX_CHANGES) {
-    throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names ${changes.length} changes, and the contract allows 1 to ${MAX_CHANGES}`, "Report it to the plugin's maintainers."))
+  const lines = changes.map(changeLine)
+  if (lines.length === 0 || lines.length > MAX_CHANGES) {
+    throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names ${lines.length} changes, and the contract allows 1 to ${MAX_CHANGES}`, "Report it to the plugin's maintainers."))
   }
-  for (const change of changes) {
-    if (change.trim() === "" || change.length > MAX_CHANGE_CHARS) {
-      throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names a change of ${change.length} characters, over ${MAX_CHANGE_CHARS}`, "Report it to the plugin's maintainers."))
-    }
+  for (const line of lines) {
+    if (line === "") throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names an empty change`, "Report it to the plugin's maintainers."))
   }
-  return {
+  const answer: Record<string, unknown> = {
     method,
     output,
     ...(reaches.length === 0 ? {} : { reaches: reaches.slice(0, MAX_REACHES).map((id) => ({ id })) }),
-    changes,
+    changes: lines,
     cost,
     trust: "untrusted" as const,
   }
+  // The register stores the plan as JSON under one byte limit, and a person's text is multi-byte: a plan that would
+  // not fit is refused here, as the input problem it is, rather than stored and refused at commit time.
+  const size = Buffer.byteLength(JSON.stringify(answer))
+  if (size >= PLAN_MAX_BYTES) {
+    invalid(`the plan is ${size} bytes of JSON, at or over the contract's ${PLAN_MAX_BYTES}-byte limit`, "Shorten the text the plan carries, then plan the change again.")
+  }
+  return answer
 }
 
 /** The one id a tool answer reports, when it names one. */
@@ -107,35 +122,6 @@ function statusIn(answer: unknown): string | undefined {
 /** What a write handler needs: the provider. The register owns the account and the plan. */
 export interface ActionParts {
   readonly provider: Provider
-}
-
-/** One filter object, exactly as Metaview's `search_conversations` documents it: a field, an operation and a value. */
-interface Filter {
-  readonly field_id: string
-  readonly operation: string
-  readonly value: unknown
-}
-
-/** The filters an input names, each checked: a non-empty field and operation, and a value that can be sent. */
-function filtersOf(value: unknown): Filter[] | undefined {
-  if (!Array.isArray(value) || value.length > MAX_FILTERS) return undefined
-  const filters: Filter[] = []
-  for (const entry of value) {
-    if (!plain(entry)) return undefined
-    const field = text(entry["field_id"])
-    const operation = text(entry["operation"])
-    if (field === undefined || operation === undefined || !Object.hasOwn(entry, "value")) return undefined
-    const held = entry["value"]
-    if (held === undefined || typeof held === "function" || typeof held === "symbol" || typeof held === "bigint") return undefined
-    filters.push({ field_id: field, operation, value: held })
-  }
-  return filters
-}
-
-/** A filter as one readable line, for the preview's changes. Never its whole value, which may be long. */
-function describeFilter(filter: Filter): string {
-  const value = typeof filter.value === "string" ? filter.value : (JSON.stringify(filter.value) ?? "")
-  return `${filter.field_id} ${filter.operation} ${value.length > 60 ? `${value.slice(0, 60)}…` : value}`.trim()
 }
 
 /** A person's own text, cut so that a change stays inside its bound. */
@@ -168,14 +154,13 @@ const COMMIT_NOTES = {
   type: "object",
   properties: {
     account: { type: "string", minLength: 1, title: "Account" },
-    conversationId: { type: "integer", minimum: 1, title: "Conversation" },
+    conversationId: { type: "string", minLength: 1, title: "Conversation" },
     template: { type: "string", enum: [...NOTE_TEMPLATES], title: "Template" },
     templateDefinitionId: { type: "string", minLength: 1, title: "Custom template" },
     queued: { type: "boolean", title: "Queued" },
     status: { type: "string", title: "Metaview status" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" },
   },
-  required: ["account", "conversationId", "queued", "trust"],
+  required: ["account", "conversationId", "queued"],
   additionalProperties: false,
 } as const
 
@@ -185,10 +170,11 @@ const NOTES_INPUT = {
   description: "One conversation, and the notes template to write its notes with.",
   properties: {
     conversationId: {
-      type: "integer",
-      minimum: 1,
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
       title: "Conversation",
-      description: "The conversation to write notes for, by its Metaview id. It must have a transcript.",
+      description: "The conversation to write notes for, by its Metaview id as a string. It must have a transcript.",
     },
     template: {
       type: "string",
@@ -209,20 +195,23 @@ const NOTES_INPUT = {
 } as const
 
 interface NotesValues {
-  readonly conversationId: number
+  readonly conversationId: string
   readonly template?: string
   readonly templateDefinitionId?: string
 }
 
 /** The values a notes plan and its commit both accept, validated the same way in both. */
 function notesValues(input: Record<string, unknown>, next: string): NotesValues {
-  const conversationId = integer(input["conversationId"])
-  if (conversationId === undefined || conversationId < 1) invalid("the notes name no conversation id, or one that is not a whole number", next)
+  const conversationId = text(input["conversationId"])
+  if (conversationId === undefined || conversationId.length > 200) {
+    invalid("the notes name no conversation id, or one over 200 characters", next)
+  }
   const template = text(input["template"])
   const definition = text(input["templateDefinitionId"])
   if (template !== undefined && !(NOTE_TEMPLATES as readonly string[]).includes(template)) {
     invalid(`the notes name the template ${template}, which Metaview does not offer`, next)
   }
+  if (definition !== undefined && definition.length > 200) invalid("the custom notes template id is over 200 characters", next)
   if (template === "custom_definition" && definition === undefined) invalid("the notes name the custom_definition template and no custom template", next)
   if (template !== "custom_definition" && definition !== undefined) {
     invalid("the notes name a custom template beside another template, and Metaview takes one or the other", next)
@@ -237,7 +226,7 @@ export function createPlanNotesHandler(): MethodHandler {
       "Preview writing new AI notes for one Metaview conversation, with a template or the one Metaview picks; nothing is written. " +
       "Generation runs in about thirty seconds and preserves the earlier notes as a version. It answers the planId commit_notes commits.",
     input: NOTES_INPUT,
-    output: COMMIT_NOTES,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = notesValues(input, "Pass conversationId, and template or templateDefinitionId, as the action's schema describes.")
       return planAnswer(
@@ -248,7 +237,6 @@ export function createPlanNotesHandler(): MethodHandler {
           ...(values.template === undefined ? {} : { template: values.template }),
           ...(values.templateDefinitionId === undefined ? {} : { templateDefinitionId: values.templateDefinitionId }),
           queued: true,
-          trust: "untrusted" as const,
         },
         [
           `Write new AI notes for conversation ${values.conversationId}${values.template === undefined ? " with the template Metaview picks" : ` with the ${values.template} template`}.`,
@@ -266,7 +254,12 @@ export function createCommitNotesHandler(parts: ActionParts): MethodHandler {
   return {
     description: "Commit a plan_notes: write the notes it previewed with generate_notes, as the account's own Metaview user. It takes only the planId plan_notes answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_NOTES,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_NOTES, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_notes")
       const values = revalidated(() => notesValues(output, "Plan the notes again, then commit the new planId."))
@@ -284,12 +277,14 @@ export function createCommitNotesHandler(parts: ActionParts): MethodHandler {
       const status = statusIn(answer)
       await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "notes" })
       return {
-        account: call.account,
-        conversationId: values.conversationId,
-        ...(values.template === undefined ? {} : { template: values.template }),
-        ...(values.templateDefinitionId === undefined ? {} : { templateDefinitionId: values.templateDefinitionId }),
-        queued: true,
-        ...(status === undefined ? {} : { status }),
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          ...(values.template === undefined ? {} : { template: values.template }),
+          ...(values.templateDefinitionId === undefined ? {} : { templateDefinitionId: values.templateDefinitionId }),
+          queued: true,
+          ...(status === undefined ? {} : { status }),
+        },
         trust: "untrusted" as const,
       }
     },
@@ -306,7 +301,7 @@ const COMMIT_SNIPPET = {
   type: "object",
   properties: {
     account: { type: "string", minLength: 1, title: "Account" },
-    conversationId: { type: "integer", minimum: 1, title: "Conversation" },
+    conversationId: { type: "integer", minimum: 1, maximum: MAX_CONVERSATION_ID, title: "Conversation" },
     startMs: { type: "integer", minimum: 0, title: "Start" },
     endMs: { type: "integer", minimum: 1, title: "End" },
     title: { type: "string", minLength: 1, title: "Title" },
@@ -316,9 +311,8 @@ const COMMIT_SNIPPET = {
     shareUrl: { type: "string", minLength: 1, title: "Share link" },
     snippetsTabUrl: { type: "string", minLength: 1, title: "Snippets tab" },
     created: { type: "boolean", title: "Created" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" },
   },
-  required: ["account", "conversationId", "startMs", "endMs", "shareScope", "created", "trust"],
+  required: ["account", "conversationId", "startMs", "endMs", "shareScope", "created"],
   additionalProperties: false,
 } as const
 
@@ -327,7 +321,13 @@ const SNIPPET_INPUT = {
   title: "A snippet of one conversation",
   description: "One clip of one conversation and the word on who can open its share link.",
   properties: {
-    conversationId: { type: "integer", minimum: 1, title: "Conversation", description: "The conversation the clip comes from, by its Metaview id." },
+    conversationId: {
+      type: "integer",
+      minimum: 1,
+      maximum: MAX_CONVERSATION_ID,
+      title: "Conversation",
+      description: "The conversation the clip comes from, by its Metaview id.",
+    },
     startMs: { type: "integer", minimum: 0, title: "Start", description: "Where the clip starts, in milliseconds from the start of the conversation." },
     endMs: { type: "integer", minimum: 1, title: "End", description: "Where the clip ends, in milliseconds. The clip is at most five minutes." },
     title: { type: "string", minLength: 1, maxLength: 120, title: "Title", description: "A short title, at most seven words. Omit it and Metaview writes one, more slowly." },
@@ -358,6 +358,7 @@ function snippetValues(input: Record<string, unknown>, next: string): SnippetVal
   const startMs = integer(input["startMs"])
   const endMs = integer(input["endMs"])
   if (conversationId === undefined || conversationId < 1) invalid("the snippet names no conversation id, or one that is not a whole number", next)
+  if (conversationId > MAX_CONVERSATION_ID) invalid(`the snippet names conversation ${conversationId}, over Metaview's largest of ${MAX_CONVERSATION_ID}`, next)
   if (startMs === undefined || startMs < 0) invalid("the snippet names no start, or one before the conversation", next)
   if (endMs === undefined || endMs <= startMs) invalid("the snippet's end is not after its start", next)
   if (endMs - startMs > MAX_CLIP_MS) invalid(`the snippet covers ${endMs - startMs} milliseconds, and Metaview takes at most ${MAX_CLIP_MS}`, next)
@@ -384,7 +385,7 @@ export function createPlanSnippetHandler(): MethodHandler {
       "Preview saving one clip of one Metaview conversation as a snippet, with its title, its note and who can open its share link; nothing is saved. " +
       "It answers the planId commit_snippet commits.",
     input: SNIPPET_INPUT,
-    output: COMMIT_SNIPPET,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = snippetValues(input, "Pass conversationId, startMs and endMs, as the action's schema describes.")
       const from = (values.startMs / 1000).toFixed(1)
@@ -400,7 +401,6 @@ export function createPlanSnippetHandler(): MethodHandler {
           ...(values.note === undefined ? {} : { note: values.note }),
           shareScope: values.shareScope,
           created: true,
-          trust: "untrusted" as const,
         },
         [
           `Save the clip from ${from} s to ${to} s of conversation ${values.conversationId} as a snippet${values.title === undefined ? "" : ` titled "${quote(values.title, 120)}"`}.`,
@@ -420,7 +420,12 @@ export function createCommitSnippetHandler(parts: ActionParts): MethodHandler {
   return {
     description: "Commit a plan_snippet: save the clip it previewed with create_snippet, as the account's own Metaview user. It takes only the planId plan_snippet answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_SNIPPET,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SNIPPET, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_snippet")
       const values = revalidated(() => snippetValues(output, "Plan the snippet again, then commit the new planId."))
@@ -445,17 +450,19 @@ export function createCommitSnippetHandler(parts: ActionParts): MethodHandler {
       const tab = text(plain(answer) ? answer["snippets_tab_url"] : undefined)
       await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "snippet" })
       return {
-        account: call.account,
-        conversationId: values.conversationId,
-        startMs: values.startMs,
-        endMs: values.endMs,
-        ...(values.title === undefined ? {} : { title: values.title }),
-        ...(values.note === undefined ? {} : { note: values.note }),
-        shareScope: values.shareScope,
-        ...(snippetId === undefined ? {} : { snippetId }),
-        ...(shareUrl === undefined ? {} : { shareUrl }),
-        ...(tab === undefined ? {} : { snippetsTabUrl: tab }),
-        created: true,
+        output: {
+          account: call.account,
+          conversationId: values.conversationId,
+          startMs: values.startMs,
+          endMs: values.endMs,
+          ...(values.title === undefined ? {} : { title: values.title }),
+          ...(values.note === undefined ? {} : { note: values.note }),
+          shareScope: values.shareScope,
+          ...(snippetId === undefined ? {} : { snippetId }),
+          ...(shareUrl === undefined ? {} : { shareUrl }),
+          ...(tab === undefined ? {} : { snippetsTabUrl: tab }),
+          created: true,
+        },
         trust: "untrusted" as const,
       }
     },
@@ -463,155 +470,144 @@ export function createCommitSnippetHandler(parts: ActionParts): MethodHandler {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// A saved report
+// A message to the Reports agent
 // ---------------------------------------------------------------------------------------------------------------
 
-const COMMIT_REPORT = {
+/** The most characters one Reports message takes, as the live tool documents it. */
+const MAX_REPORT_MESSAGE_CHARS = 20_000
+
+const COMMIT_REPORT_MESSAGE = {
   type: "object",
   properties: {
     account: { type: "string", minLength: 1, title: "Account" },
-    name: { type: "string", minLength: 1, title: "Name" },
-    description: { type: "string", title: "Description" },
-    filters: { type: "array", items: { type: "object", additionalProperties: true }, title: "Filters" },
-    reportId: { type: "string", minLength: 1, title: "Report" },
-    created: { type: "boolean", title: "Created" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" },
+    message: { type: "string", minLength: 1, title: "Message" },
+    chatId: { type: "string", minLength: 1, title: "Reports chat" },
+    requestId: { type: "string", minLength: 1, title: "Request key" },
+    chatUrl: { type: "string", minLength: 1, title: "Reports chat link" },
+    sent: { type: "boolean", title: "Sent" },
   },
-  required: ["account", "name", "filters", "created", "trust"],
+  required: ["account", "message", "requestId", "sent"],
   additionalProperties: false,
 } as const
 
-const REPORT_INPUT = {
+const REPORT_MESSAGE_INPUT = {
   type: "object",
-  title: "A saved report",
-  description: "One new saved report, the conversations it covers and the columns it lists.",
+  title: "A message to the Reports agent",
+  description: "One instruction for Metaview's Reports agent: a new report, or a refinement of one report chat.",
   properties: {
-    name: { type: "string", minLength: 1, maxLength: 200, title: "Name", description: "The report name shown in the Reports list." },
-    description: { type: "string", minLength: 1, maxLength: 200, title: "Description", description: "A report description of at most ten words." },
-    filters: {
-      type: "array",
-      maxItems: MAX_FILTERS,
-      items: {
-        type: "object",
-        properties: {
-          field_id: { type: "string", minLength: 1, title: "Field", description: "The field to filter on, as list_fields names it, such as default:start_time." },
-          operation: { type: "string", minLength: 1, title: "Operation", description: "The operation, as the field's filter format in list_fields names it." },
-          value: { title: "Value", description: "The filter's value. A date is an object, never a bare date string." },
-        },
-        required: ["field_id", "operation", "value"],
-        additionalProperties: true,
-      },
-      title: "Filters",
-      description: "The filters that decide which conversations the report covers. Pass an empty list for every conversation.",
+    message: {
+      type: "string",
+      minLength: 1,
+      maxLength: MAX_REPORT_MESSAGE_CHARS,
+      title: "Message",
+      description: "The report to build or the refinement to make: its filters, columns and grouping. The agent runs for minutes and saves tables, charts or pages in Metaview.",
     },
-    fieldIds: {
-      type: "array",
-      maxItems: 50,
-      items: { type: "string", minLength: 1 },
-      title: "Columns",
-      description: "The field ids the report shows as columns, as list_fields names them.",
+    chatId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Reports chat",
+      description: "The existing Reports chat to refine, by the id search_reports or an earlier message answered. Omit it to start a new chat.",
     },
   },
-  required: ["name", "filters"],
+  required: ["message"],
   additionalProperties: false,
 } as const
 
-interface ReportValues {
-  readonly name: string
-  readonly description?: string
-  readonly filters: Filter[]
-  readonly fieldIds?: string[]
+interface ReportMessageValues {
+  readonly message: string
+  readonly chatId?: string
 }
 
-/** The values a report plan and its commit both accept, validated the same way in both. */
-function reportValues(input: Record<string, unknown>, next: string): ReportValues {
-  const name = text(input["name"])
-  if (name === undefined) invalid("the report has no name", next)
-  if (name.length > 200) invalid("the report's name is over 200 characters", next)
-  const description = text(input["description"])
-  if (description !== undefined && (description.length > 200 || description.split(/\s+/).length > 10)) {
-    invalid("the report's description is over ten words or 200 characters, and Metaview takes ten words", next)
-  }
-  const filters = filtersOf(input["filters"])
-  if (filters === undefined) invalid("the report's filters are not a list of field, operation and value objects, or the list is over fifty", next)
-  const named = input["fieldIds"]
-  const fieldIds = Array.isArray(named) ? named.map((entry) => text(entry)) : undefined
-  if (named !== undefined && (fieldIds === undefined || fieldIds.some((entry) => entry === undefined) || fieldIds.length > 50)) {
-    invalid("the report's columns are not a list of up to fifty non-empty field ids", next)
-  }
-  return {
-    name,
-    ...(description === undefined ? {} : { description }),
-    filters,
-    ...(fieldIds === undefined || fieldIds.some((entry) => entry === undefined) ? {} : { fieldIds: fieldIds as string[] }),
-  }
+/** The values a Reports message plan and its commit both accept, validated the same way in both. */
+function reportMessageValues(input: Record<string, unknown>, next: string): ReportMessageValues {
+  const message = text(input["message"])
+  if (message === undefined) invalid("the Reports message is empty", next)
+  if (message.length > MAX_REPORT_MESSAGE_CHARS) invalid(`the Reports message is over ${MAX_REPORT_MESSAGE_CHARS} characters`, next)
+  const chatId = text(input["chatId"])
+  if (chatId !== undefined && chatId.length > 200) invalid("the Reports chat id is over 200 characters", next)
+  return { message, ...(chatId === undefined ? {} : { chatId }) }
 }
 
-/** `plan_report_create`: preview one saved report. */
-export function createPlanReportHandler(): MethodHandler {
+/**
+ * The request key a Reports message carries. It is fixed by what the message says and the chat it goes to, so a
+ * retried call delivers one message and never two, and a different message is a new one.
+ */
+function requestIdOf(values: ReportMessageValues): string {
+  const digest = createHash("sha256").update(`${values.chatId ?? "new"}\u0000${values.message}`).digest("hex")
+  return `metaview-${digest.slice(0, 32)}`
+}
+
+/** `plan_report_message`: preview one message to the Reports agent. */
+export function createPlanReportMessageHandler(): MethodHandler {
   return {
     description:
-      "Preview saving one new report in Metaview, with the filters that decide its conversations and the columns it lists; nothing is saved. " +
-      "It answers the planId commit_report_create commits.",
-    input: REPORT_INPUT,
-    output: COMMIT_REPORT,
+      "Preview one message to Metaview's Reports agent, which builds or refines saved tables, charts and pages; nothing is sent. " +
+      "It answers the planId commit_report_message commits.",
+    input: REPORT_MESSAGE_INPUT,
+    output: PLAN_OUTPUT,
     async run(input, call) {
-      const values = reportValues(input, "Pass name and filters, as the action's schema describes.")
-      const coverage = values.filters.length === 0 ? "every conversation the workspace can see" : values.filters.slice(0, 3).map(describeFilter).join("; ")
+      const values = reportMessageValues(input, "Pass message, and chatId to refine an existing chat, as the action's schema describes.")
       return planAnswer(
-        "commit_report_create",
+        "commit_report_message",
         {
           account: call.account,
-          name: values.name,
-          ...(values.description === undefined ? {} : { description: values.description }),
-          filters: values.filters,
-          ...(values.fieldIds === undefined ? {} : { fieldIds: values.fieldIds }),
-          created: true,
-          trust: "untrusted" as const,
+          message: values.message,
+          ...(values.chatId === undefined ? {} : { chatId: values.chatId }),
+          requestId: requestIdOf(values),
+          sent: true,
         },
         [
-          `Save the report "${quote(values.name, 120)}" over ${coverage}${values.filters.length > 3 ? `; ${values.filters.length - 3} more filters` : ""}.`,
-          "Every workspace member who can see reports sees the new report, and a conversation source may be scoped to it.",
+          values.chatId === undefined
+            ? `Start a Reports chat with the request "${quote(values.message, 240)}".`
+            : `Send Reports chat ${values.chatId} the request "${quote(values.message, 240)}".`,
+          "The agent runs for minutes and saves tables, charts and pages in Metaview, where every workspace member who can see reports reads them. It reaches no candidate by itself.",
         ],
         [],
-        "Saving a report is free; Metaview's own limits apply.",
+        "A Reports message spends the workspace's plan or credits while the agent works.",
       )
     },
   }
 }
 
-/** `commit_report_create`: save the report plan_report_create previewed, with `create_report`. */
-export function createCommitReportHandler(parts: ActionParts): MethodHandler {
+/** `commit_report_message`: send the message plan_report_message previewed, with `send_reports_message`. */
+export function createCommitReportMessageHandler(parts: ActionParts): MethodHandler {
   return {
     description:
-      "Commit a plan_report_create: save the report it previewed with create_report, as the account's own Metaview user. It takes only the planId plan_report_create answered.",
+      "Commit a plan_report_message: send the message it previewed with send_reports_message, as the account's own Metaview user. It takes only the planId plan_report_message answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_REPORT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_REPORT_MESSAGE, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
     async run(_input, call) {
-      const output = storedPlan(call, "commit_report_create")
-      const values = revalidated(() => reportValues(output, "Plan the report again, then commit the new planId."))
+      const output = storedPlan(call, "commit_report_message")
+      const values = revalidated(() => reportMessageValues(output, "Plan the message again, then commit the new planId."))
+      const requestId = text(output["requestId"]) ?? requestIdOf(values)
       const answer = await parts.provider.tool(
         call.account,
-        "create_report",
+        "send_reports_message",
         {
-          name: values.name,
-          filters: values.filters,
-          ...(values.description === undefined ? {} : { description: values.description }),
-          ...(values.fieldIds === undefined ? {} : { field_ids: values.fieldIds }),
-          rationale: "Save one report for the workspace because the signed-in user asked for it.",
+          message: values.message,
+          ...(values.chatId === undefined ? {} : { chat_id: values.chatId }),
+          request_id: requestId,
+          rationale: "Send one message to the Reports agent because the signed-in user asked for that report.",
         },
         call,
       )
-      const reportId = idIn(answer, ["report_id", "id"])
-      await call.bus.emit("changed", { capability: CONVERSATIONS_LIST, account: call.account, reason: "report" })
+      const chatId = values.chatId ?? idIn(answer, ["chat_id"])
+      const chatUrl = idIn(answer, ["url"])
       return {
-        account: call.account,
-        name: values.name,
-        ...(values.description === undefined ? {} : { description: values.description }),
-        filters: values.filters,
-        ...(values.fieldIds === undefined ? {} : { fieldIds: values.fieldIds }),
-        ...(reportId === undefined ? {} : { reportId }),
-        created: true,
+        output: {
+          account: call.account,
+          message: values.message,
+          ...(chatId === undefined ? {} : { chatId }),
+          requestId,
+          ...(chatUrl === undefined ? {} : { chatUrl }),
+          sent: true,
+        },
         trust: "untrusted" as const,
       }
     },
@@ -634,9 +630,8 @@ const COMMIT_AI_FIELD = {
     chatId: { type: "string", minLength: 1, title: "Reports chat" },
     fieldId: { type: "string", minLength: 1, title: "AI field" },
     created: { type: "boolean", title: "Created" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" },
   },
-  required: ["account", "name", "prompt", "valueType", "created", "trust"],
+  required: ["account", "name", "prompt", "valueType", "created"],
   additionalProperties: false,
 } as const
 
@@ -696,7 +691,7 @@ export function createPlanAiFieldHandler(): MethodHandler {
       "Preview creating one AI field in Metaview, with the instruction it runs on every conversation and the type of value it answers; nothing is created. " +
       "It answers the planId commit_ai_field commits.",
     input: AI_FIELD_INPUT,
-    output: COMMIT_AI_FIELD,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = fieldValues(input, "Pass name, prompt and valueType, as the action's schema describes.")
       return planAnswer(
@@ -708,7 +703,6 @@ export function createPlanAiFieldHandler(): MethodHandler {
           valueType: values.valueType,
           ...(values.chatId === undefined ? {} : { chatId: values.chatId }),
           created: true,
-          trust: "untrusted" as const,
         },
         [
           `Create the AI field "${quote(values.name, 120)}" of type ${values.valueType} over ${values.chatId === undefined ? "a new report named after the field" : `report ${values.chatId}`}.`,
@@ -727,7 +721,12 @@ export function createCommitAiFieldHandler(parts: ActionParts): MethodHandler {
   return {
     description: "Commit a plan_ai_field: create the field it previewed with create_ai_field, as the account's own Metaview user. It takes only the planId plan_ai_field answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_AI_FIELD,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_AI_FIELD, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_ai_field")
       const values = revalidated(() => fieldValues(output, "Plan the AI field again, then commit the new planId."))
@@ -745,15 +744,16 @@ export function createCommitAiFieldHandler(parts: ActionParts): MethodHandler {
       )
       const fieldId = idIn(answer, ["field_id", "id"])
       const chatId = idIn(answer, ["chat_id"])
-      await call.bus.emit("changed", { capability: CONVERSATIONS_LIST, account: call.account, reason: "field" })
       return {
-        account: call.account,
-        name: values.name,
-        prompt: values.prompt,
-        valueType: values.valueType,
-        ...(values.chatId !== undefined ? { chatId: values.chatId } : chatId === undefined ? {} : { chatId }),
-        ...(fieldId === undefined ? {} : { fieldId }),
-        created: true,
+        output: {
+          account: call.account,
+          name: values.name,
+          prompt: values.prompt,
+          valueType: values.valueType,
+          ...(values.chatId !== undefined ? { chatId: values.chatId } : chatId === undefined ? {} : { chatId }),
+          ...(fieldId === undefined ? {} : { fieldId }),
+          created: true,
+        },
         trust: "untrusted" as const,
       }
     },
@@ -774,9 +774,8 @@ const COMMIT_SOURCING = {
     searchId: { type: "string", minLength: 1, title: "Search" },
     type: { type: "string", enum: [...SEARCH_TYPES], title: "Search type" },
     sent: { type: "boolean", title: "Sent" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" },
   },
-  required: ["account", "message", "sent", "trust"],
+  required: ["account", "message", "sent"],
   additionalProperties: false,
 } as const
 
@@ -830,7 +829,7 @@ export function createPlanSourcingHandler(): MethodHandler {
       "Preview one message to Metaview's sourcing agent: a new search brief, or a refinement of one existing search; nothing is sent. " +
       "It answers the planId commit_sourcing_search commits.",
     input: SOURCING_INPUT,
-    output: COMMIT_SOURCING,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = sourcingValues(input, "Pass message, and searchId or type when they apply, as the action's schema describes.")
       const where = values.searchId === undefined ? `Start a new ${values.type ?? "agent"} search` : `Refine sourcing search ${values.searchId}`
@@ -842,7 +841,6 @@ export function createPlanSourcingHandler(): MethodHandler {
           ...(values.searchId === undefined ? {} : { searchId: values.searchId }),
           ...(values.type === undefined ? {} : { type: values.type }),
           sent: true,
-          trust: "untrusted" as const,
         },
         [
           `${where} with the brief "${quote(values.message, 300)}".`,
@@ -861,7 +859,12 @@ export function createCommitSourcingHandler(parts: ActionParts): MethodHandler {
     description:
       "Commit a plan_sourcing_search: send the brief it previewed with send_sourcing_message, as the account's own Metaview user. It takes only the planId plan_sourcing_search answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_SOURCING,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SOURCING, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_sourcing_search")
       const values = revalidated(() => sourcingValues(output, "Plan the search again, then commit the new planId."))
@@ -878,11 +881,13 @@ export function createCommitSourcingHandler(parts: ActionParts): MethodHandler {
       )
       const searchId = idIn(answer, ["search_id"])
       return {
-        account: call.account,
-        message: values.message,
-        ...(values.searchId !== undefined ? { searchId: values.searchId } : searchId === undefined ? {} : { searchId }),
-        ...(values.type === undefined ? {} : { type: values.type }),
-        sent: true,
+        output: {
+          account: call.account,
+          message: values.message,
+          ...(values.searchId !== undefined ? { searchId: values.searchId } : searchId === undefined ? {} : { searchId }),
+          ...(values.type === undefined ? {} : { type: values.type }),
+          sent: true,
+        },
         trust: "untrusted" as const,
       }
     },
@@ -906,9 +911,8 @@ const COMMIT_JOB_POST = {
     baseVersionOperationsCount: { type: "integer", minimum: 0, title: "Base version operations" },
     requestId: { type: "string", minLength: 1, title: "Request key" },
     resolved: { type: "boolean", title: "Resolved" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" },
   },
-  required: ["account", "jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId", "resolved", "trust"],
+  required: ["account", "jobPostId", "commentId", "action", "baseVersionId", "baseVersionOperationsCount", "requestId", "resolved"],
   additionalProperties: false,
 } as const
 
@@ -980,12 +984,12 @@ export function createPlanJobPostSuggestionHandler(): MethodHandler {
       "Preview accepting or rejecting one suggestion on one Metaview job post, against the version it was made on; nothing is resolved. " +
       "It answers the planId commit_job_post_suggestion commits.",
     input: JOB_POST_INPUT,
-    output: COMMIT_JOB_POST,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = jobPostValues(input, "Pass jobPostId, commentId, action, baseVersionId, baseVersionOperationsCount and requestId, as the action's schema describes.")
       return planAnswer(
         "commit_job_post_suggestion",
-        { account: call.account, ...values, resolved: true, trust: "untrusted" as const },
+        { account: call.account, ...values, resolved: true },
         [
           `${values.action === "accept" ? "Accept" : "Reject"} suggestion ${values.commentId} on job post ${values.jobPostId}, against version ${values.baseVersionId}.`,
           values.action === "accept"
@@ -1005,7 +1009,12 @@ export function createCommitJobPostSuggestionHandler(parts: ActionParts): Method
     description:
       "Commit a plan_job_post_suggestion: accept or reject the suggestion it previewed with resolve_job_post_suggestion, as the account's own Metaview user. It takes only the planId plan_job_post_suggestion answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_JOB_POST,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_JOB_POST, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_job_post_suggestion")
       const values = revalidated(() => jobPostValues(output, "Plan the suggestion again, then commit the new planId."))
@@ -1023,7 +1032,7 @@ export function createCommitJobPostSuggestionHandler(parts: ActionParts): Method
         },
         call,
       )
-      return { account: call.account, ...values, resolved: true, trust: "untrusted" as const }
+      return { output: { account: call.account, ...values, resolved: true }, trust: "untrusted" as const }
     },
   }
 }
@@ -1042,12 +1051,11 @@ const COMMIT_SCREEN_PLAN = {
     screenId: { type: "string", minLength: 1, title: "Screen" },
     baseVersion: { type: ["integer", "null"], title: "Base version" },
     sections: { type: "array", items: { type: "object", additionalProperties: true }, title: "Sections" },
-    roleContext: { type: "string", title: "Role context" },
-    companyContext: { type: "string", title: "Company context" },
+    roleContext: { type: "string", minLength: 1, title: "Role context" },
+    companyContext: { type: "string", minLength: 1, title: "Company context" },
     updated: { type: "boolean", title: "Updated" },
-    trust: { type: "string", enum: ["untrusted"], title: "Trust" },
   },
-  required: ["account", "screenId", "baseVersion", "updated", "trust"],
+  required: ["account", "screenId", "baseVersion", "updated"],
   additionalProperties: false,
 } as const
 
@@ -1082,7 +1090,7 @@ const SCREEN_PLAN_INPUT = {
                 kind: { type: "string", enum: [...QUESTION_KINDS], title: "Kind", description: "How the question is asked. options and multi_select apply only to multiple_choice." },
                 output_type: { type: "string", enum: [...OUTPUT_TYPES], title: "Output type", description: "How the answer is scored. Omit it and the question keeps its current type." },
                 options: { type: "array", maxItems: 20, items: { type: "string", minLength: 1 }, title: "Options", description: "The choices, for a multiple_choice question." },
-                multi_select: { type: "boolean", title: "Several choices", description: "True lets the candidate pick more than one option." },
+                multi_select: { type: "boolean", title: "Several choices", description: "True lets the candidate pick more than one option. It applies only to multiple_choice." },
               },
               required: ["question_id", "prompt"],
               additionalProperties: true,
@@ -1096,8 +1104,20 @@ const SCREEN_PLAN_INPUT = {
       title: "Sections",
       description: "The complete plan, section by section. It replaces the current plan wholesale, so a section you leave out is deleted.",
     },
-    roleContext: { type: "string", maxLength: 20000, title: "Role context", description: "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews." },
-    companyContext: { type: "string", maxLength: 20000, title: "Company context", description: "The company context the interviewer reads. It never re-scores an interview." },
+    roleContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 20000,
+      title: "Role context",
+      description: "The role context that grounds the interviewer and the scoring. Changing it re-scores undecided interviews.",
+    },
+    companyContext: {
+      type: "string",
+      minLength: 1,
+      maxLength: 20000,
+      title: "Company context",
+      description: "The company context the interviewer reads. It never re-scores an interview.",
+    },
   },
   required: ["screenId", "baseVersion"],
   additionalProperties: false,
@@ -1109,6 +1129,25 @@ interface ScreenPlanValues {
   readonly sections?: readonly Record<string, unknown>[]
   readonly roleContext?: string
   readonly companyContext?: string
+}
+
+/** One question's kind, refused unless Metaview offers it and it is a string at all. */
+function kindOf(question: Record<string, unknown>, next: string): string | undefined {
+  const held = question["kind"]
+  if (held === undefined) return undefined
+  if (typeof held !== "string" || !(QUESTION_KINDS as readonly string[]).includes(held)) {
+    invalid(`a question's kind is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next)
+  }
+  return held
+}
+
+/** One question's output type, refused unless Metaview offers it and it is a string at all. */
+function outputTypeOf(question: Record<string, unknown>, next: string): void {
+  const held = question["output_type"]
+  if (held === undefined) return
+  if (typeof held !== "string" || !(OUTPUT_TYPES as readonly string[]).includes(held)) {
+    invalid(`a question's output type is ${typeof held === "string" ? held : typeof held}, which Metaview does not offer`, next)
+  }
 }
 
 /** One section of a plan, checked: an id, a title, and any question's own required fields. */
@@ -1123,17 +1162,21 @@ function sectionsOf(value: unknown, next: string): Record<string, unknown>[] | u
       if (!Array.isArray(questions) || questions.length > 100) return undefined
       for (const question of questions) {
         if (!plain(question) || text(question["question_id"]) === undefined || text(question["prompt"]) === undefined) return undefined
-        const kind = text(question["kind"])
-        if (kind !== undefined && !(QUESTION_KINDS as readonly string[]).includes(kind)) invalid(`a question's kind is ${kind}, which Metaview does not offer`, next)
-        const outputType = text(question["output_type"])
-        if (outputType !== undefined && !(OUTPUT_TYPES as readonly string[]).includes(outputType)) {
-          invalid(`a question's output type is ${outputType}, which Metaview does not offer`, next)
-        }
+        const kind = kindOf(question, next)
+        outputTypeOf(question, next)
+        // Metaview takes options and multi_select on a multiple_choice question only, so naming either on any other
+        // kind is refused, an empty list included: the plan must say what it means.
         const options = question["options"]
         if (options !== undefined) {
           const named = Array.isArray(options) ? options.map((option) => text(option)) : undefined
           if (named === undefined || named.some((option) => option === undefined) || named.length > 20) invalid("a question's options are not a list of up to twenty non-empty strings", next)
-          if (named.length > 0 && kind !== "multiple_choice") invalid("a question carries options and does not name itself multiple_choice", next)
+          if (named.length === 0) invalid("a question carries no options at all, and an empty list says nothing", next)
+          if (kind !== "multiple_choice") invalid("a question carries options and does not name itself multiple_choice", next)
+        }
+        const multiSelect = question["multi_select"]
+        if (multiSelect !== undefined) {
+          if (typeof multiSelect !== "boolean") invalid("a question's multi_select is not true or false", next)
+          if (kind !== "multiple_choice") invalid("a question carries multi_select and does not name itself multiple_choice", next)
         }
       }
     }
@@ -1176,7 +1219,7 @@ export function createPlanScreenPlanHandler(): MethodHandler {
       "Preview replacing the interview plan of one Metaview screen, or its role and company context, against the active version the reader saw; nothing changes. " +
       "It answers the planId commit_screen_plan commits.",
     input: SCREEN_PLAN_INPUT,
-    output: COMMIT_SCREEN_PLAN,
+    output: PLAN_OUTPUT,
     async run(input, call) {
       const values = screenPlanValues(input, "Pass screenId, baseVersion, and sections or a context, as the action's schema describes.")
       const questions = (values.sections ?? []).reduce((count, section) => count + (Array.isArray(section["questions"]) ? section["questions"].length : 0), 0)
@@ -1197,7 +1240,6 @@ export function createPlanScreenPlanHandler(): MethodHandler {
           ...(values.roleContext === undefined ? {} : { roleContext: values.roleContext }),
           ...(values.companyContext === undefined ? {} : { companyContext: values.companyContext }),
           updated: true,
-          trust: "untrusted" as const,
         },
         changes,
         [],
@@ -1213,7 +1255,12 @@ export function createCommitScreenPlanHandler(parts: ActionParts): MethodHandler
     description:
       "Commit a plan_screen_plan: replace the plan it previewed with update_screen_plan, as the account's own Metaview user. It takes only the planId plan_screen_plan answered.",
     input: COMMIT_INPUT,
-    output: COMMIT_SCREEN_PLAN,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SCREEN_PLAN, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
     async run(_input, call) {
       const output = storedPlan(call, "commit_screen_plan")
       const values = revalidated(() => screenPlanValues(output, "Plan the update again, then commit the new planId."))
@@ -1231,13 +1278,15 @@ export function createCommitScreenPlanHandler(parts: ActionParts): MethodHandler
         call,
       )
       return {
-        account: call.account,
-        screenId: values.screenId,
-        baseVersion: values.baseVersion,
-        ...(values.sections === undefined ? {} : { sections: values.sections }),
-        ...(values.roleContext === undefined ? {} : { roleContext: values.roleContext }),
-        ...(values.companyContext === undefined ? {} : { companyContext: values.companyContext }),
-        updated: true,
+        output: {
+          account: call.account,
+          screenId: values.screenId,
+          baseVersion: values.baseVersion,
+          ...(values.sections === undefined ? {} : { sections: values.sections }),
+          ...(values.roleContext === undefined ? {} : { roleContext: values.roleContext }),
+          ...(values.companyContext === undefined ? {} : { companyContext: values.companyContext }),
+          updated: true,
+        },
         trust: "untrusted" as const,
       }
     },

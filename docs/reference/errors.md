@@ -35,7 +35,8 @@ frontmatter is parsed as YAML, so `>` and `|` block-scalar descriptions register
 
 ## A refused page
 
-- **`TOO_LARGE`**: the answer is larger than the source's 256 KB limit. Read a smaller window with `since` or `limit`.
+- **`TOO_LARGE`**: the answer is larger than the source's own limit: 256 KB for the feed, 64 KB for the table. Read a
+  smaller window with `since` or `limit`, or ask the table for fewer rows.
 - **`SOURCE_DISABLED`**: the source is turned off for the consumer that asked for it. Turn it on again to read it.
 
 ## Next

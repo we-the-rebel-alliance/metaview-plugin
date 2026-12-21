@@ -2,17 +2,15 @@
 
 For agents working in this repository. Read it fully before changing anything. The plugin follows
 [the plugin standard](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/plugin-standard.md)
-and [the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md); where
-this file is silent, they decide.
+and [the contract](https://github.com/we-the-rebel-alliance/plugin-contract/blob/master/docs/reference/contract.md).
+
 
 ## What this plugin is
 
-A connector to Metaview, the recruiting-interview product. Metaview's MCP server holds the credentials and its tools;
-the plugin registers one server per account alias (`metaview`, `metaview-work`, `metaview-personal`), passes the
-vendor's tools through untouched, and adds the contract's reads and its seven typed writes: `status`, `probe`,
-`events_list` for the `metaview.conversations` feed, `conversations_list` for the `metaview.conversations.list` table,
-and a `plan_*` then `commit_*` pair for each action. The vendor's tools are the only way to read a transcript, and each
-commit runs exactly one of them.
+A connector to Metaview, the recruiting-interview product. Metaview's MCP server holds the credentials and its 73 tools;
+the plugin registers one server per account alias, passes those tools through untouched, and adds the contract's reads
+and its seven typed writes: `status`, `probe`, `events_list`, `conversations_list`, and a `plan_*` then `commit_*` pair
+for each action. The vendor's tools are the only way to read a transcript, and each commit runs exactly one of them.
 
 ## Names
 
@@ -37,18 +35,14 @@ commit runs exactly one of them.
 | `npx plugin-kit record --account <alias>` | records and redacts a fixture from a real signed-in account |
 | `npx plugin-kit release <version>` | checks a release tag locally; the lead cuts releases, and agents never tag or publish |
 
-The tests use Node 24's own test runner. `npm run check` needs the built `dist/`, so it bundles before the kit runs.
-`test/host/` runs the bundle on the real OpenCode host and proves the skills, every alias's server and the RPC door.
+The tests use Node 24's own test runner. `npm run check` needs the built `dist/`, so it bundles first; `test/host/` runs
+the bundle on the real OpenCode host and proves the skills, every alias's server and the RPC door.
 
 ## Layout
 
-```
-src/index.ts, src/manifest.ts   Plugin.define, the host gate and the manifest read from package.json
-src/accounts.ts, src/handlers/  one MCP server per alias; one file per method, and actions.ts for the seven pairs
-src/provider/                   Metaview's two read tools, executed through OpenCode's tool domain
-test/, fixtures/                the fake server, the host tests, the fixture replay and its recording
-skills/, docs/, scripts/        the three skills, the MkDocs site and the bundle and fixture scripts
-```
+`src/index.ts` and `src/manifest.ts` hold `Plugin.define` and the manifest read from `package.json`; `src/handlers/` has
+one file per method and `actions.ts` for the seven pairs; `src/provider/` is the two vendor read tools. `test/` and
+`fixtures/` hold the fake server, the host tests and the fixture replay; `skills/`, `docs/` and `scripts/` the rest.
 
 ## Rules
 
@@ -57,14 +51,16 @@ skills/, docs/, scripts/        the three skills, the MkDocs site and the bundle
 2. **Every plugin method takes the account** when it signs in to Metaview. Never assume `default`. Resolve with the
    contract's `accounts` module. A pass-through tool is selected by its server prefix instead.
 3. **Classify every method truthfully.** A delete is `delete`, a send is `send`, a share is `share`. If in doubt, choose
-   the stricter class. Every one of Metaview's 68 tools is in `methods`, including the pass-through rows; the class is
+   the stricter class. Every one of Metaview's 73 tools is in `methods`, including the pass-through rows; the class is
    what `access` and a person's rule use.
 4. **Every write is one vendor tool, behind a plan.** Do not add a handler for `mcp:*`; do not proxy a vendor tool. A
    `plan_*` method reads and writes nothing, and a `commit_*` method runs exactly the one vendor tool its action
    declares, through the provider's `tool`, so the vendor tool's own permission rule still applies. Validate every
-   input strictly in the preview and again in the commit, and never wrap a tool whose row is `effect: "deny"`. The 68 `mcp:` rows deliberately omit `accounts` (default `none`): a pass-through tool has no
-   `account` input, `register` does not own its handler, and the access module writes per-alias `<server>_<tool>` rules;
-   the alias is chosen by the server prefix.
+   input strictly in the preview and again in the commit, and never wrap a tool whose row is `effect: "deny"`. A commit
+   answers `{ output, trust }`, and the manifest's `actions[].output` is the inner schema it carries. The 73 `mcp:` rows
+   deliberately omit `accounts` (default `none`): a pass-through tool has no `account` input, `register` does not own
+   its handler, and the access module writes per-alias `<server>_<tool>` rules; the alias is chosen by the server
+   prefix.
 5. **`submit_feedback` always asks.** Its method carries `effect: "ask"`, so `rulesFor` narrows every access level to
    an ask before Metaview's team receives a word. Never send one unless the user asked for it.
 6. **Errors** read `CODE: What happened. Next step: What to do.` Use the contract's codes; add a plugin code only in
@@ -86,20 +82,21 @@ skills/, docs/, scripts/        the three skills, the MkDocs site and the bundle
 - **Reuse the output schemas.** `STATUS_SCHEMA`, `PAGE_SCHEMA` and `PROBE_SCHEMA` come from the contract. Copying those
   shapes into the plugin is drift.
 - **One bus event, and only for a declared source.** A commit emits `changed` for the source its write reaches, and a
-  write that changes neither source (a sourcing search, a job post, a screening plan) emits nothing. `register` gives
-  every call its `call.bus` writer, so do not call `ctx.rpc.register` yourself.
+  write that changes neither source (a Reports message, an AI field, a sourcing search, a job post, a screening plan)
+  emits nothing. `register` gives every call its `call.bus` writer, so do not call `ctx.rpc.register` yourself.
 - **The source is metadata only.** Never add a transcript, summary, email or phone number to an event. Candidate data
   is personal data; a page names people, not their contact details.
 - **The cursor is a total order.** A page resumes strictly after `(occurred_at, external_id)`, so two conversations that
   share a start are never skipped.
+- **Each read keeps its own `maxBytes`.** The feed's 256 KB and the table's 64 KB are separate limits, handed to the
+  provider as `maxBytes` and `listMaxBytes`.
 - **Telemetry continues the trace.** `register` receives `{ telemetry: { version } }`, and the status recorder passes
   `call.traceparent` and `call.tracestate` into `accountTelemetry.record`.
 
 ## Adding a capability
 
-1. Declare it in `capabilities` (method, source or action) with its class, operations, accounts and cost.
-2. Write the handler in `src/handlers/`, with the provider call in `src/provider/`, then add unit tests and fixtures.
-3. Run `npx plugin-kit docs`, then `npm run check`, and describe it in `docs/capabilities.md` and the skill.
+Declare it in `capabilities` with its class, operations, accounts and cost; write the handler and the provider call; add
+tests and fixtures; then run `npx plugin-kit docs` and `npm run check`, and describe it in `docs/capabilities.md`.
 
 ## Forbidden
 

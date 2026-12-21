@@ -103,6 +103,34 @@ test("an answer cut by the source's maxBytes lists fewer rows and says truncated
   assert.ok(Buffer.byteLength(JSON.stringify(answer)) <= 900)
 })
 
+test("the table's own maxBytes cuts fifty long conversations, not the feed's larger limit", async () => {
+  // Both limits are wired as production wires them: the feed's 256 KB and the table's own 64 KB.
+  assert.ok(source !== undefined)
+  const listLimit = maxBytesOf(source)
+  assert.equal(listLimit, 65_536)
+  const conversations = Array.from({ length: 50 }, (_, index) => ({
+    id: 8000 + index,
+    url: `https://app.metaview.ai/conversations/${8000 + index}`,
+    has_transcript: true,
+    fields: {
+      "default:start_time": [{ value: `2026-11-${String((index % 28) + 1).padStart(2, "0")}T10:15:00.000Z`, label: "2026-11-01" }],
+      "default:candidate": [{ value: `candidate-${8000 + index}`, label: `Candidate ${"N".repeat(1_500)} ${index}` }],
+      "default:interviewer": [{ value: `user-${index}`, label: `Interviewer ${"M".repeat(1_500)} ${index}` }],
+    },
+  }))
+  const host = fakeHost({ answers: { search_conversations: { conversations, total_count: conversations.length, has_more: false } } })
+  const provider = createProvider(host, { plugin: manifest.plugin.name, package: packageName, maxBytes: 262_144, listMaxBytes: listLimit })
+  const answer = await provider.list({ account: "work", now: NOW, call: providerCall() })
+  // The whole envelope, not only its data, is what a consumer accepts; fifty long rows are far over 64 KB.
+  assert.ok(Buffer.byteLength(JSON.stringify(answer)) <= listLimit, `the full envelope is ${Buffer.byteLength(JSON.stringify(answer))} bytes`)
+  assert.ok(answer.data.rows.length >= 1)
+  assert.ok(answer.data.rows.length < conversations.length)
+  assert.equal(answer.data.truncated, true)
+  const accepted = acceptAnswer(source, "work", answer)
+  if (!accepted.ok) throw new Error(accepted.failure.message)
+  assert.equal(accepted.kind, "snapshot")
+})
+
 test("an empty list is an answer, as a snapshot of nothing", async () => {
   const empty = runtimeWith({ answers: { search_conversations: { conversations: [], total_count: 0, has_more: false } } })
   const answer = (await run(empty, "conversations_list", {})) as { data: { rows: unknown[]; truncated: boolean } }
@@ -156,4 +184,105 @@ test("a cell over the table's bound is cut, so the table still passes the contra
 test("the same call answers the same table, byte for byte", async () => {
   const once = () => run(runtimeFor(), "conversations_list", {})
   assert.deepEqual(await once(), await once())
+})
+
+// ---------------------------------------------------------------------------------------------------------------
+// The row's own hardening: a secret is dropped before a cell is cut, a link is a URL, and a start is a real time
+// ---------------------------------------------------------------------------------------------------------------
+
+/** One conversation whose fields the test chooses, as `search_conversations` answers it. */
+function conversation(input: {
+  readonly id?: unknown
+  readonly url?: unknown
+  readonly start?: unknown
+  readonly candidate?: string
+  readonly interviewer?: string
+}): Record<string, unknown> {
+  return {
+    id: input.id ?? 8100,
+    url: input.url === null ? null : (input.url ?? "https://app.metaview.ai/conversations/8100"),
+    has_transcript: true,
+    fields: {
+      "default:start_time": [{ value: input.start ?? "2026-11-18T10:15:00.000Z", label: "2026-11-18" }],
+      "default:candidate": [{ value: "candidate-8100", label: input.candidate ?? "Candidate One" }],
+      "default:interviewer": [{ value: "user-101", label: input.interviewer ?? "Interviewer One" }],
+    },
+  }
+}
+
+/** The table a `search_conversations` answer carrying these rows makes. */
+async function tableOf(rows: readonly Record<string, unknown>[]) {
+  const host = fakeHost({ answers: { search_conversations: { conversations: rows, total_count: rows.length, has_more: false } } })
+  return (await run(runtimeFor(undefined, host), "conversations_list", {})) as { data: { rows: Record<string, unknown>[]; truncated: boolean } }
+}
+
+test("a row holding a secret in an id, a name or a link path is dropped before any cell is cut", async () => {
+  // Each text holds something the contract reads as a credential; none may reach a cell, even truncated. The sample
+  // is assembled from parts, so no committed line is itself a credential assignment.
+  const secret = ["api", "key"].join("_") + "=" + ["abcd", "1234", "efgh", "5678"].join("")
+  for (const row of [
+    conversation({ candidate: `Candidate ${secret}` }),
+    conversation({ interviewer: `Interviewer ${secret}` }),
+    conversation({ url: `https://app.metaview.ai/conversations/8100/${secret}` }),
+    conversation({ id: `8100-${secret}` }),
+  ]) {
+    const answer = await tableOf([row])
+    assert.deepEqual(answer.data.rows, [], `a row holding ${JSON.stringify(row["url"])} is dropped`)
+    assert.equal(answer.data.truncated, false, "a dropped row is not a truncation")
+  }
+  // A clean row beside a secret one still answers.
+  const mixed = await tableOf([conversation({ candidate: `Candidate ${secret}` }), conversation({ id: 8101 })])
+  assert.deepEqual(
+    mixed.data.rows.map((row) => row["id"]),
+    ["8101"],
+  )
+  // A token in a query is dropped with the query, so the row's link is the clean app link and the row is kept.
+  const query = await tableOf([conversation({ url: `https://app.metaview.ai/conversations/8100?access_token=${"a".repeat(32)}` })])
+  assert.deepEqual(
+    query.data.rows.map((row) => row["url"]),
+    ["https://app.metaview.ai/conversations/8100"],
+  )
+})
+
+test("a link is a URL: an explicit port or an over-long path is refused, never cut with an ellipsis", async () => {
+  const clean = await tableOf([conversation({})])
+  assert.equal(clean.data.rows[0]?.["url"], "https://app.metaview.ai/conversations/8100")
+  for (const url of [
+    "https://app.metaview.ai:8443/conversations/8100",
+    `https://app.metaview.ai/conversations/${"9".repeat(2_048)}`,
+    `https://${["user", "pass"].join(":")}@app.metaview.ai/conversations/8100`,
+    "http://app.metaview.ai/conversations/8100",
+    "https://evil.example/conversations/8100",
+  ]) {
+    const answer = await tableOf([conversation({ url })])
+    assert.equal(answer.data.rows[0]?.["url"], null, `${url} is not a Metaview app link`)
+  }
+  // A path at the bound exactly is kept; the link is never passed through `cell()`.
+  const longest = `https://app.metaview.ai/${"9".repeat(2_048 - "https://app.metaview.ai/".length)}`
+  const answer = await tableOf([conversation({ url: longest })])
+  assert.equal(answer.data.rows[0]?.["url"], longest)
+})
+
+test("a start is a full ISO timestamp with a zone and a real calendar day, or the cell is null", async () => {
+  const kept = await tableOf([conversation({ start: "2026-11-18T10:15:00.000Z" })])
+  assert.equal(kept.data.rows[0]?.["start"], "2026-11-18T10:15:00.000Z")
+  const offset = await tableOf([conversation({ start: "2026-11-18T10:15:00+01:00" })])
+  assert.equal(offset.data.rows[0]?.["start"], "2026-11-18T09:15:00.000Z")
+  // A bare date, an offsetless local time, an impossible day and an out-of-range date are not times this source reads:
+  // the cell is null, and never a date the row's own text did not name.
+  for (const start of ["2026-11-18", "2026-11-18T10:15:00", "2026-02-31T10:15:00.000Z", "2026-13-01T10:15:00.000Z", "2026-11-18T25:15:00.000Z"]) {
+    const answer = await tableOf([conversation({ start })])
+    assert.equal(answer.data.rows[0]?.["start"], null, `${start} is not a start this source reads`)
+  }
+  // A numeric start is read only inside a JavaScript Date's own range.
+  const numeric = await tableOf([conversation({ start: Date.parse("2026-11-18T10:15:00.000Z") })])
+  assert.equal(numeric.data.rows[0]?.["start"], "2026-11-18T10:15:00.000Z")
+  for (const out of [8.64e15 + 1, -8.64e15 - 1, 1e300]) {
+    const answer = await tableOf([conversation({ start: out })])
+    assert.equal(answer.data.rows[0]?.["start"], null, `${out} is outside a JavaScript Date's range`)
+  }
+  // A feed page drops such a row instead: the source's total order needs a start.
+  const host = fakeHost({ answers: { search_conversations: { conversations: [conversation({ start: "2026-11-18" })], total_count: 1, has_more: false } } })
+  const page = (await run(runtimeFor(undefined, host), "events_list", { since: "2026-11-01T00:00:00.000Z" })) as { events: unknown[] }
+  assert.deepEqual(page.events, [])
 })

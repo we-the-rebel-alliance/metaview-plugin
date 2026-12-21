@@ -16,8 +16,8 @@ Every method, source, action and bus event the manifest declares.
 | `commit_notes` | write | none | `generate_notes` |
 | `plan_snippet` | read | optional | `create_snippet` |
 | `commit_snippet` | share | none | `create_snippet` |
-| `plan_report_create` | read | optional | `create_report` |
-| `commit_report_create` | write | none | `create_report` |
+| `plan_report_message` | read | optional | `send_reports_message` |
+| `commit_report_message` | send | none | `send_reports_message` |
 | `plan_ai_field` | read | optional | `create_ai_field` |
 | `commit_ai_field` | write | none | `create_ai_field` |
 | `plan_sourcing_search` | read | optional | `send_sourcing_message` |
@@ -37,6 +37,7 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:get_job_post_thread` | read | none | `get_job_post_thread` |
 | `mcp:get_note_template` | read | none | `get_note_template` |
 | `mcp:get_platform_credits` | read | none | `get_platform_credits` |
+| `mcp:get_report` | read | none | `get_report` |
 | `mcp:get_screen_details` | read | none | `get_screen_details` |
 | `mcp:get_screen_interview` | read | none | `get_screen_interview` |
 | `mcp:get_search_details` | read | none | `get_search_details` |
@@ -59,6 +60,8 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:list_mailboxes` | read | none | `list_mailboxes` |
 | `mcp:list_note_template_groups` | read | none | `list_note_template_groups` |
 | `mcp:list_note_templates` | read | none | `list_note_templates` |
+| `mcp:list_referral_candidates` | read | none | `list_referral_candidates` |
+| `mcp:list_referral_searches` | read | none | `list_referral_searches` |
 | `mcp:list_screen_candidates` | read | none | `list_screen_candidates` |
 | `mcp:list_screens` | read | none | `list_screens` |
 | `mcp:list_sequence_candidates` | read | none | `list_sequence_candidates` |
@@ -71,7 +74,6 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:search_snippets` | read | none | `search_snippets` |
 | `mcp:create_ai_field` | write | none | `create_ai_field` |
 | `mcp:create_job_post_check` | write | none | `create_job_post_check` |
-| `mcp:create_report` | write | none | `create_report` |
 | `mcp:enrich_candidate_contacts` | write | none | `enrich_candidate_contacts` |
 | `mcp:generate_notes` | write | none | `generate_notes` |
 | `mcp:give_sourcing_feedback` | write | none | `give_sourcing_feedback` |
@@ -86,8 +88,11 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:give_application_review_candidate_feedback` | send | none | `give_application_review_candidate_feedback` |
 | `mcp:manage_candidate_sequence` | send | none | `manage_candidate_sequence` |
 | `mcp:post_sourcing_candidates_to_ats` | send | none | `post_sourcing_candidates_to_ats` |
+| `mcp:request_referrals` | send | none | `request_referrals` |
 | `mcp:send_job_post_message` | send | none | `send_job_post_message` |
+| `mcp:send_reports_message` | send | none | `send_reports_message` |
 | `mcp:send_sourcing_message` | send | none | `send_sourcing_message` |
+| `mcp:start_referral_search` | send | none | `start_referral_search` |
 | `mcp:submit_feedback` | send | none | `submit_feedback` |
 | `mcp:update_screen_outreach` | send | none | `update_screen_outreach` |
 | `mcp:create_snippet` | share | none | `create_snippet` |
@@ -108,7 +113,7 @@ Every method, source, action and bus event the manifest declares.
 |---|---|---|---|
 | `metaview.notes` | spend | `plan_notes` | `commit_notes` |
 | `metaview.snippet` | notify | `plan_snippet` | `commit_snippet` |
-| `metaview.report` | notify | `plan_report_create` | `commit_report_create` |
+| `metaview.report-message` | spend | `plan_report_message` | `commit_report_message` |
 | `metaview.ai-field` | notify | `plan_ai_field` | `commit_ai_field` |
 | `metaview.sourcing-search` | spend | `plan_sourcing_search` | `commit_sourcing_search` |
 | `metaview.job-post-suggestion` | notify | `plan_job_post_suggestion` | `commit_job_post_suggestion` |
@@ -128,8 +133,10 @@ Every method, source, action and bus event the manifest declares.
 - **`conversations_list`** reads the `conversations-list` source for one account as the contract's `table` output: one
   row per recent conversation, newest first, with its Metaview id, its start, its candidate and interviewer by name,
   whether Metaview holds a transcript, and its link. It never carries a transcript, a summary, an email or a phone
-  number. Fifty rows is the bound, and the source's 64 KB answer cuts a long table further; `truncated` is true
-  whenever either bound left more behind.
+  number. Fifty rows is the bound, and the source's own 64 KB answer cuts a long table further; `truncated` is true
+  whenever either bound left more behind. A row holding a secret in an id, a name or a link path is dropped before any
+  cell is cut, a link with a port or an over-long path is answered as null and never truncated, and a start that is not
+  a full ISO timestamp with a zone and a real calendar day is answered as null.
 - **`events_list`** reads the `conversations` source for one account, oldest first. A page is metadata only: each
   conversation is a `meeting` event with its start, its candidate and interviewers by name and Metaview id, and a link
   into Metaview. A transcript, a summary, an email or a phone number is never in a page.
@@ -137,22 +144,24 @@ Every method, source, action and bus event the manifest declares.
   `reports` scope narrows a read to the saved reports a person confirms. A cursor is bound to the plugin, source,
   account and scope; another account's cursor is `CURSOR_INVALID`. Its position is a total order on the event's start
   and its Metaview id, so two conversations that share a start are never skipped at a page boundary.
-- **The 68 `mcp:` rows** are Metaview's own MCP tools, passed through from one server per alias. The plugin does not
+- **The 73 `mcp:` rows** are Metaview's own MCP tools, passed through from one server per alias. The plugin does not
   proxy or re-implement them; each row's class and `operations` tell a consumer how risky the call is before it runs.
   `mcp:create_snippet` is `share` because every snippet gets a share link, and `share_scope: "anyone_with_link"` opens it
   without a sign-in; a workspace-only scope is the narrower case, and the class stays `share`.
 - **The seven actions are the plugin's typed writes.** Each is a preview then a commit: `plan_notes` and
-  `commit_notes` for AI notes, `plan_snippet` and `commit_snippet` for a clip, `plan_report_create` and
-  `commit_report_create` for a saved report, `plan_ai_field` and `commit_ai_field` for an AI field,
+  `commit_notes` for AI notes, `plan_snippet` and `commit_snippet` for a clip, `plan_report_message` and
+  `commit_report_message` for a message to the Reports agent, `plan_ai_field` and `commit_ai_field` for an AI field,
   `plan_sourcing_search` and `commit_sourcing_search` for a sourcing message, `plan_job_post_suggestion` and
   `commit_job_post_suggestion` for a job post suggestion, and `plan_screen_plan` and `commit_screen_plan` for a
   screening plan. A preview writes nothing and calls Metaview not at all; it answers the exact values the commit would
   send, whom it reaches, what changes and the cost. A commit takes only the `planId` the preview answered, reads the
   plan the register stored, validates its values again, and runs the one Metaview tool the action declares. The
-  commit's account is the plan's own, so a plan made for `work` is never committed under `personal`.
-- **One bus event.** A commit emits `changed` for the source its write reaches: `metaview.conversations` after notes
-  and a snippet, and `metaview.conversations.list` after a report and an AI field. A sourcing message, a job post
-  suggestion and a screening plan change neither source, so they emit nothing, and a consumer is never told to re-read
-  a source that did not change.
+  commit's account is the plan's own, so a plan made for `work` is never committed under `personal`. A commit answers
+  §8's `{ output, trust }` envelope, and its `changes` sentences are each at most 500 characters; a plan whose JSON
+  would reach the contract's 64 KB limit is refused as `INPUT_INVALID` before it is stored.
+- **One bus event.** A commit emits `changed` only for the source its write reaches: `metaview.conversations` after
+  notes and a snippet. A Reports message, an AI field, a sourcing message, a job post suggestion and a screening plan
+  change neither declared source, so they emit nothing, and a consumer is never told to re-read a source that did not
+  change.
 - **`submit_feedback` stays the vendor's own tool.** It is the one method narrowed to `effect: "ask"`, and no action
   or commit names it: a plugin method never sends a report to Metaview's team unasked.

@@ -57,13 +57,9 @@ const status = await run(runtime, "status", {})
 
 /** Each action's preview input, its preview answer and the answer its commit gives the plan. */
 const PLAN_INPUTS = {
-  plan_notes: { conversationId: 9001, template: "technical_role_debrief" },
+  plan_notes: { conversationId: "9001", template: "technical_role_debrief" },
   plan_snippet: { conversationId: 9002, startMs: 40_000, endMs: 65_000, title: "System design trade off", shareScope: "anyone_in_org" },
-  plan_report_create: {
-    name: "Technical debriefs",
-    description: "Platform interviews",
-    filters: [{ field_id: "default:start_time", operation: "after", value: { scope: "relative", value: -2_592_000 } }],
-  },
+  plan_report_message: { message: "Build a table of technical debriefs by interviewer over the last 30 days." },
   plan_ai_field: { name: "Notice period", prompt: "Extract the candidate's notice period in weeks.", valueType: "number" },
   plan_sourcing_search: { message: "Senior platform engineer in Amsterdam, Go and Kubernetes." },
   plan_job_post_suggestion: {
@@ -84,10 +80,12 @@ for (const action of manifest.actions) {
   if (input === undefined) throw new Error(`no recorded input for ${action.preview}`)
   const planned = await run(runtime, action.preview, input, "work")
   const bus = recordingBus(events)
+  // §8: a commit answers `{ output, trust }`, and the recorded commit case carries the inner output it answers.
   const committed = await run(runtime, action.commit, { planId: planned.planId }, "work", { bus, plan: planned })
+  if (committed?.trust !== "untrusted" || committed.output === undefined) throw new Error(`${action.commit} answered no { output, trust } envelope`)
   // The register adds the planId and keeps `method`; a recorded preview carries only §8's five preview fields.
   const previewAnswer = { output: planned.output, ...(planned.reaches === undefined ? {} : { reaches: planned.reaches }), changes: planned.changes, cost: planned.cost, trust: planned.trust }
-  actions.push({ id: action.id, preview: { answer: previewAnswer }, commit: { answer: committed } })
+  actions.push({ id: action.id, preview: { answer: previewAnswer }, commit: { answer: committed.output } })
 }
 
 const fixture = {

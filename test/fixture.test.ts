@@ -130,7 +130,11 @@ test("every recorded action replays: its preview answer, then its commit's answe
       `${action.id}'s preview`,
     )
     const bus = recordingBus()
-    assert.deepEqual(await run(runtime, declared.commit, { planId: "plan_replay" }, "work", { bus, plan: planned }), action.commit.answer, `${action.id}'s commit`)
+    // A commit answers §8's `{ output, trust }` envelope, and the recorded commit is the inner output it carries.
+    const committed = (await run(runtime, declared.commit, { planId: "plan_replay" }, "work", { bus, plan: planned })) as { output: unknown; trust: string }
+    assert.deepEqual(Object.keys(committed).sort(), ["output", "trust"], action.id)
+    assert.equal(committed.trust, "untrusted", action.id)
+    assert.deepEqual(committed.output, action.commit.answer, `${action.id}'s commit`)
     assert.deepEqual(
       bus.events.map((event) => event.event),
       declared.appliesTo === undefined ? [] : ["changed"],
@@ -146,7 +150,7 @@ test("the fixture records the one bus event the plugin declares, and only the co
   // a screening plan) nudges nothing, so a consumer is never told to re-read a source that did not change.
   assert.deepEqual(
     manifest.actions.filter((action) => action.appliesTo !== undefined).map((action) => action.id),
-    ["metaview.notes", "metaview.snippet", "metaview.report", "metaview.ai-field"],
+    ["metaview.notes", "metaview.snippet"],
   )
   for (const action of manifest.actions) {
     const recorded = fixture.actions.find((entry) => entry.id === action.id)

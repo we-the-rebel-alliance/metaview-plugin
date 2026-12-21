@@ -5,9 +5,10 @@ What this repository is for, what it is not for, what it publishes, what it cons
 asks every repository to state the same five lines; this page is the full version.
 
 - **For:** anyone who works with Metaview interviews in OpenCode. It finds and reads interviews, transcripts, AI
-  notes, candidates, scorecards, reports, sourcing, screening, sequences and job posts through Metaview's 68 MCP
-  tools; follows new conversations as a cursor-based feed of metadata; reads the signed-in person and workspace; and
-  keeps several workspaces apart, one account alias and sign-in each. Every hiring decision stays with the person.
+  notes, candidates, scorecards, reports, sourcing, referrals, screening, sequences and job posts through
+  Metaview's 73 MCP tools; follows new conversations as a cursor-based feed of metadata; reads the signed-in person
+  and workspace; and keeps several workspaces apart, one account alias and sign-in each. Every hiring decision stays
+  with the person.
 
 - **Not for:** the contract between a plugin and its host, which
   [`plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) holds; OpenCode's engine, sign-in and
@@ -31,7 +32,7 @@ asks every repository to state the same five lines; this page is the full versio
     pinned in `package-lock.json` to commit `2b82d278d07186852382fba26b51f974f3529466`. It is a development
     dependency; the runtime modules the plugin uses are bundled into `dist/index.js`.
   - OpenCode's `@opencode/plugin` 2.6.4 host API, pinned exactly in `devDependencies`; the plugin accepts hosts from
-    2.4.5 to below 2.6.0 and is tested on 2.6.4.
+    2.5.1 to below 2.7.0 and is tested on 2.6.4.
   - Metaview's MCP server at `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
@@ -41,5 +42,5 @@ asks every repository to state the same five lines; this page is the full versio
 
 From `plugin-contract` it takes the manifest shape, the accounts module, the error table, the event and cursor model
 and the one `register` call, all bundled at build time. From OpenCode it takes only the public `@opencode/plugin`
-2.5.1 API. From Metaview it takes the vendor's 68 MCP tools and two read operations over the MCP server. It imports no
+2.5.1 API. From Metaview it takes the vendor's 73 MCP tools and two read operations over the MCP server. It imports no
 app or host internals and has no runtime dependency.

@@ -590,10 +590,9 @@
         "answer": {
           "output": {
             "account": "work",
-            "conversationId": 9001,
+            "conversationId": "9001",
             "template": "technical_role_debrief",
-            "queued": true,
-            "trust": "untrusted"
+            "queued": true
           },
           "changes": [
             "Write new AI notes for conversation 9001 with the technical_role_debrief template.",
@@ -606,11 +605,10 @@
       "commit": {
         "answer": {
           "account": "work",
-          "conversationId": 9001,
+          "conversationId": "9001",
           "template": "technical_role_debrief",
           "queued": true,
-          "status": "generation_queued",
-          "trust": "untrusted"
+          "status": "generation_queued"
         }
       }
     },
@@ -625,8 +623,7 @@
             "endMs": 65000,
             "title": "System design trade off",
             "shareScope": "anyone_in_org",
-            "created": true,
-            "trust": "untrusted"
+            "created": true
           },
           "changes": [
             "Save the clip from 40.0 s to 65.0 s of conversation 9002 as a snippet titled \"System design trade off\".",
@@ -646,58 +643,36 @@
           "shareScope": "anyone_in_org",
           "snippetId": "snippet-9002",
           "snippetsTabUrl": "https://app.metaview.ai/conversations/9002/snippets",
-          "created": true,
-          "trust": "untrusted"
+          "created": true
         }
       }
     },
     {
-      "id": "metaview.report",
+      "id": "metaview.report-message",
       "preview": {
         "answer": {
           "output": {
             "account": "work",
-            "name": "Technical debriefs",
-            "description": "Platform interviews",
-            "filters": [
-              {
-                "field_id": "default:start_time",
-                "operation": "after",
-                "value": {
-                  "scope": "relative",
-                  "value": -2592000
-                }
-              }
-            ],
-            "created": true,
-            "trust": "untrusted"
+            "message": "Build a table of technical debriefs by interviewer over the last 30 days.",
+            "requestId": "metaview-38fd7584701d70a385b0b3a5af70d6d7",
+            "sent": true
           },
           "changes": [
-            "Save the report \"Technical debriefs\" over default:start_time after {\"scope\":\"relative\",\"value\":-2592000}.",
-            "Every workspace member who can see reports sees the new report, and a conversation source may be scoped to it."
+            "Start a Reports chat with the request \"Build a table of technical debriefs by interviewer over the last 30 days.\".",
+            "The agent runs for minutes and saves tables, charts and pages in Metaview, where every workspace member who can see reports reads them. It reaches no candidate by itself."
           ],
-          "cost": "Saving a report is free; Metaview's own limits apply.",
+          "cost": "A Reports message spends the workspace's plan or credits while the agent works.",
           "trust": "untrusted"
         }
       },
       "commit": {
         "answer": {
           "account": "work",
-          "name": "Technical debriefs",
-          "description": "Platform interviews",
-          "filters": [
-            {
-              "field_id": "default:start_time",
-              "operation": "after",
-              "value": {
-                "scope": "relative",
-                "value": -2592000
-              }
-            }
-          ],
-          "reportId": "rpt-created",
-          "created": true,
-          "trust": "untrusted"
+          "message": "Build a table of technical debriefs by interviewer over the last 30 days.",
+          "chatId": "chat-created",
+          "requestId": "metaview-38fd7584701d70a385b0b3a5af70d6d7",
+          "chatUrl": "https://app.metaview.ai/reports/chat-created",
+          "sent": true
         }
       }
     },
@@ -710,8 +685,7 @@
             "name": "Notice period",
             "prompt": "Extract the candidate's notice period in weeks.",
             "valueType": "number",
-            "created": true,
-            "trust": "untrusted"
+            "created": true
           },
           "changes": [
             "Create the AI field \"Notice period\" of type number over a new report named after the field.",
@@ -730,8 +704,7 @@
           "valueType": "number",
           "chatId": "chat-created",
           "fieldId": "AI:created",
-          "created": true,
-          "trust": "untrusted"
+          "created": true
         }
       }
     },
@@ -742,8 +715,7 @@
           "output": {
             "account": "work",
             "message": "Senior platform engineer in Amsterdam, Go and Kubernetes.",
-            "sent": true,
-            "trust": "untrusted"
+            "sent": true
           },
           "changes": [
             "Start a new agent search with the brief \"Senior platform engineer in Amsterdam, Go and Kubernetes.\".",
@@ -758,8 +730,7 @@
           "account": "work",
           "message": "Senior platform engineer in Amsterdam, Go and Kubernetes.",
           "searchId": "search-created",
-          "sent": true,
-          "trust": "untrusted"
+          "sent": true
         }
       }
     },
@@ -775,8 +746,7 @@
             "baseVersionId": "pv-3",
             "baseVersionOperationsCount": 4,
             "requestId": "resolve-jp-8c1f-cm-3a2b",
-            "resolved": true,
-            "trust": "untrusted"
+            "resolved": true
           },
           "changes": [
             "Accept suggestion cm-3a2b on job post jp-8c1f, against version pv-3.",
@@ -795,8 +765,7 @@
           "baseVersionId": "pv-3",
           "baseVersionOperationsCount": 4,
           "requestId": "resolve-jp-8c1f-cm-3a2b",
-          "resolved": true,
-          "trust": "untrusted"
+          "resolved": true
         }
       }
     },
@@ -809,8 +778,7 @@
             "screenId": "scr-8c1f",
             "baseVersion": 2,
             "roleContext": "A platform engineer who owns reliability.",
-            "updated": true,
-            "trust": "untrusted"
+            "updated": true
           },
           "changes": [
             "Replace the role context of screen scr-8c1f with \"A platform engineer who owns reliability.\".",
@@ -826,8 +794,7 @@
           "screenId": "scr-8c1f",
           "baseVersion": 2,
           "roleContext": "A platform engineer who owns reliability.",
-          "updated": true,
-          "trust": "untrusted"
+          "updated": true
         }
       }
     }
@@ -976,7 +943,7 @@
   "rpc": {
     "inputs": {
       "plan_notes": {
-        "conversationId": 9001,
+        "conversationId": "9001",
         "template": "technical_role_debrief"
       },
       "plan_snippet": {
@@ -986,19 +953,8 @@
         "title": "System design trade off",
         "shareScope": "anyone_in_org"
       },
-      "plan_report_create": {
-        "name": "Technical debriefs",
-        "description": "Platform interviews",
-        "filters": [
-          {
-            "field_id": "default:start_time",
-            "operation": "after",
-            "value": {
-              "scope": "relative",
-              "value": -2592000
-            }
-          }
-        ]
+      "plan_report_message": {
+        "message": "Build a table of technical debriefs by interviewer over the last 30 days."
       },
       "plan_ai_field": {
         "name": "Notice period",

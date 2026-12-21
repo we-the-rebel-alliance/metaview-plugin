@@ -20,6 +20,7 @@ import {
   MAX_PAGE_BYTES,
   probeResult,
   screenEvents,
+  secretKinds,
   SourceError,
   startTime,
   type EventActor,
@@ -266,10 +267,27 @@ function timeOf(row: Row): number | undefined {
   if (entry === undefined) return undefined
   const raw = entry["value"] ?? entry["label"]
   const value = plain(raw) ? raw["value"] : raw
-  if (typeof value === "number" && Number.isFinite(value)) return value
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}/.test(value)) return undefined
-  const time = Date.parse(value)
-  return Number.isFinite(time) ? time : undefined
+  if (typeof value === "number") return Number.isFinite(value) && Math.abs(value) <= MAX_TIME_MS ? value : undefined
+  if (typeof value !== "string") return undefined
+  // A start is a full ISO timestamp with a zone (`Z` or `±HH:MM`), and a real calendar day: a bare date, an offsetless
+  // local time or `2026-02-31T…` is not a time this source can order, so the row is left out rather than guessed at.
+  const iso = ISO_TIMESTAMP.exec(value.trim())
+  if (iso === null) return undefined
+  const [, year, month, day, hour, minute, second] = iso
+  if (!realDay(Number(year), Number(month), Number(day), Number(hour), Number(minute), Number(second))) return undefined
+  const time = Date.parse(value.trim())
+  return Number.isFinite(time) && Math.abs(time) <= MAX_TIME_MS ? time : undefined
+}
+
+/** The largest absolute epoch millisecond a JavaScript `Date` holds, and the ISO timestamp this source reads. */
+const MAX_TIME_MS = 8.64e15
+const ISO_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/
+
+/** True when a timestamp's year, month, day and time are ones a calendar has. */
+function realDay(year: number, month: number, day: number, hour: number, minute: number, second: number): boolean {
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return false
+  const held = new Date(Date.UTC(year, month - 1, day))
+  return held.getUTCFullYear() === year && held.getUTCMonth() === month - 1 && held.getUTCDate() === day
 }
 
 /** A URL-safe id segment for a person or contact. */
@@ -287,17 +305,29 @@ function personActor(entry: Row, role: string): EventActor | undefined {
   return { role, id, name }
 }
 
-/** A link into Metaview, https on the app host, without a query or fragment that could carry a token. */
+/** The longest link a table cell carries: a metaview.ai conversation path holds 2048 characters comfortably. */
+const MAX_URL_CHARS = 2048
+
+/** A link into Metaview, https on the app host, with no port, credential, query or fragment that could carry a token. */
 function appUrl(value: unknown): string | undefined {
   const raw = text(value)
   if (raw === undefined) return undefined
   try {
     const url = new URL(raw)
     if (url.protocol !== "https:" || url.hostname !== "app.metaview.ai" || url.username !== "" || url.password !== "") return undefined
-    return `${url.origin}${url.pathname}`
+    // A port is never part of a Metaview app link, and any explicit one is refused rather than silently dropped.
+    if (url.port !== "") return undefined
+    const link = `${url.origin}${url.pathname}`
+    // The link is a URL, never a truncated cell: a path over the bound is refused rather than cut with an ellipsis.
+    return link.length <= MAX_URL_CHARS ? link : undefined
   } catch {
     return undefined
   }
+}
+
+/** True when any of a row's own texts holds something the contract reads as a secret. */
+function holdsSecret(values: readonly (string | undefined)[]): boolean {
+  return values.some((value) => value !== undefined && secretKinds(value).length > 0)
 }
 
 /** One conversation as a contract event: metadata only, its text empty. */
@@ -497,6 +527,9 @@ function cell(value: string | undefined): string | null {
  * One conversation as a table row: its Metaview id, its start as a date-time, its candidate and interviewer by
  * name, whether Metaview holds a transcript, and its link. A person is a name and nothing else, and a row carries
  * no transcript, summary, email or phone number.
+ *
+ * The secret screen runs before any cell is cut: a cell cut with `…` could hide the tail of a credential and pass the
+ * screen afterwards, so a row holding a secret is dropped whole, before `cell()` sees it.
  */
 function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
   const id = text(row["id"])
@@ -506,6 +539,7 @@ function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
   const interviewer = fieldRows(row, "default:interviewer").map((entry) => text(entry["label"]) ?? text(entry["value"])).find((name) => name !== undefined)
   const recorded = flag(row["has_transcript"])
   const url = appUrl(row["url"])
+  if (holdsSecret([id, candidate, interviewer, url])) return undefined
   return {
     id: cell(id),
     start: time === undefined ? null : new Date(time).toISOString(),
@@ -517,7 +551,10 @@ function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
 }
 
 /** The provider for `plugin`, whose id binds every cursor. `package` names the page's plugin and `maxBytes` its limit. */
-export function createProvider(host: ProviderHost, options: { readonly plugin: string; readonly package: string; readonly maxBytes?: number }): Provider {
+export function createProvider(
+  host: ProviderHost,
+  options: { readonly plugin: string; readonly package: string; readonly maxBytes?: number; readonly listMaxBytes?: number },
+): Provider {
   return {
     async identity(account, call) {
       const data = await runTool(host, account, CONTEXT_TOOL, { rationale: RATIONALE }, call)
@@ -552,9 +589,9 @@ export function createProvider(host: ProviderHost, options: { readonly plugin: s
         if (line !== undefined) listed.push(line)
       }
       const hasMore = plain(answer) && answer["has_more"] === true
-      // One answer stays inside the source's maxBytes: the longest table that fits, cut at a row boundary, says more.
+      // One answer stays inside its own source's maxBytes: the longest table that fits, cut at a row boundary, says more.
       const asOf = new Date(now).toISOString()
-      const limit = options.maxBytes ?? MAX_PAGE_BYTES
+      const limit = options.listMaxBytes ?? options.maxBytes ?? MAX_PAGE_BYTES
       const snapshot = (count: number): ConversationSnapshot => ({
         account,
         data: { columns: TABLE_COLUMNS, rows: listed.slice(0, count), truncated: hasMore || count < listed.length },

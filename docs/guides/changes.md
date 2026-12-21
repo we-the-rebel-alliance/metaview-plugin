@@ -9,7 +9,7 @@ takes only the `planId` the preview answered and runs the one Metaview tool its 
 |---|---|---|---|
 | `metaview.notes` | `plan_notes` | `commit_notes` | new AI notes for one conversation, keeping the old ones as a version |
 | `metaview.snippet` | `plan_snippet` | `commit_snippet` | one clip of one conversation, with its share scope |
-| `metaview.report` | `plan_report_create` | `commit_report_create` | one saved report and the conversations it covers |
+| `metaview.report-message` | `plan_report_message` | `commit_report_message` | one message to the Reports agent, new or a refinement |
 | `metaview.ai-field` | `plan_ai_field` | `commit_ai_field` | one AI field and the instruction it runs |
 | `metaview.sourcing-search` | `plan_sourcing_search` | `commit_sourcing_search` | a brief to the sourcing agent, new or a refinement |
 | `metaview.job-post-suggestion` | `plan_job_post_suggestion` | `commit_job_post_suggestion` | one suggestion accepted or rejected on a job post |
@@ -23,15 +23,15 @@ when the agent asks in chat first.
 
 ## What a change reaches
 
-A commit emits `changed` for the source its write reaches: `metaview.conversations` after notes and a snippet, and
-`metaview.conversations.list` after a report and an AI field. A sourcing message, a job post suggestion and a screening
-plan change neither source, so they emit nothing.
+A commit emits `changed` only for the source its write reaches: `metaview.conversations` after notes and a snippet. A
+Reports message, an AI field, a sourcing message, a job post suggestion and a screening plan change neither declared
+source, so they emit nothing.
 
 | Class | Tools | What it does |
 |---|---|---|
-| `read` | 43 | reads conversations, transcripts, notes, candidates, reports, sourcing, screening, job posts, fields and templates |
-| `write` | 14 | creates or updates a report, a note, a template, an AI field, a job-post check or an application review, and enriches candidate contacts |
-| `send` | 7 | adds a candidate to a sequence or posts them to the ATS, sends a sourcing or job-post message, submits feedback, or changes screening outreach |
+| `read` | 46 | reads conversations, transcripts, notes, candidates, reports, sourcing, referrals, screening, job posts, fields and templates |
+| `write` | 13 | creates or updates a note, a template, an AI field, a job-post check or an application review, and enriches candidate contacts |
+| `send` | 10 | adds a candidate to a sequence or posts them to the ATS, sends a sourcing, job-post or Reports message, requests referrals, starts a referral search, submits feedback, or changes screening outreach |
 | `delete` | 3 | deletes a note template, a sequence or a piece of sourcing knowledge |
 | `share` | 1 | creates a snippet, which gets a share link |
 

@@ -7,13 +7,13 @@
 | Entry | `src/index.ts` | `Plugin.define({ id, setup })`, the host gate, the account wiring and one `register` call |
 | Accounts | `src/accounts.ts` | one Metaview MCP server per alias, through the contract's `accounts` module |
 | Manifest | `src/manifest.ts` | reads `package.json` `capabilities` and checks it with the contract's validator |
-| Handlers | `src/handlers/` | one handler per plugin method: the input, the answer schema, the description and the work; `actions.ts` holds the seven preview and commit pairs; the 68 vendor tools have no handler |
+| Handlers | `src/handlers/` | one handler per plugin method: the input, the answer schema, the description and the work; `actions.ts` holds the seven preview and commit pairs; the 73 vendor tools have no handler |
 | Provider | `src/provider/client.ts` | the two Metaview MCP tools the plugin reads, and the page and probe normalisation |
 
 The entry is deliberately thin. `register` from the contract wires doors 1 to 3 for the plugin's own methods: one agent
 tool per plugin method in the `metaview` namespace, the same tools in Code Mode, one RPC registration under `metaview`,
 the permission assertions on `<alias>:<operation>`, the access rules inserted into every agent and the bus writer
-(one `changed` event, which a commit emits for the source its write reaches). The 68 `mcp:` rows are the vendor server's tools: the plugin declares
+(one `changed` event, which a commit emits for the source its write reaches). The 73 `mcp:` rows are the vendor server's tools: the plugin declares
 them for their class and per-alias rules, but registers neither a handler nor an agent tool for them. This repository
 never calls `ctx.tool.transform`, `ctx.rpc.register` or `ctx.permission.assert` itself; `src/skills.ts` is the one other
 registration, for the plugin's skills.
@@ -48,10 +48,10 @@ the cursor; the plugin binds it to the plugin, source, account and scope and ref
 
 ## Recorded evidence
 
-`test/fixtures/live-tools.json` is the tool list OpenCode showed for Metaview's server on 2026-11-14. It is recorded
-evidence for the 68 pass-through tool names and their input schemas, not a test matrix; T1 runs on 2.5.1.
-`test/fixtures/provenance.json` records the capture and the historical capture host; the plugin supports and tests
-2.5.1 only.
+`test/fixtures/live-tools.json` is the tool list OpenCode showed for Metaview's server on 2026-12-21. It is recorded
+evidence for the 73 pass-through tool names and their input schemas, not a test matrix; T1 runs on 2.6.4.
+`test/fixtures/provenance.json` records the capture and the historical capture host; the plugin supports
+`>=2.5.1 <2.7.0` and tests 2.6.4.
 
 ## OpenCode APIs
 

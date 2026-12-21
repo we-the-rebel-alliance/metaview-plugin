@@ -32,9 +32,9 @@ test("the package and the manifest share one name", () => {
   assert.match(manifestHash(manifest), /^sha256:[0-9a-f]{64}$/)
 })
 
-test("the manifest declares the inventory's 87 callables by class", () => {
-  assert.equal(Object.keys(manifest.methods).length, 87)
-  assert.deepEqual(counts(), { read: 55, write: 18, send: 9, share: 2, delete: 3 })
+test("the manifest declares the inventory's 92 callables by class", () => {
+  assert.equal(Object.keys(manifest.methods).length, 92)
+  assert.deepEqual(counts(), { read: 58, write: 16, send: 13, share: 2, delete: 3 })
   assert.equal(manifest.methods["status"]?.accounts, "none")
   assert.equal(manifest.methods["accounts_list"]?.accounts, "none")
   assert.equal(manifest.methods["probe"]?.accounts, "optional")
@@ -43,14 +43,14 @@ test("the manifest declares the inventory's 87 callables by class", () => {
   assert.deepEqual(manifest.methods["probe"]?.operations, ["get_user_context"])
 })
 
-test("every pass-through MCP tool is declared with explicit accounts none, and only the recorded 68 are", () => {
+test("every pass-through MCP tool is declared with explicit accounts none, and only the recorded 73 are", () => {
   const declared = Object.keys(manifest.methods)
     .filter((method) => method.startsWith("mcp:"))
     .map((method) => method.slice("mcp:".length))
     .sort()
   const recorded = live.tools.map((tool) => tool.name).sort()
-  assert.equal(declared.length, 68)
-  assert.equal(live.count, 68)
+  assert.equal(declared.length, 73)
+  assert.equal(live.count, 73)
   assert.deepEqual(declared, recorded)
   for (const method of Object.keys(manifest.methods).filter((name) => name.startsWith("mcp:"))) {
     assert.equal(manifest.methods[method]?.accounts, "none", method)
@@ -96,7 +96,7 @@ test("the second source is a private, free conversations table in the meeting ca
 test("every action is one preview and one different commit, and no action reaches submit_feedback", () => {
   assert.deepEqual(
     manifest.actions.map((action) => action.id),
-    ["metaview.notes", "metaview.snippet", "metaview.report", "metaview.ai-field", "metaview.sourcing-search", "metaview.job-post-suggestion", "metaview.screen-plan"],
+    ["metaview.notes", "metaview.snippet", "metaview.report-message", "metaview.ai-field", "metaview.sourcing-search", "metaview.job-post-suggestion", "metaview.screen-plan"],
   )
   for (const action of manifest.actions) {
     assert.notEqual(action.preview, action.commit, action.id)
@@ -151,8 +151,8 @@ test("the manifest and the handler table declare the same methods", () => {
   )
 })
 
-test("the recorded tool list states the 2.2.6 capture host, as evidence", () => {
-  assert.equal(typeof live.host === "object" ? live.host.opencode : live.host, "2.2.6")
+test("the recorded tool list states the capture host it was listed on, as evidence", () => {
+  assert.equal(typeof live.host === "object" ? live.host.opencode : live.host, "2.4.5")
 })
 
 test("the namespace line keeps the submit_feedback guard", () => {

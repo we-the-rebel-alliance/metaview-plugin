@@ -1,15 +1,15 @@
 {
   "schema": "opencode-family/live-tools@1",
   "evidence": "live-observed",
-  "note": "Captured from the server's own tools/list. Descriptions are public tool metadata, recorded in full. No tool was called. No token, header, account id, server instructions or result text is recorded.",
-  "listedAt": "2026-11-14",
+  "note": "Captured from the server's own tool list. Descriptions are public tool metadata, recorded in full. No tool was called. No token, header, account id, server instructions or result text is recorded. The six referral and Reports tools this capture adds were recorded from the live catalogue's own signatures, with no input schema inferred.",
+  "listedAt": "2026-12-21",
   "server": "metaview",
   "namespace": "metaview",
   "endpoint": "https://mcp.metaview.ai/mcp",
   "auth": "signed-in",
   "host": {
-    "opencode": "2.2.6",
-    "via": "running OpenCode server: MCP status and active credential; raw MCP tools/list"
+    "opencode": "2.4.5",
+    "via": "running OpenCode server: MCP status and active credential; the plugin's own tool catalogue"
   },
   "protocol": {
     "version": "2025-06-18",
@@ -19,9 +19,9 @@
     }
   },
   "pages": 1,
-  "count": 68,
-  "readOnlyHints": 68,
-  "digest": "3b3659a67e6dbbcef9bc5da5b46720f9ea3cb28186edbc3a65829d7f9a68cff9",
+  "count": 73,
+  "readOnlyHints": 43,
+  "digest": "65f3388e59349f216acf468610f56d449195a81c0fa56c9ef5313ffd551e02e7",
   "tools": [
     {
       "name": "create_ai_field",
@@ -158,209 +158,6 @@
         "sha256": "b37c0bc05cd5204d305409890c428ac53a1e6945777ed441f524a7a49b54fefb",
         "length": 515,
         "text": "<usecase>Create a reusable workspace check from its title and judging instructions.</usecase>\n\n<instructions>The new check is shared across the workspace. The workspace's admin-only check modification setting applies. Write instructions that explain what to verify and what counts as a pass or failure. Use list_job_post_checks to find existing rules before creating duplicates, and run_job_post_checks to run the saved rule.</instructions>\n\n<data_model>See list_job_posts for the Job Posts data model.</data_model>"
-      }
-    },
-    {
-      "name": "create_report",
-      "title": "Create report",
-      "readOnlyHint": false,
-      "destructiveHint": true,
-      "idempotentHint": null,
-      "openWorldHint": false,
-      "annotations": {
-        "title": "Create report",
-        "readOnlyHint": false,
-        "destructiveHint": true,
-        "openWorldHint": false
-      },
-      "inputSchema": {
-        "additionalProperties": false,
-        "properties": {
-          "filters": {
-            "anyOf": [
-              {
-                "items": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Filter objects ({field_id, operation, value}) defining which conversations the report covers. REQUIRED when creating (report_id omitted) — pass an empty list [] for all conversations. When updating, omit to leave filters unchanged. Filter value formats are data, not prose: list_fields returns a filter_formats map (operations + value_format per field type; a field's type key selects its entry). IMPORTANT: date filter values are a dict, not a bare date string. Example: {\"field_id\": \"default:start_time\", \"operation\": \"after\", \"value\": {\"scope\": \"relative\", \"value\": -2592000}}"
-          },
-          "report_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "UUID of an existing report to update. Omit to create a new report. On update, only the parameters you provide change."
-          },
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Report name shown in the Reports list."
-          },
-          "description": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Optional report description, maximum 10 words. Omit or pass null to leave unchanged; pass an empty string to remove an existing description."
-          },
-          "group": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Field ID to group the report by (e.g. 'OSPT:<uuid>'; groupable=true in list_fields). Mutually exclusive with remove_grouping — never pass both."
-          },
-          "remove_grouping": {
-            "default": false,
-            "description": "True: remove the report's existing grouping (update only). Mutually exclusive with group — never pass both.",
-            "type": "boolean"
-          },
-          "field_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Field IDs (from list_fields) shown as the report's table columns."
-          },
-          "sort_field": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Field ID to sort conversation rows by (applied together with field_ids). Mutually exclusive with sort_metric, which sorts groups instead — never pass both."
-          },
-          "sort_ascending": {
-            "default": true,
-            "description": "Sort direction for sort_field (default true = ascending).",
-            "type": "boolean"
-          },
-          "metrics": {
-            "anyOf": [
-              {
-                "items": {
-                  "additionalProperties": true,
-                  "type": "object"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Metrics computed per group on a grouped report. Each dict: metric_id (required, 'aggregation:...' or 'AI:<uuid>' from list_fields), function ('mean'|'median'|'sum'|'max'|'min'; default 'mean'), metric_arguments (optional dict — check required_arguments from list_fields). Defaults are applied when creating a grouped report without metrics."
-          },
-          "sort_metric": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "How to sort groups on a grouped report: {metric_id, function ('mean'|'median'|'sum'|'max'|'min'), metric_arguments?} — same shape as metrics entries. Mutually exclusive with sort_field, which sorts conversation rows instead — never pass both."
-          },
-          "sort_metric_ascending": {
-            "default": true,
-            "description": "Sort direction for sort_metric (default true = ascending).",
-            "type": "boolean"
-          },
-          "only_show_recorded_conversations": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "True: the report covers only recorded conversations (creation default). False: also include unrecorded ones. Omit on update to leave unchanged."
-          },
-          "expand_rows": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Show grouped report rows expanded in the web-app UI."
-          },
-          "min_group_conversation_count": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Minimum conversations a group must have to appear in a grouped report."
-          },
-          "rationale": {
-            "description": "Always provide a brief explanation of why you are calling this tool",
-            "type": "string"
-          }
-        },
-        "required": [
-          "rationale"
-        ],
-        "type": "object"
-      },
-      "description": {
-        "sha256": "7b53c43f267c7e028a2ed57133a5e2d415336602fb2aefb239f4e692892b64bd",
-        "length": 1168,
-        "text": "<usecase>\nCreate a new saved report, or update an existing one (pass report_id), in the Metaview web-app.\n\nIMPORTANT: Only use this tool when the user explicitly asks to create or edit a saved report — it persists a report in the user's Reports list. For ad-hoc analysis or answering questions use search_conversations, group_conversations, or get_chart_data instead.\n\nConfirm the report's contents (name, filters, grouping, fields) with the user first — never create reports speculatively. Afterwards, share the response's url with the user.\n</usecase>\n\n<instructions>\nCreating: omit report_id; filters is REQUIRED (empty list [] = all conversations). Updating: pass report_id; only the parameters you provide change, omitted ones are left unchanged.\nFind field/metric IDs with list_fields and filter values with list_field_values.\n</instructions>\n\n<response_format>\n{\"id\", \"name\", \"url\", \"description\", \"filters\", \"field_ids\", \"sort_order\",\n \"grouped_by\", \"metrics\", \"only_show_recorded_conversations\",\n \"min_group_conversation_count\", \"visibility\", \"charts\", \"created_by\",\n \"created_at\", \"updated_at\", \"created\" (true when a new report was made)}\n</response_format>"
       }
     },
     {
@@ -1211,6 +1008,17 @@
         "length": 1565,
         "text": "<usecase>Get the workspace's credit position: balance, allowance, spend by product and person, runway, and per-person user limits. Read from the credit ledger, so it is what was actually charged.</usecase>\n\n<instructions>basis decides the usage window: PLAN reports the current plan cycle, USAGE_BASED the billing period, and POOLS all time since the first grant or charge (a member with a user limit gets their limit's period). Admins see the whole workspace, allowance, runway, and usage_by_cycle; members see only their own spend and limit, plus the balance when they have no limit. Set include_people for spend per person. usage_by_cycle covers up to 12 completed cycles plus the current one: plan cycles while a plan runs, calendar months otherwise. Runway fields another basis lacks are null.</instructions>\n\n<response_format>\n{\"basis\", \"user_limits_reset_at\", \"usage_billing_until\",\n \"allowance\": {\"total_credits\", \"used_credits\", \"remaining_credits\", \"other_credits_available\"} | null,\n \"balance\": {\"credits\", \"is_unlimited\", \"next_expiry_at\"} | null,\n \"usage\": {\"starts_at\", \"ends_at\", \"credits\", \"actions\", \"by_product\": [{\"product\", \"credits\", ...}]},\n \"by_person\"?: [{\"person_id\", \"name\", \"credits\", \"actions\", \"by_product\", ...}],\n \"runway\": {\"daily_credits\", \"runs_out_at\", \"plan_runs_out_at\", \"resets_at\", \"usage_billing_until\",\n   \"warning\"} | null,\n \"user_limits\": [{\"person_id\", \"name\", \"monthly_credits\", \"spent_credits\", \"headroom_credits\", \"at_limit\"}],\n \"usage_by_cycle\": [{\"starts_on\", \"credits\", \"actions\", \"by_product\"}]}\n</response_format>"
       }
+    },
+    {
+      "name": "get_report",
+      "title": "Get report",
+      "description": {
+        "sha256": "131d093163937d7b21779a97904f92ec6159d080922ff5b3d5d68d73fab9fae4",
+        "length": 311,
+        "text": "<usecase>\nRead a Reports chat: the agent's status, the conversation, what the chat has saved (tables, charts, pages), and the latest stored output of one of those.\n\nUse after search_reports to read a saved report's data, or after send_reports_message to follow progress and read what the agent built.\n</usecase>"
+      },
+      "signature": "tools.metaview.get_report({ report_id: string, artifact_id?: string | null, rows_cursor?: string | null, rows_limit?: number, message_limit?: number, messages_before?: string | null, rationale: string }): Promise<unknown>",
+      "evidence": "the live tool catalogue's own signature"
     },
     {
       "name": "get_screen_details",
@@ -2773,6 +2581,28 @@
       }
     },
     {
+      "name": "list_referral_candidates",
+      "title": "List referral candidates",
+      "description": {
+        "sha256": "69883aa431c44c074d4b3254410fb97a9353a16c1616dfc66b2e1fcf6815e531",
+        "length": 296,
+        "text": "<usecase>List candidates in a referral search, each with the connection who likely knows them, how they know them, and where the referral request stands, including the connection's answer once shared. Newest pack first, best match first. Use it to pick candidates for request_referrals.</usecase>"
+      },
+      "signature": "tools.metaview.list_referral_candidates({ search_id: string, pack?: number | null, limit?: number, offset?: number, rationale: string }): Promise<unknown>",
+      "evidence": "the live tool catalogue's own signature"
+    },
+    {
+      "name": "list_referral_searches",
+      "title": "List referral searches",
+      "description": {
+        "sha256": "6105f2bc69ba7a37ab182156a56f36ec1e559e737c4082d1b7df3ccbe6af3659",
+        "length": 278,
+        "text": "<usecase>List your referral searches: title, phase, candidate count and timestamps. Check it before start_referral_search: if one already covers the role, use it instead of starting another. For a search's candidates and their connections use list_referral_candidates.</usecase>"
+      },
+      "signature": "tools.metaview.list_referral_searches({ limit?: number, offset?: number, rationale: string }): Promise<unknown>",
+      "evidence": "the live tool catalogue's own signature"
+    },
+    {
       "name": "list_screen_candidates",
       "title": "List screen candidates",
       "readOnlyHint": true,
@@ -3977,6 +3807,17 @@
       }
     },
     {
+      "name": "request_referrals",
+      "title": "Request referrals",
+      "description": {
+        "sha256": "b5a65273e1373771d69ee8d7abb66d89613e98e4068813c8b248f60af3288021",
+        "length": 347,
+        "text": "<usecase>Ask each candidate's connection, by email, whether they would refer them, and mark the candidates as a Yes. The same as Request referral in the app. Only do this for candidates the user chose: it emails people in their company. On a search whose requests are manual, nobody is emailed: the user sends each connection their link.</usecase>"
+      },
+      "signature": "tools.metaview.request_referrals({ search_id: string, candidate_ids: Array<string>, rationale: string }): Promise<unknown>",
+      "evidence": "the live tool catalogue's own signature"
+    },
+    {
       "name": "resolve_job_post_suggestion",
       "title": "Resolve job post suggestion",
       "readOnlyHint": false,
@@ -4513,6 +4354,17 @@
       }
     },
     {
+      "name": "send_reports_message",
+      "title": "Send reports message",
+      "description": {
+        "sha256": "ca148382b435fc67a27107853b66c0c5c7414fbe52812330aafc1bafefa6e5e7",
+        "length": 359,
+        "text": "<usecase>\nStart a new Reports chat or send a follow-up message to an existing one so the Metaview Reports agent builds or refines saved tables, charts, or pages.\n\nThe Reports agent runs asynchronously and can query conversations, ATS applicants, Sourcing, Screening, Sequences, and scorecards, then save refreshable reports in the Metaview web app.\n</usecase>"
+      },
+      "signature": "tools.metaview.send_reports_message({ message: string, chat_id?: string | null, request_id?: string | null, rationale: string }): Promise<unknown>",
+      "evidence": "the live tool catalogue's own signature"
+    },
+    {
       "name": "send_sourcing_message",
       "title": "Send sourcing message",
       "readOnlyHint": false,
@@ -4609,6 +4461,17 @@
         "length": 1550,
         "text": "<usecase>\nStart a sourcing or research search, or follow up to refine requirements, answer agent questions, or add context.\n\nSource mode finds candidates; research mode answers market/talent questions with analysis and reports.\n\nDo NOT message the agent with questions answerable from existing data — it works asynchronously. For a search's ICP, calibration, feedback, or status use get_search_details; for surfaced candidates use list_sourcing_candidates; for cross-search metrics use get_sourcing_analytics. Only message the agent when it must DO something (search, refine, calibrate, research).\n\nOne search per role or brief. To cover several target companies, segments or locations, list them all in ONE brief, or add them to an existing search by calling this tool with its search_id — NEVER create one search per company/segment/location, and NEVER create searches in parallel. Before creating, check list_sourcing_searches for an existing search for the role in the same mode (a research search never sources candidates) and follow up on it instead.\n</usecase>\n\n<instructions>A new search returns its ID — save it for follow-ups. The agent works asynchronously. For candidate searches, first matches are typically found within a minute; poll get_sourcing_messages until the phase leaves 'busy'. Discover connected data sources with list_connectors. Setting connectors updates this search's selection before the message is sent.</instructions>\n\n<response_format>{\"search_id\", \"status\": \"message_sent\", \"phase\": \"busy\", \"next\"}</response_format>"
       }
+    },
+    {
+      "name": "start_referral_search",
+      "title": "Start referral search",
+      "description": {
+        "sha256": "9ba367b2e5d66d3f10580a099e9572ec933efc37a24608b1ab566898aef9bb2b",
+        "length": 268,
+        "text": "<usecase>Start a referral search: the agent looks for candidates for a role that someone in your workspace's network knows, then presents them with that connection. One search per role; check list_referral_searches first and never start searches in parallel.</usecase>"
+      },
+      "signature": "tools.metaview.start_referral_search({ brief: string, rationale: string }): Promise<unknown>",
+      "evidence": "the live tool catalogue's own signature"
     },
     {
       "name": "submit_feedback",

@@ -286,7 +286,7 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
           share_link: input["share_scope"] === "anyone_with_link" ? { url: `https://app.metaview.ai/snippets/snippet-${id}`, scope: "anyone_with_link" } : null,
         }
       }),
-      tool("create_report", (input) => ({ report_id: "rpt-created", name: input["name"] })),
+      tool("send_reports_message", () => ({ chat_id: "chat-created", status: "message_sent", url: "https://app.metaview.ai/reports/chat-created" })),
       tool("create_ai_field", (input) => ({ field_id: "AI:created", chat_id: "chat-created", name: input["name"] })),
       tool("send_sourcing_message", () => ({ search_id: "search-created", status: "queued" })),
       tool("resolve_job_post_suggestion", () => ({ resolved: true })),
