@@ -110,7 +110,7 @@ OpenCode `>=2.5.1 <2.7.0`, tested on 2.6.4 only, and a Metaview workspace with M
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.7
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.8
 opencode reload
 
 # open OpenCode, run /connect and choose metaview, then ask:
@@ -312,7 +312,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.7`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.8`; a later release pins its own tag.
 
 ## Licence
 
