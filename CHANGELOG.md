@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Move the contract pin to `plugin-contract` `v0.0.0-beta`, commit `06404083bb6a9f201e05c95410afefcbee0ca570`, and
+  follow it in `README.md`, the contract reference and the pin assertions.
+
 ## 0.0.8 (2026-12-21)
 
 Wave 4 (`#73`) gives the plugin a conversations table snapshot and seven typed actions that preview a change and then
