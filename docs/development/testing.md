@@ -70,7 +70,7 @@ record` redacts credentials, emails, phone numbers and home directories before i
 ## The contract pin
 
 `package.json` pins the contract to the release tag
-`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2`, and moves the pin with the contract's
+`git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.3`, and moves the pin with the contract's
 release. Never copy a contract module into this repository.
 
 The committed `package-lock.json` records the contract's repository over `git+https`, so a fresh `npm ci` needs no SSH

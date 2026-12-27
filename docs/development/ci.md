@@ -29,7 +29,7 @@ The gate is the same one a person runs locally with `npm ci --ignore-scripts && 
 ## The other workflows
 
 - `release` runs on a tag `v*`. It calls the organisation's reusable plugin release, pinned to the reviewed commit
-  `df619fa03ec7fcd69cf0c415170edc204c6418b9`. The
+  `676c58ee37ae4d3661ffca68150f37bfe84adabc`. The
   reusable checks that the tag is on `master` and names `package.json`'s version, writes the conformance report from the
   committed `dist/`, packs the tarball, writes bare-name `SHA256SUMS` and checks the files against the sums, then creates
   a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. See
