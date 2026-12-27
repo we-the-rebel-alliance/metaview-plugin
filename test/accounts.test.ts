@@ -52,7 +52,7 @@ test("the mcp mechanism registers one Metaview server per alias, named for the a
   await registration.dispose()
 })
 
-test("options.oauth validates clientId and redirectUri, omits client_id for DCR, and rejects client_secret and fixed ports", async () => {
+test("options.oauth validates clientId and redirectUri, forwards both when present, redirect_uri alone otherwise, and rejects client_secret and fixed ports", async () => {
   const { fake, servers } = context()
   const both = await registerMcpAccounts(fake, manifest, {
     accounts: { work: {} },
@@ -61,9 +61,11 @@ test("options.oauth validates clientId and redirectUri, omits client_id for DCR,
   assert.deepEqual(servers.get("metaview-work"), {
     type: "remote",
     url: "https://mcp.metaview.ai/mcp",
-    oauth: { redirect_uri: "https://app.example.test/connected" },
+    oauth: {
+      client_id: "https://app.example.test/oauth/client.json",
+      redirect_uri: "https://app.example.test/connected",
+    },
   })
-  assert.equal(Object.hasOwn((servers.get("metaview-work")?.oauth ?? {}) as object, "client_id"), false)
   await both.dispose()
 
   const dcr = await registerMcpAccounts(fake, manifest, {
@@ -76,6 +78,16 @@ test("options.oauth validates clientId and redirectUri, omits client_id for DCR,
     oauth: { redirect_uri: "https://app.example.test/connected" },
   })
   await dcr.dispose()
+
+  const absent = await registerMcpAccounts(fake, manifest, {
+    accounts: { work: {} },
+  })
+  assert.deepEqual(servers.get("metaview-work"), {
+    type: "remote",
+    url: "https://mcp.metaview.ai/mcp",
+    oauth: {},
+  })
+  await absent.dispose()
 
   const forbiddenSecretField = ["client", "Secret"].join("")
   await assert.rejects(

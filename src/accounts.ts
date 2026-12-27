@@ -108,8 +108,7 @@ export async function accountDetailsFor(context: Pick<AccountsContext, "integrat
 /**
  * Validate `options.oauth` and return the OpenCode MCP `oauth` config (no env vars, no client_secret, no fixed port).
  *
- * Metaview uses Dynamic Client Registration (DCR), and OpenCode 2.6.7 always sends a configured `client_id` even when
- * the service does not recognise it. Pass only `redirectUri` to `openCodeOAuthConfig` so `client_id` is always omitted.
+ * Forwards the full validated value (including `clientId` when provided) so the provider reads client metadata from the document.
  */
 export function resolveOAuthConfig(options: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
   const checked = oauthClientOptions(options)
@@ -118,7 +117,7 @@ export function resolveOAuthConfig(options: Readonly<Record<string, unknown>>): 
   }
   return checked.value === undefined
     ? {}
-    : (openCodeOAuthConfig({ redirectUri: checked.value.redirectUri }) as unknown as Readonly<Record<string, unknown>>)
+    : (openCodeOAuthConfig(checked.value) as unknown as Readonly<Record<string, unknown>>)
 }
 
 /** Register one MCP server per static or dynamic alias, wire revoke cleanup and return the live manager. */
