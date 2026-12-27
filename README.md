@@ -80,7 +80,7 @@ before a person confirms it.
   and MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
   experience, which Metaview holds. This repository is Metaview's tools and three metadata reads for an OpenCode
   session alone, not an MCP server or a client library for other software to import.
-- **Publishes:** `v0.0.0-beta.3` is a beta release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
+- **Publishes:** `v0.0.0-beta.4` is a beta release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
   (manifest `capabilities.version` 2, on plugin-contract v0.0.0-beta.3), its conformance report and `SHA256SUMS`;
   nothing is published to npm.
 - **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.3, pinned in `package.json` to
@@ -172,7 +172,7 @@ The beta targets OpenCode 2.6.7 with no binary yet listed as tested; other relea
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.3
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.4
 opencode reload
 
 # open OpenCode, run /mcps and choose metaview (or: opencode mcp auth metaview), then ask:
@@ -379,7 +379,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.3`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.4`; a later release pins its own tag.
 
 ## Licence
 

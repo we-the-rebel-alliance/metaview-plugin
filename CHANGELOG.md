@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.0.0-beta.4 (2026-12-27)
+
+`v0.0.0-beta.4` includes the following updates:
+
+- **Empty initial page cursor:** when an initial `events_list` read returns no conversations, its cursor stays anchored
+  at the requested window start (`since`, or the default 24-hour lookback) instead of jumping to `now`, so conversations
+  that started near `now` and finish indexing afterwards are returned on the next incremental read.
+- **`metaview.snippet` event binding:** removes `appliesTo.events` from `metaview.snippet` while keeping
+  `appliesTo.sources: ["metaview.conversations"]`, because `create_snippet` requires an integer `conversationId` and
+  explicit `startMs`/`endMs` clip bounds that metadata-only `meeting` events do not carry. `metaview.notes` remains
+  bound to `meeting` events.
+
 ## 0.0.0-beta.3 (2026-12-27)
 
 - **Contract:** moves to `plugin-contract` v0.0.0-beta.3, commit `adf52f959f68bab604d8a28c457f7d60a1517986`.

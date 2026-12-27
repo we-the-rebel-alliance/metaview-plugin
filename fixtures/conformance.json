@@ -397,7 +397,7 @@
               "label": "Northwind Recruiting"
             },
             "events": [],
-            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjVUMDk6MDA6MDAuMDAwWiIsImlkIjoiIn19",
+            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjRUMDA6MDA6MDAuMDAwWiIsImlkIjoiIn19",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/metaview-plugin",
@@ -1041,7 +1041,7 @@
     ],
     "status": {
       "name": "metaview",
-      "version": "0.0.0-beta.3",
+      "version": "0.0.0-beta.4",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
