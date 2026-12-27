@@ -14,10 +14,10 @@ const lock = JSON.parse(readFileSync(new URL("../../package-lock.json", import.m
 test("plugin-contract resolves over git+https from the tag's commit", () => {
   const entry = lock.packages["node_modules/@we-the-rebel-alliance/plugin-contract"]
   assert.ok(entry !== undefined, "the lockfile resolves plugin-contract")
-  assert.equal(entry.version, "0.0.0-beta.4")
+  assert.equal(entry.version, "0.0.0-beta.5")
   assert.match(
     entry.resolved ?? "",
-    /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#df67af905f984eb7d88ec2eae63bedfa25e61bc2$/,
+    /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#3081bcae078bbaa07cdee097e6dc96427004bce5$/,
   )
 })
 

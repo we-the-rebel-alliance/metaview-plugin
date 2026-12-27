@@ -57,7 +57,7 @@ async function hookHost(options: {
   const agents = [{ id: "build", permissions: [{ action: "*", resource: "*", effect: "allow" }] }]
   const rawTools = options.rawTools ?? []
   const asks: AssertCall[] = []
-  let evaluate: ((event: EvaluateEvent) => void | Promise<void>) | undefined
+  const evaluators: ((event: EvaluateEvent) => void | Promise<void>)[] = []
   const context = {
     options: { access: "all", accounts: { work: {}, personal: {} } },
     agent: {
@@ -99,8 +99,13 @@ async function hookHost(options: {
     },
     permission: {
       async hook(name: string, callback: (event: EvaluateEvent) => void | Promise<void>) {
-        if (name === "evaluate") evaluate = callback
-        return { dispose: async () => {} }
+        if (name === "evaluate") evaluators.push(callback)
+        return {
+          dispose: async () => {
+            const index = evaluators.indexOf(callback)
+            if (index !== -1) evaluators.splice(index, 1)
+          },
+        }
       },
       async assert(call: AssertCall) {
         asks.push(call)
@@ -119,7 +124,10 @@ async function hookHost(options: {
   } as unknown as RegisterContext
   const allowance = allowanceFor(["work", "personal"])
   const registration = await register(context, manifest, handlersFor(runtimeFor()), { mcpGuard: { actions: allowance, classifyMcpCall } })
-  assert.ok(evaluate !== undefined, "the shared guard installs one evaluate hook")
+  assert.ok(evaluators.length >= 1, "the shared guard installs at least one evaluate hook")
+  const evaluate = async (event: EvaluateEvent): Promise<void> => {
+    for (const callback of evaluators) await callback(event)
+  }
   return { evaluate, asks, dispose: registration.dispose }
 }
 
