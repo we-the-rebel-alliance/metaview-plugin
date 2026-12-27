@@ -14,14 +14,32 @@ The entry is deliberately thin. `register` from the contract wires doors 1 to 3 
 tool per plugin method in the `metaview` namespace, the same tools in Code Mode, one RPC registration under `metaview`,
 the permission assertions on `<alias>:<operation>`, the access rules inserted into every agent and the bus writer
 (one `changed` event, which a commit emits for the source its write reaches). The 73 `mcp:` rows are the vendor server's tools: the plugin declares
-them for their class and per-alias rules, but registers neither a handler nor an agent tool for them. This repository
-never calls `ctx.tool.transform`, `ctx.rpc.register` or `ctx.permission.assert` itself; `src/skills.ts` is the one other
-registration, for the plugin's skills.
+them for their class and per-alias rules, but registers neither a handler nor an agent tool for them. The seven action-backed raw
+mutation rows (`create_ai_field`, `create_snippet`, `generate_notes`, `resolve_job_post_suggestion`,
+`send_reports_message`, `send_sourcing_message`, `update_screen_plan`) carry `effect: "ask"`: the vendor's own tool asks
+every time, the action shows more before you decide (`read-only` still refuses them, and a commit asks once with its
+fresh `call_<uuid>` inner call id); every
+other raw mutation row works by class, and `src/mcp-classify.ts` forces a fresh question for the credit-spending tools
+`enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback` and
+`update_screen_outreach`. Strict classes ask every time in the generated rules, ordinary non-spending writes follow the
+person's rules, and `read-only` denies every non-read call. A person's own later rule can override a generated rule, and
+`status` names any agent whose own rules override them; the plugin does not proxy the vendor tools beyond that
+permission hook. The raw read rows that can generate summaries or evaluate AI fields (`search_conversations`,
+`group_conversations`, `get_chart_data`) keep class `read` and carry `effect: "ask"`; passive stored-data and metadata
+reads carry no effect. The seven typed `commit_*` methods carry `effect: "ask"`, so the host asks before the commit;
+every commit asks freshly once and runs its one declared tool through the contract's single-use plan journal.
+Free and paid actions run their one tool after the fresh forced question; paid paths preview the contract's unknown
+price `{ kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" }` and never a zero-dollar
+placeholder because the vendor reports no price or measured usage. `submit_feedback` has no typed pair and is a send
+call that asks every time. This repository never calls `ctx.tool.transform`,
+`ctx.rpc.register` or `ctx.permission.assert` itself; `src/skills.ts` is the one other registration, for the plugin's
+skills.
 
 ## The call path
 
 1. OpenCode loads `dist/index.js` through the package's `./server` export and calls `setup(ctx)`.
-2. `assertHost` refuses an OpenCode release outside `>=2.5.1 <2.7.0`, unless `allowUntestedHost` is set.
+2. `assertHost` refuses only a host that lacks a required API; a release other than OpenCode 2.6.7 starts and reports
+   untested status.
 3. `src/accounts.ts` adds one MCP server per alias through `ctx.mcp.transform`, named `metaview` or
    `metaview-<alias>`, all at Metaview's one endpoint.
 4. `register` checks the handler table against `capabilities.methods`, resolves the accounts from the options,
@@ -37,21 +55,40 @@ registration, for the plugin's skills.
 hold a token and does not call an HTTP API: it finds the account's MCP tool through `ctx.tool.list()` and executes it
 through OpenCode's own executor, so the vendor tool's permission rule applies too.
 
-- `get_user_context` names the signed-in owner: the participant id, else the user id, else the organisation id, with
-  the workspace's name as its label.
+- `get_user_context` names the signed-in owner by the exact participant subject, `metaview:<participant_id>`, with the
+  workspace's name as its label. There is no fallback to the numeric user id or the organisation id and no fabricated
+  label: a missing participant or workspace is `UNAVAILABLE`.
 - `search_conversations` lists the conversations in a window, filtered on `default:start_time` with a relative `after`
-  and sorted oldest first. `default:start_time`, `default:candidate` and `default:interviewer` become the event's time
-  and actors; `app.metaview.ai` links are kept without a query or fragment; the text stays empty.
+  and sorted oldest first. The source calls pin `fields` to `default:start_time`, `default:candidate` and
+  `default:interviewer`, overriding a saved report's configured fields when `report_id` is sent; they therefore never
+  generate summaries or evaluate `AI:*` fields, and the sources stay `cost: { "class": "free" }`. `default:start_time`, `default:candidate` and
+  `default:interviewer` become the event's time and actors; actor ids are `metaview:<exact subject>`, preserving case
+  and punctuation, with the signed-in self participant sharing the same id as a matching contact. A label is never an
+  id fallback; an email address or phone number is never emitted as a name, actor id, conversation id or link, and an
+  event whose own fields carry contact-like data is withheld while a contact-like link is omitted. Exact opaque and
+  bare numeric provider subjects stay ids. A refused event never echoes a secret or contact-like id, and a refused
+  sensitive or contact-like id enters the cursor only as a one-way digest; when that anchor cannot be resolved the
+  page refuses with `CURSOR_INVALID` rather than skipping same-start peers. `app.metaview.ai` links are kept without a
+  query, fragment or contact-like path; the text stays empty. Every event field, including actors, external ids, titles
+  and URLs, is screened for credentials before delivery.
 
 The page, cursor, probe answer and event hashes come from the contract's `events` and `cursor` modules. The consumer owns
 the cursor; the plugin binds it to the plugin, source, account and scope and refuses one that another account presents.
+The contract's plan journal persists each preview and its result in `opencode/plugin-data/metaview/execution.sqlite`
+under the person's data folder (15 minutes to commit, including after a restart; finished records deleted after seven
+days; unknown outcomes kept). The plugin wires no action-grant verifier, key or host-supplied
+verifier wiring. A call carrying a grant token fails closed with `GRANT_INVALID`; the host permission ask is the commit
+path.
 
 ## Recorded evidence
 
-`test/fixtures/live-tools.json` is the tool list OpenCode showed for Metaview's server on 2026-12-21. It is recorded
-evidence for the 73 pass-through tool names and their input schemas, not a test matrix; T1 runs on 2.6.4.
-`test/fixtures/provenance.json` records the capture and the historical capture host; the plugin supports
-`>=2.5.1 <2.7.0` and tests 2.6.4.
+`test/fixtures/live-tools.json` holds 73 pass-through tool names. Of these, 67 come with input schemas and annotations
+from the signed-in OpenCode 2.4.5 server capture on 2026-12-21; the six referral and Reports tools are an offline
+signature-only supplement with no input schema or annotations. It is recorded evidence for names and schemas, not a
+test matrix, and the supplement is not claimed as signed-in provenance; T1 runs on the exact 2.6.7 host.
+`test/fixtures/provenance.json` records the 67-tool capture, its host and the six-tool supplement, and marks
+`fixtures/conformance.json` as a generated synthetic double with `accounts.real: false`. The plugin targets
+OpenCode 2.6.7, starts on other releases with untested status, and lists no tested binary until a stock run is recorded.
 
 ## OpenCode APIs
 

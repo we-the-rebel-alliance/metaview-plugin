@@ -1,16 +1,22 @@
 ---
 name: metaview-candidate-brief
-description: "Interview prep, debriefs, evidence packs, finalist comparisons, scorecard checks and draft feedback from Metaview, leaving every hiring decision to the user. Not for non-hiring meetings."
+description: "Metaview recruiting interview prep, debriefs, evidence packs, finalist comparisons, scorecard checks and draft feedback, leaving every hiring decision to the user. Not for Ashby pipeline data, general meeting notes or recordings in Granola, Wispr Flow or Plaud, or non-hiring meetings."
 ---
 
 # Candidate brief
 
 Use this skill for interview prep, a debrief, an evidence pack, a finalist comparison, a scorecard check or draft
 feedback. It uses the `metaview` skill's steps to find people and conversations; this skill decides what to read and how
-to write it up. Everything here is read-only: nothing is saved to Metaview or the ATS.
+to write it up. Everything here is read-only: nothing is saved to Metaview or the ATS. For Ashby recruiting pipeline
+data, or general meeting notes and recordings in Granola, Wispr Flow or Plaud, use that tool instead; non-hiring
+meetings belong elsewhere.
 
 If Metaview's tools are absent, run `/connect` and choose the account's server; on the plugin's own reads pass the same
-`account` alias.
+`account` alias. The host owns sign-in and shows the access it requests and whatever access report the provider
+supplies. This plugin does not receive or verify Metaview OAuth scope names, and `probe` confirms only the signed-in
+owner and workspace, not scopes. If the owner is the wrong workspace, the host reports a reduced grant, or a call
+returns `PERMISSION_DENIED` or `NEEDS_SIGN_IN`, say what is limited or unknown and stop; never use another alias to
+fill a gap.
 
 ## Inputs
 
@@ -23,14 +29,22 @@ If Metaview's tools are absent, run `/connect` and choose the account's server; 
 
 1. `get_user_context` once: if the user is a member, the brief must say it may miss rounds they cannot see.
 2. Per candidate: `search_conversations` on the candidate filter, no `fields` first. List every round with interviewer,
-   date and stage (the event title). Unrecorded rounds count in coverage but are never cited.
+   date and link. The event title only names the conversation id, not the interview stage; name a stage only from a
+   tool field that actually returns one, otherwise say the stage is not stated. The conversations feed withholds
+   contact-like ids and actor details and never emits email addresses or phone numbers; do not reconstruct them from
+   other tools for the brief. Unrecorded rounds count in coverage but are never cited.
 3. Read at the depth the count calls for: summaries for a typical 3-5 round loop, then at most one or two transcripts
-   (`limit` 5 or less) for the round that matters most or for a point the summaries disagree on.
-4. `fetch_candidates` for the profile and the ATS scorecards. A missing ATS part is "not available", not "none".
+   (`limit` 5 or less) for the round that matters most or for a point the summaries disagree on. Cite an individual
+   only from that conversation with its time range. An aggregate count or chart may show coverage or themes, never
+   what a named candidate said or did.
+4. `fetch_candidates` for the profile and the ATS scorecards. ATS data is in scope only when the workspace connects an
+   ATS and this account may read it. A missing ATS part is "not available", not "none", "no ATS" or a negative fact
+   about the candidate. Never use another alias or source to fill it.
 5. Sources stop there. A calendar may give only this interview's own time and title, when Metaview lacks them: ask for
    those fields alone (no attendees or descriptions), and never name or list other meetings. Never search mail, chat,
-   files or the web for the candidate, or try variants of their name, unless the user asks. Nothing found in Metaview:
-   say so, as the `metaview` skill's "An empty result" says, and ask for the candidate's email or the role.
+   files, other notes tools or the web for the candidate, or try variants of their name, unless the user names that
+   source. Never copy candidate data to another destination or create a share link. Nothing found in Metaview: say so,
+   as the `metaview` skill's "An empty result" says, and ask for the candidate's email or the role.
 
 ## Prep brief (before a round)
 
@@ -52,9 +66,10 @@ with a link and time range.
 
 - A competency no round tested reads "no evidence": unknown, never a weakness.
 - Where rounds or a scorecard and its transcript disagree, show both sides.
-- For several candidates, put them side by side per competency. **No ranking, overall score or "hire X".** Asked "who
-  should we hire", lay out the evidence, say the decision is the user's or the panel's, and name what would settle the
-  open points (a reference check, a follow-up question, a work sample).
+- For several candidates, put them side by side per competency. **No ranking, overall score or "hire X".** Refuse a
+  ranked list or recommendation even when asked, and never derive one from an AI field, fit band or aggregate count.
+  Asked "who should we hire", lay out the evidence, say the decision is the user's or the panel's, and name what would
+  settle the open points (a reference check, a follow-up question, a work sample).
 
 ## Draft feedback or a scorecard
 
@@ -71,6 +86,14 @@ saved to Metaview or the ATS. No comments on personality, accent, age or appeara
 
 ## Follow-ups, only when asked
 
-- Sending the brief to a document, chat or email: the user names the destination; confirm it and what is left out.
-- A Metaview candidate pack or debrief note (`generate_notes`, `manage_notes_sources`) is a change: load
-  `metaview-write`.
+- Sending the brief to a document, chat or email: the user names the exact destination; confirm the destination, the
+  content and what is left out before anything leaves Metaview. Never choose a destination or public link yourself.
+- A Metaview candidate pack or debrief note is a change: load `metaview-write` and preview with `plan_notes`. The
+  notes action spends unpriced plan or credits with no finite bound or measured usage, so `commit_notes` asks freshly
+  with an unknown price before dispatch; the vendor's own `generate_notes` asks every time (the action shows more before
+  you decide), and `manage_notes_sources`
+  asks freshly every time through the per-call classifier because it regenerates notes; use Metaview's app to change
+  notes sources when the host refuses or the person declines.
+- Reading content through Metaview's tools can generate summaries or evaluate AI fields with unknown cost; where
+  `notes_on_platform_credits` shows, reads may draw shared credits. Say the cost is unknown and ask before bulk or AI
+  field reads; credits are never converted to dollars.

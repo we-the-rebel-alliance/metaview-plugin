@@ -25,6 +25,10 @@
   ],
   "connection": {
     "accountLabel": "Metaview account",
-    "instructions": "Sign in with the Metaview account you use for recruiting. Review the requested access to candidate conversations and interview transcripts."
+    "instructions": "Sign in with the Metaview account you use for recruiting. Review the access the host requests for candidate conversations and interview transcripts. This plugin declares no scope names and does not verify Metaview's granted scopes; check the signed-in account and workspace with probe before reading.",
+    "setup": {
+      "kind": "provider_registration",
+      "audience": "admin"
+    }
   }
 }

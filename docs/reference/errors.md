@@ -13,13 +13,20 @@ The full table of codes is generated from the contract into the
 - **`ACCOUNT_REQUIRED`**: more than one alias is configured and the call named none. Pass `account`; the refusal's next
   step lists the aliases. `ACCOUNT_UNKNOWN` means the alias is not one `options.accounts` declares.
 - **`ACCOUNT_MISMATCH`**: the item belongs to another account. Read it with the account that owns it.
-- **`CURSOR_INVALID`**: a cursor belongs to the plugin, source, account and scope that issued it. Pass it with the same
-  `account` and `reports` scope, or start again without it.
+- **`CURSOR_INVALID`**: a cursor belongs to the plugin, source, account and scope that issued it, or its digest boundary
+  row is gone or cannot be resolved. Pass a bound cursor with the same `account` and `reports` scope, or start again
+  without it; a missing boundary is refused rather than skipping peers at the same start.
 - **`CURSOR_EXPIRED`**: Metaview no longer keeps the history the cursor names. Read again without the cursor and accept
   the window that is gone.
+- **`GRANT_INVALID`**: this plugin wires no action-grant verifier or key, so a call that carries a signed grant token
+  fails closed. Commit through the tool or RPC permission ask path instead.
+- **`BUDGET_EXCEEDED`**: a paid Metaview write (notes, a Reports message, a sourcing search or a screen plan scoring
+  change) has no published USD price or credit count, no finite bound and no provider-reported measured usage, so its
+  commit asks freshly with an unknown-price credit cost and runs after confirmation; never retry an uncertain outcome
+automatically.
 - **`RATE_LIMITED`**: Metaview asked the plugin to slow down. Wait, then retry; do not retry in a tight loop.
-- **`HOST_UNTESTED`**: OpenCode is outside the plugin's tested range (`>=2.5.1 <2.7.0`). Install a supported release, or
-  set `allowUntestedHost` knowingly for a test host.
+- **`HOST_UNTESTED`**: the OpenCode release is untested, and the beta targets `2.6.7`. The plugin
+  starts and reports untested status; only a missing required API refuses.
 - **`UNAVAILABLE`**: Metaview could not be reached, or its answer was not the shape the plugin expects. Try again, then
   check the plugin's status.
 - **`SCHEMA_VIOLATION` from setup**: a bundled `skills/<id>/SKILL.md` has invalid YAML, a missing name or description,

@@ -1,9 +1,47 @@
 # Changelog
 
-## Unreleased
+## 0.0.0-beta (2026-12-27)
 
-- Move the contract pin to `plugin-contract` `v0.0.0-beta`, commit `06404083bb6a9f201e05c95410afefcbee0ca570`, and
+- **Contract:** moves to `plugin-contract` v0.0.0-beta.1, commit `db6f0b6c3d407022e0ec8527df9063589a33fc10`.
+- **OpenCode 2.6.7 baseline.** Bump the supported OpenCode version from `2.6.6` to `2.6.7` with `tested: []`.
+- Move the contract pin to `plugin-contract` `v0.0.0-beta`, commit `f69c3b5ae77c52546e5e6c0a2def611dfeb46ec0`, and
   follow it in `README.md`, the contract reference and the pin assertions.
+- **Manifest v2.** Set the package version to `0.0.0-beta`, `capabilities.version` to 2 and
+  the exact OpenCode host to `2.6.6` with an empty `tested` list, and pin `@opencode/plugin` and `@opencode/sdk` to
+  `2.6.6`. Classify both private `meeting` sources, declare the feed's `bus` signal, convert actions to combined
+  `effects` and drop unsupported reversibility claims. Refresh the skills, sign-in copy and generated docs for host
+  owned sign-in, personal interview data, aggregate versus individual reads, ATS scope, confirmed changes, and refusal
+  of ranking and unintended sharing.
+- **Metering hardening.** Keep both metadata sources `cost: { class: "free" }` with regression tests that their
+  `search_conversations` calls pin `fields` to `default:start_time`, `default:candidate` and `default:interviewer`,
+  including on report-scoped reads, so they generate no summary and evaluate no `AI:*` field; classify passive
+  reads of stored data and metadata as open reads, while `search_conversations`, `group_conversations` and
+  `get_chart_data` keep class `read` and carry `effect: "ask"` because summaries or AI field evaluation can draw plan
+  or shared credits. Force a fresh question on credit-spending and immediate-reranking raw mutations
+  (`enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`,
+  `update_screen_outreach`, `update_application_review_icp`, `restore_application_review_icp`). Give typed previews
+  structured costs: `{ class: "free", note }`, `{ usd_micros: 0, kind: "bound" }` for a company-context-only screen plan, or `{ kind: "unknown", unit: "credits", note: "Metaview publishes no
+  per-call price" }`; paid notes, Reports, sourcing and scoring screen-plan commits ask freshly before running, and
+  snippet, AI field, job post suggestion and company-context-only screen plan stay available. Credits are never
+  converted to dollars, no zero-dollar placeholder is used for a paid call, and docs and skills describe the cost and access rules. A
+  follow-up review pinned explicit metadata fields on report-scoped reads, removed unreachable dispatch code and stale
+  commit descriptions, verified tool description and namespace budgets, and added skill routing across neighbouring tools.
+- **Review hardening.** Classify `update_application_review_rules` as `admin` (`effect: "ask"`), keep `effect: "ask"`
+  on the seven action-backed vendor tools (the vendor's own tool asks every time; the action shows more before you decide,
+  `read-only` still refuses them, and a commit asks once), and make each typed `commit_*` host-asked with
+  `effect: "ask"` and keep the contract's single-use plan journal and replay, with deterministic request keys where the
+  vendor supports them;
+  reconcile the skills, security notes and configuration for those rules and the shared host boundary; use exact
+  provider participant subjects for owner and actor ids under `identityService: "metaview"`, with no slug collisions,
+  email-like values, name-as-id or organization fallback; keep refused sensitive ids in cursors only as one-way
+  digests; screen every event field, including actors, ids and links, for credentials; keep scope reporting truthful by
+  not claiming verified OAuth scopes; correct live-tools provenance for its six offline signature-only entries with
+  missing schemas; mark the generated conformance fixture synthetic with `accounts.real: false`; fix `search_reports`
+  skill arguments and the candidate-brief title versus stage wording. A second static review tightened identity and
+  cursor boundaries: a missing digest cursor anchor is refused as `CURSOR_INVALID` rather than skipping same-start
+  peers, contact-like phone values and conversation ids are withheld alongside emails while exact opaque and numeric
+  provider ids remain ids, refused ids hash contact-like values, and docs and skills state that raw mutation access
+  comes from generated agent permission rules and that no action-grant or durable execution verifier is wired.
 
 ## 0.0.8 (2026-12-21)
 

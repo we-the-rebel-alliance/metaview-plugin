@@ -1,9 +1,9 @@
 /**
  * The fixture's signed grants: a host key generated once, and the five cases the contract names, recorded beside it.
  *
- * This module is a recorder's helper, never runtime code: the plugin itself verifies grants through `register`'s own
- * wiring, and the key here is a test key that signs nothing but the fixture's recorded cases. The seed is fixed, so
- * recording the fixture twice produces the same bytes.
+ * This module is a recorder's helper, never runtime code: the key here is a test key that signs nothing but the
+ * fixture's recorded cases. The production entry wires no action-grant verifier and ships no key; its typed commits
+ * rely on the host's permission ask. The seed is fixed, so recording the fixture twice produces the same bytes.
  */
 import { createHash, createPrivateKey, createPublicKey } from "node:crypto"
 import { signGrant } from "@we-the-rebel-alliance/plugin-contract/grant"

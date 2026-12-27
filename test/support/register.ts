@@ -3,7 +3,8 @@
  *
  * A preview runs through the register's own RPC entry, which validates the input, mints the plan and answers the
  * preview fields; a commit runs the same entry with the planId the preview answered and the host-signed action grant.
- * The permission gate allows everything, so the test is about the contract's wiring, never the host's policy.
+ * The permission gate allows everything, so the test is about the contract's wiring, never the host's policy. The
+ * generated key pair below wires the contract's grant verifier for tests only: the production entry ships no grant key.
  */
 import type { ActHost } from "@we-the-rebel-alliance/plugin-contract/act"
 import type { AgentLike, PermissionRule } from "@we-the-rebel-alliance/plugin-contract/access"
@@ -74,8 +75,15 @@ export interface Door {
   dispose(): Promise<void>
 }
 
+/** A test-controlled answer for the permission gate: absent decline leaves every ask allowed. */
+export interface DoorAsk {
+  decline?: boolean
+  /** When present, every permission assertion is recorded here. */
+  asks?: unknown[]
+}
+
 /** Register the plugin's real handlers over `runtime`, with the given public key and a store that spends each jti once. */
-export async function doorFor(runtime: HandlerRuntime, publicKey: string): Promise<Door> {
+export async function doorFor(runtime: HandlerRuntime, publicKey: string, ask: DoorAsk = {}): Promise<Door> {
   const permissions: PermissionRule[] = [{ action: "*", resource: "*", effect: "allow" }]
   const agents: AgentLike[] = [{ id: "build", permissions }]
   const sessions = new Map<string, { agent: string; permissions: readonly PermissionRule[] }>()
@@ -102,14 +110,17 @@ export async function doorFor(runtime: HandlerRuntime, publicKey: string): Promi
       },
     },
     permission: {
-      assert: async () => undefined,
+      assert: async (input: unknown) => {
+        ask.asks?.push(input)
+        if (ask.decline === true) throw new Error("declined by the synthetic host")
+      },
       hook: async () => ({ dispose: async () => undefined }),
       list: async () => [],
       reply: async () => undefined,
     },
     tool: {
-      transform: async (callback: (editor: { namespace(input: unknown): void; add(input: unknown): void }) => void) => {
-        callback({ namespace: () => undefined, add: () => undefined })
+      transform: async (callback: (editor: { list(): readonly unknown[]; update(id: string, change: (tool: unknown) => void): void; namespace(input: unknown): void; add(input: unknown): void }) => void) => {
+        callback({ list: () => [], update: () => undefined, namespace: () => undefined, add: () => undefined })
         return { dispose: async () => undefined }
       },
     },

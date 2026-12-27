@@ -75,7 +75,7 @@ async function definitionOf() {
   return definition
 }
 
-test("the real OpenCode 2.6.4 host registers every skills/<name>/SKILL.md after load", { timeout: 120_000 }, async () => {
+test("the real OpenCode 2.6.7 host registers every skills/<name>/SKILL.md after load", { timeout: 120_000 }, async () => {
   const definition = await definitionOf()
   const ids = readdirSync(join(root, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -91,7 +91,7 @@ test("the real OpenCode 2.6.4 host registers every skills/<name>/SKILL.md after 
   const host = (await OpenCode.create({
     plugins: [definition],
     config: { directory: project },
-    app: { name: "opencode", version: "2.6.4" },
+    app: { name: "opencode", version: "2.6.7" },
     log: { level: "error", emit: () => undefined },
   })) as unknown as Host
   try {
@@ -147,7 +147,7 @@ test("the real OpenCode 2.6.4 host registers every skills/<name>/SKILL.md after 
   }
 })
 
-test("each account's MCP server is registered with the real OpenCode 2.6.4 host", { timeout: 120_000 }, async () => {
+test("each account's MCP server is registered with the real OpenCode 2.6.7 host", { timeout: 120_000 }, async () => {
   const definition = await definitionOf()
   const project = mkdtempSync(join(tmpdir(), "metaview-mcp-project-"))
   const isolated = isolate()
@@ -166,7 +166,7 @@ test("each account's MCP server is registered with the real OpenCode 2.6.4 host"
   const host = (await OpenCode.create({
     plugins: [wrapper],
     config: { directory: project },
-    app: { name: "opencode", version: "2.6.4" },
+    app: { name: "opencode", version: "2.6.7" },
     log: { level: "error", emit: () => undefined },
   })) as unknown as Host
   try {
@@ -191,7 +191,7 @@ test("each account's MCP server is registered with the real OpenCode 2.6.4 host"
 })
 
 test("the real host registers the plugin's own methods and no vendor tool as its own", { timeout: 120_000 }, async () => {
-  const run = await createHost({ directory: root, version: "2.6.4", pluginId: "metaview" })
+  const run = await createHost({ directory: root, version: "2.6.7", pluginId: "metaview" })
   try {
     const own = Object.keys(manifest.methods)
       .filter((method) => !method.startsWith("mcp:"))

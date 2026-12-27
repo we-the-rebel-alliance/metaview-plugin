@@ -2,17 +2,31 @@
  * The typed Metaview writes, each previewed and then committed (contract §8).
  *
  * Every pair has the same shape. The preview validates the input, writes nothing and calls Metaview not at all; it
- * answers exactly the values the commit would send, the account, whom it reaches and what changes, and the `planId`
- * the commit takes. The commit reads the stored plan, refuses one whose account or values are not the ones this plugin
- * produced, runs the one Metaview MCP tool the pair declares, and answers `{ output, trust }` as §8 does.
+ * answers exactly the values the commit would send, the account, whom it reaches and what changes, its structured
+ * cost, and the `planId` the commit takes. The commit reads the stored plan, refuses one whose account or values are
+ * not the ones this plugin produced, and either runs the one Metaview MCP tool the pair declares for a free path,
+ * answering `{ output, trust }` as §8 does.
+ *
+ * A paid write (notes, Reports message, sourcing search, or a screen plan change to sections or role context) has no
+ * published USD price or credit count, no finite host spending ceiling and no provider-reported measured usage. Its
+ * preview carries the contract's unknown-price cost shape in credits, and its commit asks freshly every time before
+ * dispatching the one vendor tool. Creating an AI field, saving a snippet, resolving a job post suggestion and
+ * changing only a screen's company context do not spend Metaview credits and stay available. Raw reads that can
+ * evaluate AI fields or generate summaries on demand carry `effect: "ask"` in the manifest; metadata-only source reads
+ * stay free.
  *
  * The commit's account is the plan's own, resolved by the register from the plan it stored, so a plan made for one
- * alias can never be committed under another. `submit_feedback` is deliberately absent: its manifest row is `ask`, and
- * a plugin method must never send a report unasked.
+ * alias can never be committed under another. Each commit method carries `effect: "ask"`, so the host asks before the
+ * one dispatch, and the contract's plan journal accepts a plan once and replays a completed answer without a second
+ * provider call. `submit_feedback` has no typed pair and asks every time as a `send` raw tool.
  *
- * Metaview validates nothing by schema: its MCP tools take free-form objects and check them server side. Each handler
- * therefore validates its own input strictly, in the preview and again in the commit, and sends only the parameter
- * names Metaview's own tools document.
+ * Idempotency keys are sent only where Metaview's own tool documents one: Reports messages carry a deterministic
+ * `request_id` derived from their message and chat, and a job post resolve carries the caller's `request_id`. The
+ * other five vendor tools document no such key; their single-use plan and the host's explicit commit ask are the
+ * protection, and a failed or ambiguous dispatch is never retried automatically. Metaview validates nothing by
+ * schema: its MCP tools take free-form objects and check them server side. Each handler therefore validates its own
+ * input strictly, in the preview and again in the commit, and a free commit sends only the parameter names Metaview's
+ * own tools document.
  */
 import { createHash } from "node:crypto"
 import { COMMIT_INPUT, type MethodCall, type MethodHandler, PLAN_MAX_BYTES, PLAN_OUTPUT, refusal, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
@@ -73,8 +87,21 @@ function changeLine(line: string): string {
   return held.length <= MAX_CHANGE_CHARS ? held : `${held.slice(0, MAX_CHANGE_CHARS - 3)}...`
 }
 
+/** A free path's preview cost: no charge, no price units and no zero-dollar placeholder. */
+function freeCost(note: string): Record<string, unknown> {
+  return { class: "free", note }
+}
+
+/**
+ * A paid path's preview cost: Metaview publishes no per-call price or credit count, so the preview carries the
+ * contract's unknown-price shape in credits and never a zero-dollar placeholder.
+ */
+function unknownPaidCost(_method: string, _what: string): Record<string, unknown> {
+  return { kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" }
+}
+
 /** The plan a preview answers, with its fields checked against the contract's own bounds before they are stored. */
-function planAnswer(method: string, output: Record<string, unknown>, changes: readonly string[], reaches: readonly string[], cost: string): Record<string, unknown> {
+function planAnswer(method: string, output: Record<string, unknown>, changes: readonly string[], reaches: readonly string[], cost: Record<string, unknown>): Record<string, unknown> {
   const lines = changes.map(changeLine)
   if (lines.length === 0 || lines.length > MAX_CHANGES) {
     throw new RegisterError(refusal("PLAN_INVALID", `the ${method} preview names ${lines.length} changes, and the contract allows 1 to ${MAX_CHANGES}`, "Report it to the plugin's maintainers."))
@@ -110,13 +137,6 @@ function idIn(answer: unknown, keys: readonly string[]): string | undefined {
     }
   }
   return undefined
-}
-
-/** One tool answer's own status word, when it answers one. */
-function statusIn(answer: unknown): string | undefined {
-  if (!plain(answer)) return undefined
-  const data = plain(answer["data"]) ? (answer["data"] as Record<string, unknown>) : {}
-  return text(answer["status"]) ?? text(data["status"])
 }
 
 /** What a write handler needs: the provider. The register owns the account and the plan. */
@@ -224,7 +244,7 @@ export function createPlanNotesHandler(): MethodHandler {
   return {
     description:
       "Preview writing new AI notes for one Metaview conversation, with a template or the one Metaview picks; nothing is written. " +
-      "Generation runs in about thirty seconds and preserves the earlier notes as a version. It answers the planId commit_notes commits.",
+      "The preview shows the unknown-price credit cost; commit_notes asks freshly before it writes.",
     input: NOTES_INPUT,
     output: PLAN_OUTPUT,
     async run(input, call) {
@@ -243,7 +263,7 @@ export function createPlanNotesHandler(): MethodHandler {
           "The earlier notes stay as a version the workspace can revert to, and everyone who can see the conversation sees the new notes.",
         ],
         [],
-        "Writing notes spends the workspace's plan or credits; Metaview's own limits apply.",
+        unknownPaidCost("commit_notes", "writes notes that spend the workspace's plan or credits, with no published USD price, credit count or finite bound"),
       )
     },
   }
@@ -252,7 +272,7 @@ export function createPlanNotesHandler(): MethodHandler {
 /** `commit_notes`: write the notes plan_notes previewed, with `generate_notes`. */
 export function createCommitNotesHandler(parts: ActionParts): MethodHandler {
   return {
-    description: "Commit a plan_notes: write the notes it previewed with generate_notes, as the account's own Metaview user. It takes only the planId plan_notes answered.",
+    description: "Commit a plan_notes: write the AI notes it previewed with generate_notes, as the account's own Metaview user. It takes only the planId plan_notes answered.",
     input: COMMIT_INPUT,
     output: {
       type: "object",
@@ -270,11 +290,11 @@ export function createCommitNotesHandler(parts: ActionParts): MethodHandler {
           conversation_id: values.conversationId,
           ...(values.template === undefined ? {} : { template: values.template }),
           ...(values.templateDefinitionId === undefined ? {} : { template_definition_id: values.templateDefinitionId }),
-          rationale: "Write AI notes for one conversation because the signed-in user asked for them.",
+          rationale: "Write new AI notes because the signed-in user asked for them.",
         },
         call,
       )
-      const status = statusIn(answer)
+      const status = idIn(answer, ["status"])
       await call.bus.emit("changed", { capability: CONVERSATIONS, account: call.account, reason: "notes" })
       return {
         output: {
@@ -409,13 +429,13 @@ export function createPlanSnippetHandler(): MethodHandler {
             : "The share link opens for signed-in members of the workspace only.",
         ],
         [],
-        "Saving a snippet is free; Metaview's own limits apply, and its clip renders about a minute after the call.",
+        freeCost("Saving a snippet is free; Metaview's own limits apply, and its clip renders about a minute after the call."),
       )
     },
   }
 }
 
-/** `commit_snippet`: save the snippet plan_snippet previewed, with `create_snippet`. */
+/** `commit_snippet`: save the free snippet plan_snippet previewed, with `create_snippet`. */
 export function createCommitSnippetHandler(parts: ActionParts): MethodHandler {
   return {
     description: "Commit a plan_snippet: save the clip it previewed with create_snippet, as the account's own Metaview user. It takes only the planId plan_snippet answered.",
@@ -543,7 +563,7 @@ export function createPlanReportMessageHandler(): MethodHandler {
   return {
     description:
       "Preview one message to Metaview's Reports agent, which builds or refines saved tables, charts and pages; nothing is sent. " +
-      "It answers the planId commit_report_message commits.",
+      "The preview shows the unknown-price credit cost; commit_report_message asks freshly before it sends.",
     input: REPORT_MESSAGE_INPUT,
     output: PLAN_OUTPUT,
     async run(input, call) {
@@ -564,17 +584,16 @@ export function createPlanReportMessageHandler(): MethodHandler {
           "The agent runs for minutes and saves tables, charts and pages in Metaview, where every workspace member who can see reports reads them. It reaches no candidate by itself.",
         ],
         [],
-        "A Reports message spends the workspace's plan or credits while the agent works.",
+        unknownPaidCost("commit_report_message", "sends a Reports message whose agent spends the workspace's plan or credits, with no published USD price, credit count or finite bound"),
       )
     },
   }
 }
 
-/** `commit_report_message`: send the message plan_report_message previewed, with `send_reports_message`. */
+/** `commit_report_message`: send the Reports message plan_report_message previewed, with `send_reports_message`. */
 export function createCommitReportMessageHandler(parts: ActionParts): MethodHandler {
   return {
-    description:
-      "Commit a plan_report_message: send the message it previewed with send_reports_message, as the account's own Metaview user. It takes only the planId plan_report_message answered.",
+    description: "Commit a plan_report_message: send the Reports message it previewed with send_reports_message, as the account's own Metaview user. It takes only the planId plan_report_message answered.",
     input: COMMIT_INPUT,
     output: {
       type: "object",
@@ -585,7 +604,10 @@ export function createCommitReportMessageHandler(parts: ActionParts): MethodHand
     async run(_input, call) {
       const output = storedPlan(call, "commit_report_message")
       const values = revalidated(() => reportMessageValues(output, "Plan the message again, then commit the new planId."))
-      const requestId = text(output["requestId"]) ?? requestIdOf(values)
+      const requestId = requestIdOf(values)
+      if (text(output["requestId"]) !== requestId) {
+        throw new RegisterError(refusal("PLAN_INVALID", "the stored plan carries a request key that does not match its message", "Plan the message again, then commit the new planId."))
+      }
       const answer = await parts.provider.tool(
         call.account,
         "send_reports_message",
@@ -593,12 +615,12 @@ export function createCommitReportMessageHandler(parts: ActionParts): MethodHand
           message: values.message,
           ...(values.chatId === undefined ? {} : { chat_id: values.chatId }),
           request_id: requestId,
-          rationale: "Send one message to the Reports agent because the signed-in user asked for that report.",
+          rationale: "Send one Reports message because the signed-in user asked for it.",
         },
         call,
       )
       const chatId = values.chatId ?? idIn(answer, ["chat_id"])
-      const chatUrl = idIn(answer, ["url"])
+      const chatUrl = idIn(answer, ["url", "chat_url"])
       return {
         output: {
           account: call.account,
@@ -638,7 +660,7 @@ const COMMIT_AI_FIELD = {
 const AI_FIELD_INPUT = {
   type: "object",
   title: "An AI field",
-  description: "One AI field, the instruction it runs on every conversation and the type of value it answers.",
+  description: "One AI field, the instruction it runs on every conversation and the type of value it answers. Pass fieldId to update an existing field.",
   properties: {
     name: { type: "string", minLength: 1, maxLength: 200, title: "Name", description: "The field name a person reads, such as Candidate salary expectation." },
     prompt: {
@@ -655,6 +677,13 @@ const AI_FIELD_INPUT = {
       description: "The type of value the field answers. Prefer boolean, number or single_line_text so the values can be filtered and grouped.",
     },
     chatId: { type: "string", minLength: 1, maxLength: 200, title: "Reports chat", description: "The Reports chat the field belongs to. Omit it and Metaview starts a report named after the field." },
+    fieldId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "AI field",
+      description: "Field ID of an existing AI field to update ('AI:<uuid>'); omit to create a new field. Updating clears existing results and triggers re-analysis on the next query.",
+    },
   },
   required: ["name", "prompt", "valueType"],
   additionalProperties: false,
@@ -665,6 +694,7 @@ interface FieldValues {
   readonly prompt: string
   readonly valueType: string
   readonly chatId?: string
+  readonly fieldId?: string
 }
 
 /** The values an AI field plan and its commit both accept, validated the same way in both. */
@@ -681,19 +711,22 @@ function fieldValues(input: Record<string, unknown>, next: string): FieldValues 
   }
   const chatId = text(input["chatId"])
   if (chatId !== undefined && chatId.length > 200) invalid("the AI field's Reports chat id is over 200 characters", next)
-  return { name, prompt, valueType, ...(chatId === undefined ? {} : { chatId }) }
+  const fieldId = text(input["fieldId"])
+  if (fieldId !== undefined && fieldId.length > 200) invalid("the AI field id is over 200 characters", next)
+  return { name, prompt, valueType, ...(chatId === undefined ? {} : { chatId }), ...(fieldId === undefined ? {} : { fieldId }) }
 }
 
-/** `plan_ai_field`: preview one AI field. */
+/** `plan_ai_field`: preview creating or updating one AI field. */
 export function createPlanAiFieldHandler(): MethodHandler {
   return {
     description:
-      "Preview creating one AI field in Metaview, with the instruction it runs on every conversation and the type of value it answers; nothing is created. " +
+      "Preview creating one AI field in Metaview, or updating an existing one with fieldId, with the instruction it runs on every conversation and the type of value it answers; nothing changes. " +
       "It answers the planId commit_ai_field commits.",
     input: AI_FIELD_INPUT,
     output: PLAN_OUTPUT,
     async run(input, call) {
-      const values = fieldValues(input, "Pass name, prompt and valueType, as the action's schema describes.")
+      const values = fieldValues(input, "Pass name, prompt and valueType (and fieldId to update an existing field), as the action's schema describes.")
+      const updating = values.fieldId !== undefined
       return planAnswer(
         "commit_ai_field",
         {
@@ -702,24 +735,35 @@ export function createPlanAiFieldHandler(): MethodHandler {
           prompt: values.prompt,
           valueType: values.valueType,
           ...(values.chatId === undefined ? {} : { chatId: values.chatId }),
-          created: true,
+          ...(values.fieldId === undefined ? {} : { fieldId: values.fieldId }),
+          created: !updating,
         },
-        [
-          `Create the AI field "${quote(values.name, 120)}" of type ${values.valueType} over ${values.chatId === undefined ? "a new report named after the field" : `report ${values.chatId}`}.`,
-          `It answers: "${quote(values.prompt, 240)}". Metaview may improve the instruction before it saves the field, so the stored prompt can differ.`,
-          "Every workspace member who can see the report sees the new field, and its values are worked out on every conversation as the field is read.",
-        ],
+        updating
+          ? [
+              `Update the existing AI field ${values.fieldId} ("${quote(values.name, 120)}") to type ${values.valueType}; its existing answers are cleared and re-analysed on the next query.`,
+              `It answers: "${quote(values.prompt, 240)}". Metaview may improve the instruction before it saves the field, so the stored prompt can differ.`,
+              "Every workspace member who can see the field sees the updated field, and its values are worked out on every conversation as the field is read.",
+            ]
+          : [
+              `Create the AI field "${quote(values.name, 120)}" of type ${values.valueType} over ${values.chatId === undefined ? "a new report named after the field" : `report ${values.chatId}`}.`,
+              `It answers: "${quote(values.prompt, 240)}". Metaview may improve the instruction before it saves the field, so the stored prompt can differ.`,
+              "Every workspace member who can see the report sees the new field, and its values are worked out on every conversation as the field is read.",
+            ],
         [],
-        "Creating an AI field is free; reading its values over many conversations spends the workspace's plan or credits.",
+        freeCost(
+          updating
+            ? "Updating an AI field is free; reading its values over many conversations can spend the workspace's plan or credits, and that read has no published price, finite bound or measured usage here."
+            : "Creating an AI field is free; reading its values over many conversations can spend the workspace's plan or credits, and that read has no published price, finite bound or measured usage here.",
+        ),
       )
     },
   }
 }
 
-/** `commit_ai_field`: create the field plan_ai_field previewed, with `create_ai_field`. */
+/** `commit_ai_field`: create or update the free field plan_ai_field previewed, with `create_ai_field`. */
 export function createCommitAiFieldHandler(parts: ActionParts): MethodHandler {
   return {
-    description: "Commit a plan_ai_field: create the field it previewed with create_ai_field, as the account's own Metaview user. It takes only the planId plan_ai_field answered.",
+    description: "Commit a plan_ai_field: create or update the field it previewed with create_ai_field, as the account's own Metaview user. It takes only the planId plan_ai_field answered.",
     input: COMMIT_INPUT,
     output: {
       type: "object",
@@ -738,11 +782,12 @@ export function createCommitAiFieldHandler(parts: ActionParts): MethodHandler {
           prompt: values.prompt,
           value_type: values.valueType,
           ...(values.chatId === undefined ? {} : { chat_id: values.chatId }),
-          rationale: "Create one AI field because the signed-in user asked for it.",
+          ...(values.fieldId === undefined ? {} : { field_id: values.fieldId }),
+          rationale: values.fieldId === undefined ? "Create one AI field because the signed-in user asked for it." : "Update one AI field because the signed-in user asked for it.",
         },
         call,
       )
-      const fieldId = idIn(answer, ["field_id", "id"])
+      const fieldId = values.fieldId ?? idIn(answer, ["field_id", "id"])
       const chatId = idIn(answer, ["chat_id"])
       return {
         output: {
@@ -752,7 +797,7 @@ export function createCommitAiFieldHandler(parts: ActionParts): MethodHandler {
           valueType: values.valueType,
           ...(values.chatId !== undefined ? { chatId: values.chatId } : chatId === undefined ? {} : { chatId }),
           ...(fieldId === undefined ? {} : { fieldId }),
-          created: true,
+          created: values.fieldId === undefined,
         },
         trust: "untrusted" as const,
       }
@@ -773,6 +818,7 @@ const COMMIT_SOURCING = {
     message: { type: "string", minLength: 1, title: "Brief" },
     searchId: { type: "string", minLength: 1, title: "Search" },
     type: { type: "string", enum: [...SEARCH_TYPES], title: "Search type" },
+    connectionIds: { type: "array", maxItems: 100, items: { type: "string", minLength: 1, maxLength: 200 }, title: "Connectors" },
     sent: { type: "boolean", title: "Sent" },
   },
   required: ["account", "message", "sent"],
@@ -798,6 +844,13 @@ const SOURCING_INPUT = {
       title: "Search type",
       description: "agent for a candidate search, research for market or talent research. It applies only to a new search and cannot change afterwards.",
     },
+    connectionIds: {
+      type: "array",
+      maxItems: 100,
+      items: { type: "string", minLength: 1, maxLength: 200 },
+      title: "Connectors",
+      description: "Full selection of connector UUIDs from list_connectors for this search. Omit to preserve selection (new searches start empty); [] disables all connectors. Selection applies to the whole search, including future turns.",
+    },
   },
   required: ["message"],
   additionalProperties: false,
@@ -807,6 +860,7 @@ interface SourcingValues {
   readonly message: string
   readonly searchId?: string
   readonly type?: string
+  readonly connectionIds?: readonly string[]
 }
 
 /** The values a sourcing plan and its commit both accept, validated the same way in both. */
@@ -819,7 +873,23 @@ function sourcingValues(input: Record<string, unknown>, next: string): SourcingV
   const type = text(input["type"])
   if (type !== undefined && !(SEARCH_TYPES as readonly string[]).includes(type)) invalid(`the search type is ${type}, which Metaview does not offer`, next)
   if (type !== undefined && searchId !== undefined) invalid("a search type applies only to a new search, and this one refines an existing search", next)
-  return { message, ...(searchId === undefined ? {} : { searchId }), ...(type === undefined ? {} : { type }) }
+  let connectionIds: string[] | undefined
+  if (input["connectionIds"] !== undefined) {
+    const raw = input["connectionIds"]
+    if (!Array.isArray(raw) || raw.length > 100) invalid("connectionIds must be a list of at most 100 connector ids", next)
+    connectionIds = []
+    for (const entry of raw) {
+      const id = text(entry)
+      if (id === undefined || id.length > 200) invalid("each connector id in connectionIds must be a non-empty string of at most 200 characters", next)
+      connectionIds.push(id)
+    }
+  }
+  return {
+    message,
+    ...(searchId === undefined ? {} : { searchId }),
+    ...(type === undefined ? {} : { type }),
+    ...(connectionIds === undefined ? {} : { connectionIds }),
+  }
 }
 
 /** `plan_sourcing_search`: preview one sourcing message. */
@@ -827,12 +897,23 @@ export function createPlanSourcingHandler(): MethodHandler {
   return {
     description:
       "Preview one message to Metaview's sourcing agent: a new search brief, or a refinement of one existing search; nothing is sent. " +
-      "It answers the planId commit_sourcing_search commits.",
+      "The preview shows the unknown-price credit cost; commit_sourcing_search asks freshly before it sends.",
     input: SOURCING_INPUT,
     output: PLAN_OUTPUT,
     async run(input, call) {
-      const values = sourcingValues(input, "Pass message, and searchId or type when they apply, as the action's schema describes.")
+      const values = sourcingValues(input, "Pass message, and searchId, type or connectionIds when they apply, as the action's schema describes.")
       const where = values.searchId === undefined ? `Start a new ${values.type ?? "agent"} search` : `Refine sourcing search ${values.searchId}`
+      const changes = [
+        `${where} with the brief "${quote(values.message, 300)}".`,
+        ...(values.connectionIds === undefined
+          ? []
+          : [
+              values.connectionIds.length === 0
+                ? "Disable all connected data sources for this search, including future turns."
+                : `Set connected data sources for this search (including future turns) to: ${values.connectionIds.join(", ")}.`,
+            ]),
+        "The sourcing agent runs for minutes and its candidates appear in the workspace the signed-in user can see. It reaches no candidate by itself.",
+      ]
       return planAnswer(
         "commit_sourcing_search",
         {
@@ -840,24 +921,21 @@ export function createPlanSourcingHandler(): MethodHandler {
           message: values.message,
           ...(values.searchId === undefined ? {} : { searchId: values.searchId }),
           ...(values.type === undefined ? {} : { type: values.type }),
+          ...(values.connectionIds === undefined ? {} : { connectionIds: values.connectionIds }),
           sent: true,
         },
-        [
-          `${where} with the brief "${quote(values.message, 300)}".`,
-          "The sourcing agent runs for minutes and its candidates appear in the workspace the signed-in user can see. It reaches no candidate by itself.",
-        ],
+        changes,
         [],
-        "A sourcing search spends the workspace's plan or credits while the agent works.",
+        unknownPaidCost("commit_sourcing_search", "starts a sourcing agent that spends the workspace's plan or credits, with no published USD price, credit count or finite bound"),
       )
     },
   }
 }
 
-/** `commit_sourcing_search`: send the brief plan_sourcing_search previewed, with `send_sourcing_message`. */
+/** `commit_sourcing_search`: send the sourcing brief plan_sourcing_search previewed, with `send_sourcing_message`. */
 export function createCommitSourcingHandler(parts: ActionParts): MethodHandler {
   return {
-    description:
-      "Commit a plan_sourcing_search: send the brief it previewed with send_sourcing_message, as the account's own Metaview user. It takes only the planId plan_sourcing_search answered.",
+    description: "Commit a plan_sourcing_search: send the sourcing brief it previewed with send_sourcing_message, as the account's own Metaview user. It takes only the planId plan_sourcing_search answered.",
     input: COMMIT_INPUT,
     output: {
       type: "object",
@@ -875,17 +953,19 @@ export function createCommitSourcingHandler(parts: ActionParts): MethodHandler {
           message: values.message,
           ...(values.searchId === undefined ? {} : { search_id: values.searchId }),
           ...(values.type === undefined ? {} : { type: values.type }),
-          rationale: "Brief the sourcing agent because the signed-in user asked for the search.",
+          ...(values.connectionIds === undefined ? {} : { mcp_connection_ids: values.connectionIds }),
+          rationale: "Send one sourcing brief because the signed-in user asked for it.",
         },
         call,
       )
-      const searchId = idIn(answer, ["search_id"])
+      const searchId = values.searchId ?? idIn(answer, ["search_id"])
       return {
         output: {
           account: call.account,
           message: values.message,
-          ...(values.searchId !== undefined ? { searchId: values.searchId } : searchId === undefined ? {} : { searchId }),
+          ...(searchId === undefined ? {} : { searchId }),
           ...(values.type === undefined ? {} : { type: values.type }),
+          ...(values.connectionIds === undefined ? {} : { connectionIds: values.connectionIds }),
           sent: true,
         },
         trust: "untrusted" as const,
@@ -997,13 +1077,13 @@ export function createPlanJobPostSuggestionHandler(): MethodHandler {
             : "The suggestion is dismissed and the post text stays as it is.",
         ],
         [],
-        "Resolving a suggestion is free; Metaview's own limits apply.",
+        freeCost("Resolving a suggestion is free; Metaview's own limits apply."),
       )
     },
   }
 }
 
-/** `commit_job_post_suggestion`: resolve the suggestion plan_job_post_suggestion previewed, with `resolve_job_post_suggestion`. */
+/** `commit_job_post_suggestion`: resolve the free suggestion plan_job_post_suggestion previewed, with `resolve_job_post_suggestion`. */
 export function createCommitJobPostSuggestionHandler(parts: ActionParts): MethodHandler {
   return {
     description:
@@ -1217,7 +1297,7 @@ export function createPlanScreenPlanHandler(): MethodHandler {
   return {
     description:
       "Preview replacing the interview plan of one Metaview screen, or its role and company context, against the active version the reader saw; nothing changes. " +
-      "It answers the planId commit_screen_plan commits.",
+      "A companyContext-only change is free; a scoring change previews the unknown-price credit cost and commit_screen_plan asks freshly.",
     input: SCREEN_PLAN_INPUT,
     output: PLAN_OUTPUT,
     async run(input, call) {
@@ -1229,7 +1309,8 @@ export function createPlanScreenPlanHandler(): MethodHandler {
       }
       if (values.roleContext !== undefined) changes.push(`Replace the role context of screen ${values.screenId} with "${quote(values.roleContext, 200)}".`)
       if (values.companyContext !== undefined) changes.push(`Replace the company context of screen ${values.screenId} with "${quote(values.companyContext, 200)}".`)
-      changes.push("The plan is live at once; candidates already invited see it, and a new role context re-scores their undecided completed interviews.")
+      changes.push("The plan is live at once; candidates already invited see it, and changed questions, rubrics, section goals or titles, or a new role context re-score their undecided completed interviews (company context does not).")
+      const paid = values.sections !== undefined || values.roleContext !== undefined
       return planAnswer(
         "commit_screen_plan",
         {
@@ -1243,17 +1324,21 @@ export function createPlanScreenPlanHandler(): MethodHandler {
         },
         changes,
         [],
-        "Updating a plan is free; Metaview's own limits apply, and re-scoring spends the workspace's plan or credits.",
+        paid
+          ? unknownPaidCost("commit_screen_plan", "changes scoring content that can re-score undecided interviews and spend the workspace's plan or credits, with no published USD price, credit count or finite bound")
+          // metaview.screen-plan declares the spend effect, so the contract's cost parser requires a numeric USD bound
+          // (0 micros for the free companyContext-only path) rather than { class: "free" }.
+          : { usd_micros: 0, kind: "bound" },
       )
     },
   }
 }
 
-/** `commit_screen_plan`: update the screen plan_screen_plan previewed, with `update_screen_plan`. */
+/** `commit_screen_plan`: update the screen plan plan_screen_plan previewed, with `update_screen_plan`. */
 export function createCommitScreenPlanHandler(parts: ActionParts): MethodHandler {
   return {
     description:
-      "Commit a plan_screen_plan: replace the plan it previewed with update_screen_plan, as the account's own Metaview user. It takes only the planId plan_screen_plan answered.",
+      "Commit a plan_screen_plan: update the screen plan it previewed with update_screen_plan, as the account's own Metaview user. It takes only the planId plan_screen_plan answered.",
     input: COMMIT_INPUT,
     output: {
       type: "object",

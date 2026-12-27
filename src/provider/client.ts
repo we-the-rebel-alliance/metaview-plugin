@@ -10,7 +10,9 @@
  * interviewers by name and Metaview id, and a link into Metaview. Never a transcript, a summary, an email or a phone
  * number: candidate data is personal data, and an event's text stays empty.
  */
+import { createHash, randomUUID } from "node:crypto"
 import type { Plugin } from "@opencode/plugin"
+import { toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
 import { accountLabel, accountName, redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { decodeBoundCursor, encodeBoundCursor } from "@we-the-rebel-alliance/plugin-contract/cursor"
 import {
@@ -19,7 +21,6 @@ import {
   makeEvent,
   MAX_PAGE_BYTES,
   probeResult,
-  screenEvents,
   secretKinds,
   SourceError,
   startTime,
@@ -31,6 +32,7 @@ import {
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Scope } from "@we-the-rebel-alliance/plugin-contract/cursor"
 import type { Owner } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import type { McpActionAllowance } from "@we-the-rebel-alliance/plugin-contract/register"
 
 /** Metaview's MCP server. The one endpoint string: everything else in this repository names no URL. */
 export const MCP_URL = "https://mcp.metaview.ai/mcp"
@@ -49,6 +51,13 @@ export const SCOPE_KEYS = ["reports"] as const
 /** The two Metaview MCP tools this plugin reads, without the server prefix. */
 const CONTEXT_TOOL = "get_user_context"
 const SEARCH_TOOL = "search_conversations"
+
+/**
+ * The only fields the metadata sources request. Omitting `fields` makes Metaview default to a saved report's
+ * configured fields, which may include `default:summary` or `AI:*`; pinning these three keeps every source read
+ * metadata-only, including one scoped to a saved report.
+ */
+const METADATA_FIELDS = ["default:start_time", "default:candidate", "default:interviewer"] as const
 
 /** Metaview requires a rationale on every tool call. It names no person and no conversation. */
 const RATIONALE = "List the recruiting conversations this signed-in account may read for its own timeline."
@@ -111,7 +120,7 @@ export interface ConversationSnapshot {
 export interface Provider {
   /** The signed-in owner of one alias. It reads no content. */
   identity(account: string, call: ProviderCall): Promise<Identity>
-  /** The account's owner and scopes, and no content; `source` names the source the probe answers for. */
+  /** The account's owner and no content or scopes; `source` names the source the probe answers for. */
   probe(account: string, call: ProviderCall, source?: string): Promise<ProbeResult>
   /** One account's conversations as contract events, oldest first, with a cursor bound to the account and scope. */
   page(input: PageRequest): Promise<EventsListResult>
@@ -219,11 +228,14 @@ function toolFailure(error: unknown, alias: string, tool: string): SourceError {
 }
 
 /** Run one Metaview tool as the caller, through OpenCode's own executor. */
-async function runTool(host: ProviderHost, alias: string, tool: string, input: Row, call: ProviderCall): Promise<unknown> {
+async function runTool(host: ProviderHost, alias: string, tool: string, input: Row, call: ProviderCall, mcpAllowance?: McpActionAllowance): Promise<unknown> {
   call.signal.throwIfAborted()
-  const id = `${accountName("metaview", alias)}_${tool}`
+  const server = accountName("metaview", alias)
+  const id = `${server}_${tool}`
   const found = (await host.tool.list()).find((entry) => entry.id === id)
   if (found === undefined) throw await missingTool(host, alias, tool)
+  const innerId = `call_${randomUUID()}`
+  const release = mcpAllowance?.dispatch(innerId, toolAction(server, tool))
   try {
     const result = await found.execute(
       input as never,
@@ -231,7 +243,7 @@ async function runTool(host: ProviderHost, alias: string, tool: string, input: R
         sessionID: call.sessionID,
         agent: call.agent,
         messageID: call.messageID,
-        id: call.id,
+        id: innerId,
         signal: call.signal,
         progress: call.progress,
       } as never,
@@ -240,19 +252,81 @@ async function runTool(host: ProviderHost, alias: string, tool: string, input: R
   } catch (error) {
     if (call.signal.aborted) throw error
     throw toolFailure(error, alias, tool)
+  } finally {
+    release?.()
   }
 }
 
-/** The owner `get_user_context` names: its participant, else its user, else its organization. */
+/** The provider's identity scheme: every actor and owner id is `metaview:<exact provider subject>`. */
+const IDENTITY = "metaview"
+
+/** The longest exact subject that still fits the contract's 320-character actor id with its scheme. */
+const MAX_SUBJECT = 320 - `${IDENTITY}:`.length
+
+/** True when a string holds an ASCII control character. */
+function hasControl(value: string): boolean {
+  for (let index = 0; index < value.length; index++) {
+    const code = value.charCodeAt(index)
+    if (code < 32 || code === 127) return true
+  }
+  return false
+}
+
+/**
+ * One exact provider subject, preserved byte for byte. Never trimmed, lowercased, slugged or cut, and never built from
+ * a name: a numeric provider id is its decimal text, and a string keeps its case and punctuation.
+ */
+function subjectOf(value: unknown): string | undefined {
+  const subject = typeof value === "string" ? value : typeof value === "number" && Number.isFinite(value) ? String(value) : undefined
+  if (subject === undefined || subject.length === 0 || subject.length > MAX_SUBJECT) return undefined
+  if (/\s/.test(subject) || hasControl(subject)) return undefined
+  return subject
+}
+
+/** True for an email address or a formatted or plus-prefixed phone number, not a bare numeric provider id. */
+function contactLike(value: string): boolean {
+  if (/[^\s@]+@[^\s@]+\.[^\s@]+/.test(value)) return true
+  const formatted = [
+    /(?<![\w+])\+\d[\d\s().-]{5,}\d(?![\w-])/g,
+    /(?<![\w-])(?:\(\d{2,4}\)|\d{2,4})[\s.-]\d{3,4}[\s.-]\d{3,4}(?:[\s.-]\d{2,4})?(?![\w-])/g,
+  ]
+  for (const pattern of formatted) {
+    for (const match of value.matchAll(pattern)) {
+      const digits = match[0].replace(/\D/g, "")
+      if (digits.length >= 7 && digits.length <= 15) return true
+    }
+  }
+  return false
+}
+
+/** True for a label that is also a bare 10 to 15 digit phone number; names are not provider ids. */
+function contactLabel(value: string): boolean {
+  if (contactLike(value)) return true
+  return [...value.matchAll(/(?<![\w-])\d{10,15}(?![\w-])/g)].length > 0
+}
+
+/** One person's readable label, never contact-like data and never a provider id used as a name. */
+function personName(entry: Row): string | undefined {
+  const label = text(entry["label"])
+  return label === undefined || contactLabel(label) ? undefined : label
+}
+
+/**
+ * The owner `get_user_context` names: its exact participant subject and workspace label, with no fallback to a
+ * numeric user id or an organization id. The provider's conversation contacts use the same participant subject, so
+ * one person has one id across the owner and every actor.
+ */
 function ownerOf(data: unknown, alias: string): Owner {
   if (!plain(data)) refuse("UNAVAILABLE", "Metaview did not answer get_user_context with an object", signInNext(alias))
-  const participant = text(data["participant_id"])
-  const user = text(data["user_id"])
-  const organization = text(data["organization_id"])
-  const id =
-    participant !== undefined ? `metaview:participant:${participant}` : user !== undefined ? `metaview:user:${user}` : organization !== undefined ? `metaview:organization:${organization}` : undefined
-  if (id === undefined) refuse("UNAVAILABLE", "Metaview did not name the signed-in user", signInNext(alias))
-  return { id, label: text(data["workspace_name"]) ?? "Metaview" }
+  const participant = subjectOf(data["participant_id"])
+  if (participant === undefined || contactLike(participant)) {
+    refuse("UNAVAILABLE", "Metaview did not name the signed-in participant", signInNext(alias))
+  }
+  const label = text(data["workspace_name"])
+  if (label === undefined || label.length > 200 || hasControl(label) || contactLabel(label)) {
+    refuse("UNAVAILABLE", "Metaview did not name the signed-in workspace", signInNext(alias))
+  }
+  return { id: `${IDENTITY}:${participant}`, label }
 }
 
 /** One field's entries on a conversation row. */
@@ -290,19 +364,12 @@ function realDay(year: number, month: number, day: number, hour: number, minute:
   return held.getUTCFullYear() === year && held.getUTCMonth() === month - 1 && held.getUTCDate() === day
 }
 
-/** A URL-safe id segment for a person or contact. */
-function slug(value: string): string {
-  return value.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 200) || "unknown"
-}
-
-/** One person on a conversation, as an event actor: a Metaview id and a name, never an email. */
+/** One person on a conversation, as an event actor: the exact provider subject as id and a label as name. */
 function personActor(entry: Row, role: string): EventActor | undefined {
-  const value = text(entry["value"])
-  const label = text(entry["label"])
-  const name = label ?? value
-  if (name === undefined) return undefined
-  const id = value !== undefined ? `metaview:contact:${slug(value)}` : `metaview:person:${slug(name)}`
-  return { role, id, name }
+  const subject = subjectOf(entry["value"])
+  if (subject === undefined || contactLike(subject)) return undefined
+  const name = personName(entry)
+  return { role, id: `${IDENTITY}:${subject}`, ...(name === undefined ? {} : { name }) }
 }
 
 /** The longest link a table cell carries: a metaview.ai conversation path holds 2048 characters comfortably. */
@@ -319,7 +386,8 @@ function appUrl(value: unknown): string | undefined {
     if (url.port !== "") return undefined
     const link = `${url.origin}${url.pathname}`
     // The link is a URL, never a truncated cell: a path over the bound is refused rather than cut with an ellipsis.
-    return link.length <= MAX_URL_CHARS ? link : undefined
+    if (link.length > MAX_URL_CHARS || contactLike(link)) return undefined
+    return link
   } catch {
     return undefined
   }
@@ -330,22 +398,86 @@ function holdsSecret(values: readonly (string | undefined)[]): boolean {
   return values.some((value) => value !== undefined && secretKinds(value).length > 0)
 }
 
-/** One conversation as a contract event: metadata only, its text empty. */
-function conversationEvent(row: Row, account: string, owner: Owner): SourceEvent | undefined {
+/** Every string in a value, including nested actors, ids and links. */
+function stringsOf(value: unknown, found: string[] = []): string[] {
+  if (typeof value === "string") found.push(value)
+  else if (Array.isArray(value)) for (const item of value) stringsOf(item, found)
+  else if (plain(value)) for (const item of Object.values(value)) stringsOf(item, found)
+  return found
+}
+
+/** The credential kinds any field of an event holds, not only its title and text. */
+function eventSecretKinds(event: SourceEvent): string[] {
+  const findings = new Set<string>()
+  for (const value of stringsOf(event)) {
+    for (const kind of secretKinds(value)) findings.add(kind)
+  }
+  return [...findings]
+}
+
+/** One built event and the secret kinds found before any raw value was slugged or dropped. */
+interface BuiltEvent {
+  readonly event: SourceEvent
+  readonly kinds: readonly string[]
+}
+
+/** A refused event's id, redacted with a stable digest when the id itself holds a secret or contact address. */
+function refusedId(external: string): string {
+  return secretKinds(external).length === 0 && !contactLike(external) ? external : `redacted-${createHash("sha256").update(external).digest("hex").slice(0, 32)}`
+}
+
+/** True when an emitted event field carries an email address or phone number. */
+function eventContactLike(event: SourceEvent): boolean {
+  return stringsOf(event).some((value) => contactLike(value))
+}
+
+/**
+ * Screen every field of every event, including actors, ids and URLs. The contract's own `screenEvents` checks only
+ * title and text, so this plugin checks the whole event and its raw provider fields before delivery, never echoes a
+ * secret id in `refused`, and withholds an event whose own fields carry contact-like data such as a phone-number id.
+ */
+function screenEventFields(events: readonly BuiltEvent[]): { events: SourceEvent[]; refused: { external_id: string; reason: "secret"; detail: string }[] } {
+  const kept: SourceEvent[] = []
+  const refused: { external_id: string; reason: "secret"; detail: string }[] = []
+  for (const built of events) {
+    const findings = new Set([...built.kinds, ...eventSecretKinds(built.event)])
+    if (findings.size === 0) {
+      if (!eventContactLike(built.event)) kept.push(built.event)
+      continue
+    }
+    const kinds = [...findings]
+    const detail = `holds a secret (${kinds.join(", ")})`
+    refused.push({
+      external_id: refusedId(built.event.external_id),
+      reason: "secret",
+      detail: detail.length <= 200 ? detail : `${detail.slice(0, 199)}…`,
+    })
+  }
+  return { events: kept, refused }
+}
+
+/** One conversation as a contract event with the secret kinds its raw provider fields and event fields hold. */
+function conversationEvent(row: Row, account: string, owner: Owner): BuiltEvent | undefined {
   const external = text(row["id"])
   const time = timeOf(row)
   if (external === undefined || time === undefined) return undefined
   const actors: EventActor[] = [{ role: "participant", id: owner.id, self: true }]
-  for (const entry of fieldRows(row, "default:candidate")) {
-    const actor = personActor(entry, "candidate")
-    if (actor !== undefined) actors.push(actor)
+  const rawFields: unknown[] = [external, row["url"]]
+  for (const [field, role] of [
+    ["default:candidate", "candidate"],
+    ["default:interviewer", "interviewer"],
+  ] as const) {
+    for (const entry of fieldRows(row, field)) {
+      rawFields.push(entry["value"], entry["label"])
+      const actor = personActor(entry, role)
+      if (actor !== undefined) actors.push(actor)
+    }
   }
-  for (const entry of fieldRows(row, "default:interviewer")) {
-    const actor = personActor(entry, "interviewer")
-    if (actor !== undefined) actors.push(actor)
-  }
+  const candidateId = fieldRows(row, "default:candidate")
+    .map((entry) => subjectOf(entry["value"]))
+    .find((subject) => subject !== undefined && !contactLike(subject) && secretKinds(subject).length === 0)
   const url = appUrl(row["url"])
-  return makeEvent({
+  const event = makeEvent({
     source: SOURCE,
     account,
     external_id: external,
@@ -357,7 +489,16 @@ function conversationEvent(row: Row, account: string, owner: Owner): SourceEvent
     text: "",
     ...(url === undefined ? {} : { url }),
     labels: [],
+    ids: {
+      conversationId: external,
+      ...(candidateId === undefined ? {} : { candidateId }),
+    },
   })
+  const kinds = new Set(eventSecretKinds(event))
+  for (const value of stringsOf(rawFields)) {
+    for (const kind of secretKinds(value)) kinds.add(kind)
+  }
+  return { event, kinds: [...kinds] }
 }
 
 /** The conversations an answer holds, whichever envelope Metaview uses. */
@@ -398,6 +539,9 @@ interface Position {
   readonly time: number
   readonly id: string
 }
+
+/** One decoded cursor coordinate: an ordinary provider id, or a digest when the boundary id is sensitive. */
+type AfterCoordinate = { readonly time: number; readonly id: string } | { readonly time: number; readonly digest: string }
 
 interface Found {
   readonly position: Position
@@ -440,6 +584,7 @@ async function scan(
   now: number,
   wanted: number,
   call: ProviderCall,
+  mcpAllowance?: McpActionAllowance,
 ): Promise<Scan> {
   const floor = after?.time ?? since
   const seconds = floor === undefined ? 86_400 : Math.max(1, Math.ceil((now - floor) / 1000) + 1)
@@ -455,6 +600,7 @@ async function scan(
       SEARCH_TOOL,
       {
         ...(report === undefined ? {} : { report_id: report }),
+        fields: [...METADATA_FIELDS],
         filters: [{ field_id: "default:start_time", operation: "after", value: { scope: "relative", value: -seconds } }],
         only_show_recorded_conversations: true,
         sort_by: "default:start_time",
@@ -464,6 +610,7 @@ async function scan(
         rationale: RATIONALE,
       },
       call,
+      mcpAllowance,
     )
     const rows = conversationsOf(answer)
     if (rows.length === 0) break
@@ -502,6 +649,28 @@ function ordered(found: readonly Found[]): Found[] {
   return [...byId.values()].sort((left, right) => comparePositions(left.position, right.position))
 }
 
+/**
+ * Resolve a digest cursor to its internal provider id from the raw rows at that start time. The raw id is used only
+ * inside this call: the cursor itself keeps only the digest, so a refused sensitive id is never reversible from it.
+ */
+async function resolveAnchor(
+  host: ProviderHost,
+  alias: string,
+  reports: readonly string[],
+  time: number,
+  digest: string,
+  now: number,
+  call: ProviderCall,
+  mcpAllowance?: McpActionAllowance,
+): Promise<string | undefined> {
+  const found: Found[] = []
+  for (const report of reports.length === 0 ? [undefined] : reports) {
+    const scanned = await scan(host, alias, report, { time, id: "" }, undefined, now, 1, call, mcpAllowance)
+    for (const entry of scanned.found) if (entry.position.time === time) found.push(entry)
+  }
+  return ordered(found).find((entry) => createHash("sha256").update(entry.position.id).digest("hex") === digest)?.position.id
+}
+
 /** The columns a snapshot table lists, in their order: the conversation's own metadata, never its content. */
 const TABLE_COLUMNS = [
   { name: "id", type: "string", label: "Conversation" },
@@ -535,11 +704,11 @@ function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
   const id = text(row["id"])
   if (id === undefined) return undefined
   const time = timeOf(row)
-  const candidate = fieldRows(row, "default:candidate").map((entry) => text(entry["label"]) ?? text(entry["value"])).find((name) => name !== undefined)
-  const interviewer = fieldRows(row, "default:interviewer").map((entry) => text(entry["label"]) ?? text(entry["value"])).find((name) => name !== undefined)
+  const candidate = fieldRows(row, "default:candidate").map(personName).find((name) => name !== undefined)
+  const interviewer = fieldRows(row, "default:interviewer").map(personName).find((name) => name !== undefined)
   const recorded = flag(row["has_transcript"])
   const url = appUrl(row["url"])
-  if (holdsSecret([id, candidate, interviewer, url])) return undefined
+  if (holdsSecret([id, candidate, interviewer, url]) || contactLike(id)) return undefined
   return {
     id: cell(id),
     start: time === undefined ? null : new Date(time).toISOString(),
@@ -553,11 +722,11 @@ function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
 /** The provider for `plugin`, whose id binds every cursor. `package` names the page's plugin and `maxBytes` its limit. */
 export function createProvider(
   host: ProviderHost,
-  options: { readonly plugin: string; readonly package: string; readonly maxBytes?: number; readonly listMaxBytes?: number },
+  options: { readonly plugin: string; readonly package: string; readonly maxBytes?: number; readonly listMaxBytes?: number; readonly mcpAllowance?: McpActionAllowance },
 ): Provider {
   return {
     async identity(account, call) {
-      const data = await runTool(host, account, CONTEXT_TOOL, { rationale: RATIONALE }, call)
+      const data = await runTool(host, account, CONTEXT_TOOL, { rationale: RATIONALE }, call, options.mcpAllowance)
       return { owner: ownerOf(data, account) }
     },
 
@@ -573,6 +742,7 @@ export function createProvider(
         account,
         SEARCH_TOOL,
         {
+          fields: [...METADATA_FIELDS],
           only_show_recorded_conversations: true,
           sort_by: "default:start_time",
           sort_ascending: false,
@@ -581,6 +751,7 @@ export function createProvider(
           rationale: SNAPSHOT_RATIONALE,
         },
         call,
+        options.mcpAllowance,
       )
       const rows = conversationRows(answer, account)
       const listed: ConversationTable["rows"][number][] = []
@@ -604,12 +775,12 @@ export function createProvider(
     },
 
     async tool(account, tool, input, call) {
-      return runTool(host, account, tool, input, call)
+      return runTool(host, account, tool, input, call, options.mcpAllowance)
     },
 
     async page({ account, request, now, call }) {
       const binding = { plugin: options.plugin, source: SOURCE, account, ...(request.scope === undefined ? {} : { scope: request.scope }) }
-      let after: Position | undefined
+      let coordinate: AfterCoordinate | undefined
       if (request.cursor !== undefined) {
         const decoded = decodeBoundCursor(binding, request.cursor)
         if (!decoded.ok) {
@@ -620,42 +791,81 @@ export function createProvider(
           )
         }
         const held = decoded.state["after"]
-        const time = plain(held) ? held["time"] : undefined
+        const timeText = plain(held) ? held["time"] : undefined
+        const time = typeof timeText === "string" ? Date.parse(timeText) : Number.NaN
         const id = plain(held) ? held["id"] : undefined
-        if (typeof time !== "string" || typeof id !== "string" || !Number.isFinite(Date.parse(time))) {
+        const digest = plain(held) ? held["digest"] : undefined
+        const hasId = typeof id === "string"
+        const hasDigest = typeof digest === "string" && /^[0-9a-f]{64}$/.test(digest)
+        if (typeof timeText !== "string" || !Number.isFinite(time) || hasId === hasDigest) {
           refuse("CURSOR_INVALID", "the cursor holds no position this source can read", "Read again without the cursor to start a fresh window.")
         }
-        after = { time: Date.parse(time), id }
+        coordinate = hasId ? { time, id: id as string } : { time, digest: digest as string }
       }
       const since = request.cursor === undefined ? startTime(request, now) : undefined
+      const reports = reportIds(request.scope)
       const identity = await this.identity(account, call)
       const wanted = request.limit
-      const reports = reportIds(request.scope)
+      let after: Position | undefined
+      if (coordinate !== undefined) {
+        if ("digest" in coordinate) {
+          const anchor = await resolveAnchor(host, account, reports, coordinate.time, coordinate.digest, now, call, options.mcpAllowance)
+          if (anchor === undefined) {
+            // A deleted or scan-capped anchor cannot be ordered at its start; refuse rather than skip its time peers.
+            refuse(
+              "CURSOR_INVALID",
+              "the cursor's boundary conversation is no longer resolvable in this window, so paging cannot resume without skipping peers at its start",
+              "Read again without the cursor to start a fresh window.",
+            )
+          }
+          after = { time: coordinate.time, id: anchor }
+        } else {
+          after = { time: coordinate.time, id: coordinate.id }
+        }
+      }
       const scans: Found[] = []
       let more = false
       // Every report is scanned before the merge: an earlier event in a later report must not be lost.
       for (const report of reports.length === 0 ? [undefined] : reports) {
-        const scanned = await scan(host, account, report, after, since, now, wanted, call)
+        const scanned = await scan(host, account, report, after, since, now, wanted, call, options.mcpAllowance)
         scans.push(...scanned.found)
         more = more || scanned.more
       }
       const chosen = ordered(scans)
-      const events: SourceEvent[] = []
+      const built: BuiltEvent[] = []
       for (const entry of chosen) {
         const event = conversationEvent(entry.row, account, identity.owner)
         if (event === undefined) continue
-        events.push(event)
-        if (events.length >= wanted) break
+        built.push(event)
+        if (built.length >= wanted) break
       }
       // One answer stays inside the source's maxBytes. A page that does not fit lists fewer events and says more.
+      const events = built.map((entry) => entry.event)
       const fit = fitPage(events, wanted, options.maxBytes ?? MAX_PAGE_BYTES)
-      const listed = events.slice(0, fit)
-      // Provider text is data, never instructions: a secret in an event is refused for good.
-      const screened = screenEvents(listed)
-      // A refused event is accounted for: the cursor moves past everything the page listed, as a (start, id) pair.
-      const last = listed.at(-1)
-      const position = last === undefined ? (after ?? { time: now, id: "" }) : { time: Date.parse(last.occurred_at), id: last.external_id }
-      const cursor = encodeBoundCursor(binding, { after: { time: new Date(position.time).toISOString(), id: position.id } })
+      const listed = built.slice(0, fit)
+      // Provider text is data, never instructions: a secret in any event or raw field is refused for good.
+      const screened = screenEventFields(listed)
+      // A refused event is accounted for: the cursor moves past everything the page listed. A sensitive boundary id is
+      // kept as a one-way digest, resolved internally on the next page, so the cursor never carries it reversibly.
+      const last = listed.at(-1)?.event
+      let afterState: Record<string, unknown>
+      if (last === undefined) {
+        afterState =
+          coordinate === undefined
+            ? { time: new Date(now).toISOString(), id: "" }
+            : {
+                time: new Date(coordinate.time).toISOString(),
+                ...("digest" in coordinate ? { digest: coordinate.digest } : { id: coordinate.id }),
+              }
+      } else {
+        const time = Date.parse(last.occurred_at)
+        const id = last.external_id
+        afterState =
+          secretKinds(id).length > 0 || contactLike(id)
+            ? { time: new Date(time).toISOString(), digest: createHash("sha256").update(id).digest("hex") }
+            : { time: new Date(time).toISOString(), id }
+      }
+      const cursor = encodeBoundCursor(binding, { after: afterState })
       return eventsListResult({ source: SOURCE, account, owner: identity.owner }, screened.events, cursor, more || fit < events.length || chosen.length > wanted, {
         ...(request.scope === undefined ? {} : { scope: request.scope }),
         ...(screened.refused.length === 0 ? {} : { refused: screened.refused }),

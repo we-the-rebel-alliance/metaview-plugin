@@ -1,0 +1,45 @@
+{
+  "note": "Synthetic host presentation inputs only; these scope names are not a Metaview scope capture and the plugin does not verify them.",
+  "requestedScopes": [
+    "conversations:read",
+    "ats:read",
+    "unfamiliar:scope"
+  ],
+  "grantedScopes": [
+    "conversations:read"
+  ],
+  "target": {
+    "host": "host-fixture",
+    "subject": "synthetic-person-1",
+    "workspace": "synthetic-workspace-work",
+    "provider": "metaview",
+    "alias": "work",
+    "attempt": "attempt-1"
+  },
+  "otherAccountTarget": {
+    "host": "host-fixture",
+    "subject": "synthetic-person-1",
+    "workspace": "synthetic-workspace-work",
+    "provider": "metaview",
+    "alias": "personal",
+    "attempt": "attempt-1"
+  },
+  "freshAttemptTarget": {
+    "host": "host-fixture",
+    "subject": "synthetic-person-1",
+    "workspace": "synthetic-workspace-work",
+    "provider": "metaview",
+    "alias": "work",
+    "attempt": "attempt-2"
+  },
+  "alternateBrands": [
+    {
+      "name": "Northwind Recruiting",
+      "accent": "#3454bc"
+    },
+    {
+      "name": "Contoso Search",
+      "accent": "#24615a"
+    }
+  ]
+}

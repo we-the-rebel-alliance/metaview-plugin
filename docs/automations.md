@@ -6,7 +6,7 @@ An events source is read on an OpenCode timer automation with a cursor in the au
 <!-- generated:automations -->
 | Source | Method | Provider floor | Suggested | Signals |
 |---|---|---|---|---|
-| `metaview.conversations` | `tools.metaview.events_list` | none | 15 min | none |
+| `metaview.conversations` | `tools.metaview.events_list` | none | 15 min | `bus` |
 <!-- /generated:automations -->
 
 ## The recipe
@@ -29,7 +29,15 @@ state.cursor = page.cursor
 
 A cursor is bound to its plugin, source, account and scope. Do not share one between accounts: the plugin refuses it
 with `CURSOR_INVALID`. The cursor resumes after the `(start, conversation id)` pair it holds, so two conversations that
-share a start are listed one after the other, never skipped.
+share a start are listed one after the other, never skipped. When a digest cursor cannot resolve its boundary row, the
+read is refused with `CURSOR_INVALID` rather than skipping peers at that start; read again without the cursor and
+accept a fresh window.
 
-The page is metadata only. To read a transcript or a summary, the automation uses Metaview's own tools through the
-agent; the source never carries conversation content.
+The page is metadata only and free: its provider calls are `get_user_context` and `search_conversations` with `fields`
+pinned to `default:start_time`, `default:candidate` and `default:interviewer`. That overrides a saved report's
+configured fields even when the scope sends `report_id`, so a scheduled read triggers no summary generation or `AI:*`
+field evaluation. To read a
+transcript or a summary, the automation uses Metaview's own tools through the agent; the source never carries
+conversation content. Those content reads can draw plan or shared credits where `notes_on_platform_credits` appears,
+and the raw tools that can evaluate AI fields or generate summaries ask first; do not put them in an unasked
+automation.

@@ -1,12 +1,12 @@
 {
   "schema": "opencode-family/live-tools@1",
-  "evidence": "live-observed",
-  "note": "Captured from the server's own tool list. Descriptions are public tool metadata, recorded in full. No tool was called. No token, header, account id, server instructions or result text is recorded. The six referral and Reports tools this capture adds were recorded from the live catalogue's own signatures, with no input schema inferred.",
+  "evidence": "live-observed-with-offline-signature-supplement",
+  "note": "Captured from the server's own tool list for 67 tools, with their input schemas and annotations. The six referral and Reports tools are an offline signature-only supplement from the catalogue: they are not part of the signed-in tool-list capture and have no input schema or annotations recorded. No tool was called. No token, header, account id, server instructions or result text is recorded.",
   "listedAt": "2026-12-21",
   "server": "metaview",
   "namespace": "metaview",
   "endpoint": "https://mcp.metaview.ai/mcp",
-  "auth": "signed-in",
+  "auth": "signed-in for the 67 captured tools; the six supplement entries are offline signature-only and not signed-in provenance",
   "host": {
     "opencode": "2.4.5",
     "via": "running OpenCode server: MCP status and active credential; the plugin's own tool catalogue"
@@ -21,7 +21,7 @@
   "pages": 1,
   "count": 73,
   "readOnlyHints": 43,
-  "digest": "65f3388e59349f216acf468610f56d449195a81c0fa56c9ef5313ffd551e02e7",
+  "digest": "67e3468c418ac4a5834c569e77e07f3f9b379d22f381c3f926e93aec5d348fbc",
   "tools": [
     {
       "name": "create_ai_field",
@@ -1018,7 +1018,7 @@
         "text": "<usecase>\nRead a Reports chat: the agent's status, the conversation, what the chat has saved (tables, charts, pages), and the latest stored output of one of those.\n\nUse after search_reports to read a saved report's data, or after send_reports_message to follow progress and read what the agent built.\n</usecase>"
       },
       "signature": "tools.metaview.get_report({ report_id: string, artifact_id?: string | null, rows_cursor?: string | null, rows_limit?: number, message_limit?: number, messages_before?: string | null, rationale: string }): Promise<unknown>",
-      "evidence": "the live tool catalogue's own signature"
+      "evidence": "offline catalogue signature only; not part of the signed-in tool-list capture; no input schema or annotations recorded"
     },
     {
       "name": "get_screen_details",
@@ -2589,7 +2589,7 @@
         "text": "<usecase>List candidates in a referral search, each with the connection who likely knows them, how they know them, and where the referral request stands, including the connection's answer once shared. Newest pack first, best match first. Use it to pick candidates for request_referrals.</usecase>"
       },
       "signature": "tools.metaview.list_referral_candidates({ search_id: string, pack?: number | null, limit?: number, offset?: number, rationale: string }): Promise<unknown>",
-      "evidence": "the live tool catalogue's own signature"
+      "evidence": "offline catalogue signature only; not part of the signed-in tool-list capture; no input schema or annotations recorded"
     },
     {
       "name": "list_referral_searches",
@@ -2600,7 +2600,7 @@
         "text": "<usecase>List your referral searches: title, phase, candidate count and timestamps. Check it before start_referral_search: if one already covers the role, use it instead of starting another. For a search's candidates and their connections use list_referral_candidates.</usecase>"
       },
       "signature": "tools.metaview.list_referral_searches({ limit?: number, offset?: number, rationale: string }): Promise<unknown>",
-      "evidence": "the live tool catalogue's own signature"
+      "evidence": "offline catalogue signature only; not part of the signed-in tool-list capture; no input schema or annotations recorded"
     },
     {
       "name": "list_screen_candidates",
@@ -3815,7 +3815,7 @@
         "text": "<usecase>Ask each candidate's connection, by email, whether they would refer them, and mark the candidates as a Yes. The same as Request referral in the app. Only do this for candidates the user chose: it emails people in their company. On a search whose requests are manual, nobody is emailed: the user sends each connection their link.</usecase>"
       },
       "signature": "tools.metaview.request_referrals({ search_id: string, candidate_ids: Array<string>, rationale: string }): Promise<unknown>",
-      "evidence": "the live tool catalogue's own signature"
+      "evidence": "offline catalogue signature only; not part of the signed-in tool-list capture; no input schema or annotations recorded"
     },
     {
       "name": "resolve_job_post_suggestion",
@@ -4362,7 +4362,7 @@
         "text": "<usecase>\nStart a new Reports chat or send a follow-up message to an existing one so the Metaview Reports agent builds or refines saved tables, charts, or pages.\n\nThe Reports agent runs asynchronously and can query conversations, ATS applicants, Sourcing, Screening, Sequences, and scorecards, then save refreshable reports in the Metaview web app.\n</usecase>"
       },
       "signature": "tools.metaview.send_reports_message({ message: string, chat_id?: string | null, request_id?: string | null, rationale: string }): Promise<unknown>",
-      "evidence": "the live tool catalogue's own signature"
+      "evidence": "offline catalogue signature only; not part of the signed-in tool-list capture; no input schema or annotations recorded"
     },
     {
       "name": "send_sourcing_message",
@@ -4471,7 +4471,7 @@
         "text": "<usecase>Start a referral search: the agent looks for candidates for a role that someone in your workspace's network knows, then presents them with that connection. One search per role; check list_referral_searches first and never start searches in parallel.</usecase>"
       },
       "signature": "tools.metaview.start_referral_search({ brief: string, rationale: string }): Promise<unknown>",
-      "evidence": "the live tool catalogue's own signature"
+      "evidence": "offline catalogue signature only; not part of the signed-in tool-list capture; no input schema or annotations recorded"
     },
     {
       "name": "submit_feedback",
@@ -4976,5 +4976,27 @@
         "text": "<usecase>Create a reusable Job Post template or replace its complete content. Updates overwrite the name, job-title instructions, and every section; omitted sections are removed.</usecase>\n\n<instructions>Before updating, fetch get_job_post_template and resend everything to retain. To copy a built-in, submit its content without template_id. Built-in templates cannot be edited. This saves a template only; it does not generate or publish a job post.</instructions>\n\n<data_model>See list_job_posts for the Job Posts data model.</data_model>"
       }
     }
-  ]
+  ],
+  "capture": {
+    "evidence": "live-observed",
+    "source": "the server's own tool list, signed in",
+    "count": 67,
+    "schemas": "recorded",
+    "annotations": "recorded"
+  },
+  "supplement": {
+    "evidence": "offline-signature-only",
+    "source": "catalogue signature text, not a signed-in tool-list capture",
+    "count": 6,
+    "tools": [
+      "get_report",
+      "list_referral_candidates",
+      "list_referral_searches",
+      "request_referrals",
+      "send_reports_message",
+      "start_referral_search"
+    ],
+    "schemas": "missing",
+    "annotations": "missing"
+  }
 }

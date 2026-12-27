@@ -82,7 +82,7 @@ Every method, source, action and bus event the manifest declares.
 | `mcp:restore_application_review_icp` | write | none | `restore_application_review_icp` |
 | `mcp:run_job_post_checks` | write | none | `run_job_post_checks` |
 | `mcp:update_application_review_icp` | write | none | `update_application_review_icp` |
-| `mcp:update_application_review_rules` | write | none | `update_application_review_rules` |
+| `mcp:update_application_review_rules` | admin | none | `update_application_review_rules` |
 | `mcp:update_screen_plan` | write | none | `update_screen_plan` |
 | `mcp:upsert_job_post_template` | write | none | `upsert_job_post_template` |
 | `mcp:give_application_review_candidate_feedback` | send | none | `give_application_review_candidate_feedback` |
@@ -102,22 +102,22 @@ Every method, source, action and bus event the manifest declares.
 
 ### Sources
 
-| Source | Kind | Reads or output | Method | Cost |
-|---|---|---|---|---|
-| `metaview.conversations` | events | `meeting` | `events_list` | free |
-| `metaview.conversations.list` | snapshot | `table` | `conversations_list` | free |
+| Source | Kind | Reads or output | Method | Category | Private | Operations | Cost |
+|---|---|---|---|---|---|---|---|
+| `metaview.conversations` | events | `meeting` | `events_list` | meeting | true | `get_user_context`, `search_conversations` | free |
+| `metaview.conversations.list` | snapshot | `table` | `conversations_list` | meeting | true | `get_user_context`, `search_conversations` | free |
 
 ### Actions
 
-| Action | Effect | Preview | Commit |
+| Action | Effects | Preview | Commit |
 |---|---|---|---|
-| `metaview.notes` | spend | `plan_notes` | `commit_notes` |
+| `metaview.notes` | notify, spend | `plan_notes` | `commit_notes` |
 | `metaview.snippet` | notify | `plan_snippet` | `commit_snippet` |
-| `metaview.report-message` | spend | `plan_report_message` | `commit_report_message` |
+| `metaview.report-message` | notify, spend | `plan_report_message` | `commit_report_message` |
 | `metaview.ai-field` | notify | `plan_ai_field` | `commit_ai_field` |
-| `metaview.sourcing-search` | spend | `plan_sourcing_search` | `commit_sourcing_search` |
+| `metaview.sourcing-search` | notify, spend | `plan_sourcing_search` | `commit_sourcing_search` |
 | `metaview.job-post-suggestion` | notify | `plan_job_post_suggestion` | `commit_job_post_suggestion` |
-| `metaview.screen-plan` | notify | `plan_screen_plan` | `commit_screen_plan` |
+| `metaview.screen-plan` | notify, spend | `plan_screen_plan` | `commit_screen_plan` |
 
 ### Bus events
 
@@ -128,40 +128,112 @@ Every method, source, action and bus event the manifest declares.
 
 - **`status`** reads no account. It reports the plugin's version, the OpenCode host, the state of every alias and any
   next step. It carries no conversation and no credential.
-- **`probe`** reads one account's signed-in Metaview owner, from `get_user_context`, and nothing else. Name
-  `conversations` or `conversations-list`; either answer is the same sign-in.
+- **`probe`** reads one account's signed-in Metaview owner, from `get_user_context`, and nothing else. The owner id is
+  `metaview:<participant_id>`, the exact provider participant subject; a missing participant or workspace, or a
+  contact-like participant or workspace label, is a refusal, never a fallback to a numeric user id or an organisation
+  id. Exact opaque or bare numeric participant subjects stay ids. Name `conversations` or `conversations-list`; either
+  answer is the same sign-in.
 - **`conversations_list`** reads the `conversations-list` source for one account as the contract's `table` output: one
   row per recent conversation, newest first, with its Metaview id, its start, its candidate and interviewer by name,
   whether Metaview holds a transcript, and its link. It never carries a transcript, a summary, an email or a phone
   number. Fifty rows is the bound, and the source's own 64 KB answer cuts a long table further; `truncated` is true
-  whenever either bound left more behind. A row holding a secret in an id, a name or a link path is dropped before any
-  cell is cut, a link with a port or an over-long path is answered as null and never truncated, and a start that is not
-  a full ISO timestamp with a zone and a real calendar day is answered as null.
+  whenever either bound left more behind. A row holding a secret or contact-like value in an id, a name or a link path
+  is dropped or has that cell cleared before any cell is cut; labels that look like an email address or a phone number
+  are omitted, while exact numeric or opaque provider ids stay ids. A link with a port, contact-like path or over-long
+  path is answered as null and never truncated, and a start that is not a full ISO timestamp with a zone and a real
+  calendar day is answered as null.
 - **`events_list`** reads the `conversations` source for one account, oldest first. A page is metadata only: each
-  conversation is a `meeting` event with its start, its candidate and interviewers by name and Metaview id, and a link
-  into Metaview. A transcript, a summary, an email or a phone number is never in a page.
-- **The source** is `metaview.conversations`: private, free, 256 KB per answer, with URLs on `app.metaview.ai`. Its
-  `reports` scope narrows a read to the saved reports a person confirms. A cursor is bound to the plugin, source,
-  account and scope; another account's cursor is `CURSOR_INVALID`. Its position is a total order on the event's start
-  and its Metaview id, so two conversations that share a start are never skipped at a page boundary.
+  conversation is a `meeting` event with its start, its candidate and interviewers by name and exact Metaview subject,
+  and a link into Metaview. Actor ids are `metaview:<subject>` under the declared `metaview` identity service; the
+  self participant and a contact share one exact subject, labels never become ids, and an email address or phone
+  number is never emitted. Exact opaque or bare numeric provider subjects stay ids; a contact-like subject or label is
+  omitted as an actor, and an event whose own fields carry contact-like data, such as a contact-like conversation id,
+  is withheld while a contact-like link is omitted. A transcript, a summary, an email or a phone number is never in a
+  page. Every field of an event,
+  including actors, external ids, titles and URLs, is screened for credentials: an event holding a secret is refused
+  (`refused[]`, reason `secret`) and never delivered, and a refused event never echoes a secret or contact-like id. A
+  refused sensitive or contact-like id is carried in the cursor only as a one-way digest, resolved internally on the
+  next page; when that anchor cannot be resolved, the page refuses with `CURSOR_INVALID` instead of skipping other
+  conversations at the same start.
+- **The sources** are both classified `meeting` and `private`: interview data is personal, with no item-level
+  relaxation or shared classification. Both declare `cost: { "class": "free" }` with no price units: their only
+  operations are `get_user_context` and `search_conversations` with `fields` pinned to `default:start_time`,
+  `default:candidate` and `default:interviewer`. Omitting `fields` would default to a saved report's configured
+  fields, which may include `default:summary` or `AI:*`; the explicit metadata list overrides that default on every
+  report-scoped read too, so they never generate a summary or evaluate an AI field. Content reads through Metaview's
+  own tools can generate summaries or evaluate AI fields; in a workspace where `notes_on_platform_credits` appears,
+  those
+  reads may draw shared credits, and `search_conversations`, `group_conversations` and `get_chart_data` therefore ask
+  first. No price or measured usage is reported for those optional reads, so no USD estimate is claimed.
+  `metaview.conversations` is the free, 256 KB events feed, oldest first, with URLs on `app.metaview.ai`; its `reports`
+  scope narrows a read to the saved reports a person confirms, and omitting the scope is explicit whole-source consent.
+  It is the one source that declares the `bus` signal, emitted after a snippet or notes commit for the capability and
+  account. A cursor is bound to the plugin, source, account and scope; another account's cursor is `CURSOR_INVALID`,
+  and a digest cursor whose boundary row cannot be resolved is also `CURSOR_INVALID` rather than skipping peers at its
+  start. Its position is a total order on the event's start and its Metaview id, so two conversations that share a
+  start are never skipped at a page boundary. `metaview.conversations.list` is the free 64 KB private table snapshot,
+  pull only, with no scope or read-time parameters; fifty rows is its bound and `truncated` says when a bound left more
+  behind.
 - **The 73 `mcp:` rows** are Metaview's own MCP tools, passed through from one server per alias. The plugin does not
   proxy or re-implement them; each row's class and `operations` tell a consumer how risky the call is before it runs.
   `mcp:create_snippet` is `share` because every snippet gets a share link, and `share_scope: "anyone_with_link"` opens it
-  without a sign-in; a workspace-only scope is the narrower case, and the class stays `share`.
-- **The seven actions are the plugin's typed writes.** Each is a preview then a commit: `plan_notes` and
-  `commit_notes` for AI notes, `plan_snippet` and `commit_snippet` for a clip, `plan_report_message` and
-  `commit_report_message` for a message to the Reports agent, `plan_ai_field` and `commit_ai_field` for an AI field,
-  `plan_sourcing_search` and `commit_sourcing_search` for a sourcing message, `plan_job_post_suggestion` and
-  `commit_job_post_suggestion` for a job post suggestion, and `plan_screen_plan` and `commit_screen_plan` for a
-  screening plan. A preview writes nothing and calls Metaview not at all; it answers the exact values the commit would
-  send, whom it reaches, what changes and the cost. A commit takes only the `planId` the preview answered, reads the
-  plan the register stored, validates its values again, and runs the one Metaview tool the action declares. The
-  commit's account is the plan's own, so a plan made for `work` is never committed under `personal`. A commit answers
-  §8's `{ output, trust }` envelope, and its `changes` sentences are each at most 500 characters; a plan whose JSON
-  would reach the contract's 64 KB limit is refused as `INPUT_INVALID` before it is stored.
-- **One bus event.** A commit emits `changed` only for the source its write reaches: `metaview.conversations` after
-  notes and a snippet. A Reports message, an AI field, a sourcing message, a job post suggestion and a screening plan
-  change neither declared source, so they emit nothing, and a consumer is never told to re-read a source that did not
-  change.
-- **`submit_feedback` stays the vendor's own tool.** It is the one method narrowed to `effect: "ask"`, and no action
-  or commit names it: a plugin method never sends a report to Metaview's team unasked.
+  without a sign-in; a workspace-only scope is the narrower case, and the class stays `share`. `fetch_candidates`,
+  `search_snippets` and the other reads of stored data or metadata stay open reads; an absent `ats` part means the
+  workspace connector or this account cannot read it, never "none". That includes `get_report` reading the latest
+  stored output, `get_platform_credits` and `get_enrichment_status` reading the credit ledger and balance, and
+  `list_*`, `get_screen_interview`, `get_search_details` and `get_sourcing_analytics` reading existing records or
+  aggregates. The recorded tool descriptions state no per-call credit charge for those reads, so they carry no
+  `effect`. In contrast, `search_conversations`, `group_conversations` and `get_chart_data` can generate summaries on
+  demand or evaluate AI fields, which the plugin and the recorded tool descriptions say can spend plan or shared
+  credits; they keep class `read` and carry `effect: "ask"`, and no price, bound or measured usage is reported for the
+  optional evaluation. Every raw mutation row has no write journal here. The seven action-backed tools
+  (`create_ai_field`, `create_snippet`, `generate_notes`, `resolve_job_post_suggestion`, `send_reports_message`,
+  `send_sourcing_message` and `update_screen_plan`) carry `effect: "ask"`: the vendor's own tool asks every time; the
+  action shows more before you decide (`read-only` still refuses them, and a commit asks once with its fresh
+  `call_<uuid>` inner call id). Every other raw mutation
+  row works by class: send, share and delete calls ask every time; the credit-spending tools `enrich_candidate_contacts`
+  (3 credits per net-new email or 10 per net-new phone in the recorded tool description), `manage_notes_sources`,
+  `run_job_post_checks`, `give_sourcing_feedback` and `update_screen_outreach` (screening admission and invitation
+  spends credits in the recorded `list_screens` description) ask every time through `classifyMcpCall`; ordinary
+  non-spending writes follow the person's rules; and `read-only` denies every non-read call. The plugin does not
+  register or proxy those vendor tools, and `status` names any agent whose own rules override the generated rules. The
+  typed actions are the preferred path for the seven.
+- **The seven actions are the plugin's typed writes.** Each is a preview then a commit: `plan_notes` and `commit_notes`
+  for AI notes, `plan_snippet` and `commit_snippet` for a clip, `plan_report_message` and `commit_report_message` for a
+  message to the Reports agent, `plan_ai_field` and `commit_ai_field` for an AI field, `plan_sourcing_search` and
+  `commit_sourcing_search` for a sourcing message, `plan_job_post_suggestion` and `commit_job_post_suggestion` for a job
+  post suggestion, and `plan_screen_plan` and `commit_screen_plan` for a screening plan. A preview writes nothing and
+  calls Metaview not at all; it answers the exact values the commit would send, whom it reaches, what changes, the
+  combined effects and a structured cost. A free path answers `{ "class": "free", "note": ... }` with no price units,
+  except a company-context-only screen plan, which answers `{ "usd_micros": 0, "kind": "bound" }` because its action
+  declares `spend`. A paid path (notes, Reports message and sourcing search, or a screen plan change to sections or role
+  context that can re-score undecided interviews) answers
+  `{ "kind": "unknown", "unit": "credits", "note": "Metaview publishes no per-call price" }`, never `usd_micros: 0`, because the recorded tools publish no USD price or credit
+  count and report no measured usage. Its commit asks freshly with `metadata: { required: true, input }` and no saved
+  answer, then runs the one vendor tool. Creating an AI field, saving a snippet, resolving a job post suggestion and
+  changing only a screen's company context stay free, and creating an AI field warns that reading its values over many
+  conversations can spend plan or shared credits. Every rendered input field has a title. None of the seven claims
+  reversibility because none has a tested undo action. Each `commit_*` carries `effect: "ask"`, so the host asks freshly
+  before the commit; a commit takes only the `planId` the preview answered, reads the plan the register stored,
+  validates its values again, and runs the one Metaview tool the action declares. The commit's account is the plan's
+  own, so a plan made for `work` is never committed under `personal`. A declined or absent approval, wrong account,
+  changed input or stale plan is refused before dispatch. The contract's plan journal is single-use in the plugin
+  instance and replays a completed result without a second provider call. `register` keeps each preview and its result
+  in `opencode/plugin-data/metaview/execution.sqlite` under the person's data folder (15 minutes to commit, including
+  after a restart; uncommitted previews deleted at the next preview after their 15 minutes, or up to seven days later
+  when a restart or a late commit attempt came between; finished entries removed after seven days; unknown outcomes
+  kept). The plugin also wires no action-grant verifier or key: a call carrying a signed grant token fails closed with
+  `GRANT_INVALID`, and the host permission ask on each commit is the commit path. Reports messages derive a stable
+  `request_id` from their content, and a job post resolve carries the caller's `request_id`; the other five vendor tools
+  document no idempotency key, so a failed or ambiguous dispatch is reported once and never retried automatically. A
+  commit answers §8's `{ output, trust }` envelope, and its `changes` sentences are each at most 500 characters; a plan
+  whose JSON would reach the contract's 64 KB limit is refused as `INPUT_INVALID` before it is stored.
+- **One bus event.** A commit emits `changed` only for the source its write reaches: `metaview.conversations` after a
+  snippet or paid notes commit, scoped to that capability and account. A Reports message, an AI field, a sourcing
+  message, a job post suggestion and a screening plan change neither declared source, so they emit nothing, and a
+  consumer is never told to re-read a source that did not change.
+- **`submit_feedback` has no typed pair.** Its raw row is a send call that asks every time through the per-call
+  classifier, and no action or commit names it: never send a report to Metaview's team unasked, and the user can send
+  feedback in Metaview's app. Every raw mutation works by class: for the seven action-backed tools, the vendor's own
+  tool asks every time and the action shows more before you decide (`read-only` still refuses them), and spending calls
+  ask every time; the seven typed actions are the only journaled path.
