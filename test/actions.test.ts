@@ -133,13 +133,14 @@ test("plan_notes previews new notes with unknown paid cost and commit_notes runs
   assert.equal(planned["trust"], "untrusted")
   assert.ok(Array.isArray(planned["changes"]) && planned["changes"].length >= 1)
   assertUnknownPaidCost(planned["cost"], "plan_notes")
-  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "the preview only reads the signed-in owner")
   assert.deepEqual(events, [], "the preview emits nothing")
   const committed = (await run(runtime, "commit_notes", { planId: planned.planId }, "work", { bus: recordingBus(events), plan: planned })) as { output: Record<string, unknown>; trust: string }
   assert.equal(committed.trust, "untrusted")
   assert.deepEqual(committed.output, { account: "work", conversationId: "9001", template: "technical_role_debrief", queued: true, status: "generation_queued" })
-  assert.deepEqual(callsOf(host).map((call) => call.tool), ["generate_notes"])
-  assert.deepEqual(callsOf(host)[0]?.input, {
+  const writeCalls = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writeCalls.map((call) => call.tool), ["generate_notes"])
+  assert.deepEqual(writeCalls[0]?.input, {
     conversation_id: "9001",
     template: "technical_role_debrief",
     rationale: "Write new AI notes because the signed-in user asked for them.",
@@ -169,14 +170,15 @@ test("the notes pair refuses a custom template without its id, an id without the
 
 test("plan_snippet previews one clip and commit_snippet saves it with create_snippet", async () => {
   const { answer, calls, events } = await planThenCommit("plan_snippet", "commit_snippet", SNIPPET)
+  const writes = calls.filter((call) => call.tool !== "get_user_context")
   assert.equal(answer["created"], true)
   assert.equal(answer["snippetId"], "snippet-9001")
   assert.equal(answer["snippetsTabUrl"], "https://app.metaview.ai/conversations/9001/snippets")
   assert.deepEqual(
-    calls.map((call) => call.tool),
+    writes.map((call) => call.tool),
     ["create_snippet"],
   )
-  assert.deepEqual(calls[0]?.input, {
+  assert.deepEqual(writes[0]?.input, {
     conversation_id: 9001,
     start_ms: 12_000,
     end_ms: 40_000,
@@ -219,14 +221,15 @@ test("plan_report_message previews one message with unknown paid cost and commit
   assert.match(String(planned.output["requestId"]), /^metaview-[0-9a-f]{32}$/)
   assert.equal(planned.output["sent"], true)
   assertUnknownPaidCost(planned["cost"], "plan_report_message")
-  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "the preview only reads the signed-in owner")
   const committed = (await run(runtime, "commit_report_message", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown>; trust: string }
   assert.equal(committed.trust, "untrusted")
   assert.equal(committed.output["sent"], true)
   assert.equal(committed.output["chatId"], "chat-created")
   assert.equal(committed.output["chatUrl"], "https://app.metaview.ai/reports/chat-created")
-  assert.deepEqual(callsOf(host).map((call) => call.tool), ["send_reports_message"])
-  assert.deepEqual(callsOf(host)[0]?.input, {
+  const writes = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writes.map((call) => call.tool), ["send_reports_message"])
+  assert.deepEqual(writes[0]?.input, {
     message: REPORT.message,
     request_id: planned.output["requestId"],
     rationale: "Send one Reports message because the signed-in user asked for it.",
@@ -255,8 +258,9 @@ test("a Reports message to an existing chat carries its chat id, and an empty or
   assert.equal(planned.output["chatId"], "chat-1")
   const committed = (await run(runtime, "commit_report_message", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown> }
   assert.equal(committed.output["chatId"], "chat-1")
-  assert.deepEqual(callsOf(host).map((call) => call.tool), ["send_reports_message"])
-  assert.equal(callsOf(host)[0]?.input["chat_id"], "chat-1")
+  const writes = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writes.map((call) => call.tool), ["send_reports_message"])
+  assert.equal(writes[0]?.input["chat_id"], "chat-1")
   assert.equal(await codeOf(() => run(runtime, "plan_report_message", { message: "" })), "INPUT_INVALID")
   assert.equal(await codeOf(() => run(runtime, "plan_report_message", { message: "m".repeat(20_001) })), "INPUT_INVALID")
   assert.equal(await codeOf(() => run(runtime, "plan_report_message", { message: "x", chatId: "c".repeat(201) })), "INPUT_INVALID")
@@ -273,12 +277,13 @@ test("the same Reports message answers the same request key, so a retry delivers
 
 test("plan_ai_field previews one field and commit_ai_field creates it with create_ai_field", async () => {
   const { answer, calls, events } = await planThenCommit("plan_ai_field", "commit_ai_field", FIELD)
+  const writes = calls.filter((call) => call.tool !== "get_user_context")
   assert.equal(answer["fieldId"], "AI:created")
   assert.deepEqual(
-    calls.map((call) => call.tool),
+    writes.map((call) => call.tool),
     ["create_ai_field"],
   )
-  assert.deepEqual(calls[0]?.input, {
+  assert.deepEqual(writes[0]?.input, {
     name: "Notice period",
     prompt: "Extract the candidate's notice period in weeks.",
     value_type: "number",
@@ -301,13 +306,14 @@ test("plan_sourcing_search previews one brief with unknown paid cost and commit_
   assert.equal(planned["method"], "commit_sourcing_search")
   assert.equal(planned.output["sent"], true)
   assertUnknownPaidCost(planned["cost"], "plan_sourcing_search")
-  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "the preview only reads the signed-in owner")
   const committed = (await run(runtime, "commit_sourcing_search", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown>; trust: string }
   assert.equal(committed.trust, "untrusted")
   assert.equal(committed.output["sent"], true)
   assert.equal(committed.output["searchId"], "search-created")
-  assert.deepEqual(callsOf(host).map((call) => call.tool), ["send_sourcing_message"])
-  assert.deepEqual(callsOf(host)[0]?.input, {
+  const writes = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writes.map((call) => call.tool), ["send_sourcing_message"])
+  assert.deepEqual(writes[0]?.input, {
     message: SOURCING.message,
     rationale: "Send one sourcing brief because the signed-in user asked for it.",
   })
@@ -321,13 +327,14 @@ test("a search type beside an existing search is refused, as Metaview ignores it
 
 test("plan_job_post_suggestion previews a resolve and commit_job_post_suggestion resolves it", async () => {
   const { answer, calls } = await planThenCommit("plan_job_post_suggestion", "commit_job_post_suggestion", JOB_POST)
+  const writes = calls.filter((call) => call.tool !== "get_user_context")
   assert.equal(answer["resolved"], true)
   assert.deepEqual(
-    calls.map((call) => call.tool),
+    writes.map((call) => call.tool),
     ["resolve_job_post_suggestion"],
   )
   // Metaview's own parameter names, including the two it checks the version with.
-  assert.deepEqual(calls[0]?.input, {
+  assert.deepEqual(writes[0]?.input, {
     job_post_id: "jp-1",
     comment_id: "cm-1",
     action: "accept",
@@ -347,12 +354,13 @@ test("a job post suggestion needs its version count and one of accept or reject"
 
 test("plan_screen_plan previews a free company-context change and commit_screen_plan sends update_screen_plan", async () => {
   const { planned, answer, calls } = await planThenCommit("plan_screen_plan", "commit_screen_plan", SCREEN_FREE)
+  const writes = calls.filter((call) => call.tool !== "get_user_context")
   assert.equal(answer["updated"], true)
   assert.deepEqual(
-    calls.map((call) => call.tool),
+    writes.map((call) => call.tool),
     ["update_screen_plan"],
   )
-  assert.deepEqual(calls[0]?.input, {
+  assert.deepEqual(writes[0]?.input, {
     screen_id: "scr-1",
     base_version: 2,
     company_context: SCREEN_FREE.companyContext,
@@ -371,12 +379,13 @@ test("plan_screen_plan marks a re-scoring change with unknown paid cost and comm
   const planned = (await run(runtime, "plan_screen_plan", SCREEN)) as Record<string, unknown> & { planId: string }
   assert.equal(planned["method"], "commit_screen_plan")
   assertUnknownPaidCost(planned["cost"], "plan_screen_plan role context")
-  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "the preview only reads the signed-in owner")
   const committed = (await run(runtime, "commit_screen_plan", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown>; trust: string }
   assert.equal(committed.trust, "untrusted")
   assert.equal(committed.output["updated"], true)
-  assert.deepEqual(callsOf(host).map((call) => call.tool), ["update_screen_plan"])
-  assert.equal(callsOf(host)[0]?.input["role_context"], SCREEN.roleContext)
+  const writes = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writes.map((call) => call.tool), ["update_screen_plan"])
+  assert.equal(writes[0]?.input["role_context"], SCREEN.roleContext)
 })
 
 test("a screen plan carries its sections, keeps a question id, and refuses a plan that changes nothing", async () => {
@@ -396,8 +405,9 @@ test("a screen plan carries its sections, keeps a question id, and refuses a pla
   assertUnknownPaidCost(planned["cost"], "plan_screen_plan sections")
   const committed = (await run(runtime, "commit_screen_plan", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown> }
   assert.equal(committed.output["updated"], true)
-  assert.deepEqual(callsOf(host).map((call) => call.tool), ["update_screen_plan"])
-  assert.deepEqual(callsOf(host)[0]?.input["sections"], sections)
+  const writes = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writes.map((call) => call.tool), ["update_screen_plan"])
+  assert.deepEqual(writes[0]?.input["sections"], sections)
   assert.equal(await codeOf(() => run(runtime, "plan_screen_plan", { screenId: "scr-1", baseVersion: null })), "INPUT_INVALID")
   assert.equal(
     await codeOf(() =>
@@ -447,6 +457,47 @@ test("a plan of another method, another account or a tampered value is refused w
   assert.deepEqual(callsOf(host), [])
   // A call with no plan at all is refused.
   assert.equal(await codeOf(() => run(runtime, "commit_notes", { planId: planned.planId })), "PLAN_INVALID")
+  // A plan missing its owner binding is refused before Metaview is called.
+  const unboundHost = fakeHost()
+  const { ownerDigest: _dropped, ...withoutOwner } = planned
+  assert.equal(await codeOf(() => run(runtimeFor(undefined, unboundHost), "commit_notes", { planId: planned.planId }, "work", { plan: withoutOwner })), "PLAN_INVALID")
+  assert.deepEqual(callsOf(unboundHost), [])
+})
+
+test("committing a plan after the same alias switches to a different Metaview owner refuses ACCOUNT_MISMATCH with no write", async () => {
+  let current = {
+    organization_id: 1,
+    workspace_name: "Northwind Recruiting",
+    user_id: 101,
+    participant_id: "8d1f5c7e-0000-4000-8000-000000000101",
+  }
+  const host = fakeHost({
+    identities: {
+      work: new Proxy(
+        {},
+        {
+          get: (_target, key) => current[key as keyof typeof current],
+          has: (_target, key) => key in current,
+          ownKeys: () => Reflect.ownKeys(current),
+          getOwnPropertyDescriptor: (_target, key) => Object.getOwnPropertyDescriptor(current, key),
+        },
+      ),
+      personal: { organization_id: 1, workspace_name: "Northwind Recruiting (personal)", user_id: 102, participant_id: "8d1f5c7e-0000-4000-8000-000000000102" },
+    },
+  })
+  const runtime = runtimeFor(undefined, host)
+  const planned = (await run(runtime, "plan_snippet", SNIPPET, "work")) as Record<string, unknown> & { planId: string }
+  assert.match(String(planned["ownerDigest"]), /^[0-9a-f]{16}$/)
+  assert.equal(String(planned["ownerDigest"]).includes("0101"), false, "stored owner binding is a digest, not raw id")
+
+  current = {
+    organization_id: 1,
+    workspace_name: "Contoso Recruiting",
+    user_id: 303,
+    participant_id: "8d1f5c7e-0000-4000-8000-000000000999",
+  }
+  assert.equal(await codeOf(() => run(runtime, "commit_snippet", { planId: planned.planId }, "work", { plan: planned })), "ACCOUNT_MISMATCH")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context", "get_user_context"], "no provider write tool runs after owner mismatch")
 })
 
 test("a committed change emits changed, and a refused preview emits nothing", async () => {
@@ -506,7 +557,13 @@ test("act previews every action, commits every action once and replays it, with 
       const changes = preview.preview.changes ?? []
       assert.ok(changes.length > 0, `${action.id} names what changes`)
       for (const change of changes) assert.ok(change.length <= 500, `${action.id} answered a ${change.length}-character change`)
-      assert.equal(callsOf(host).length, before, `${action.id}'s preview calls no provider`)
+      assert.equal(Object.hasOwn(preview.preview as object, "ownerDigest"), false, `${action.id}'s public preview omits private ownerDigest`)
+      const previewCalls = callsOf(host).slice(before)
+      assert.deepEqual(
+        previewCalls.map((call) => call.tool),
+        ["get_user_context"],
+        `${action.id}'s preview only reads the signed-in owner`,
+      )
       if (PAID_ACTION_IDS.has(action.id)) {
         assertUnknownPaidCost(preview.preview.cost, action.id)
       } else {
@@ -713,8 +770,10 @@ test("paid commits force a fresh required question with an unknown credit cost a
       const before = callsOf(host).length
       const committed = await act(door.host, { installed, action: item.id, grant, consumer: CONSUMER, phase: "commit", planId: preview.preview.planId })
       assert.equal(committed.ok, true, committed.ok ? "" : committed.failure.message)
-      assert.equal(callsOf(host).length, before + 1)
-      assert.equal(callsOf(host).at(-1)?.tool, item.tool)
+      assert.deepEqual(
+        callsOf(host).slice(before).map((call) => call.tool),
+        ["get_user_context", item.tool],
+      )
       const ask = [...asks].reverse().find((entry) => entry.action === `metaview.${item.commit}`)
       assert.ok(ask, `${item.commit} asked the host`)
       assert.equal(ask.metadata?.required, true)

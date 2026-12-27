@@ -22,7 +22,20 @@
         "other": "personal",
         "code": "CURSOR_INVALID"
       }
-    ]
+    ],
+    "ownerSwap": {
+      "method": "events_list",
+      "account": "work",
+      "previousOwner": "metaview:8d1f5c7e-0000-4000-8000-000000000101",
+      "nextOwner": "metaview:8d1f5c7e-0000-4000-8000-000000000999",
+      "code": "CURSOR_INVALID"
+    },
+    "isolation": {
+      "method": "events_list",
+      "first": "work",
+      "second": "personal",
+      "isolated": true
+    }
   },
   "sources": {
     "metaview.conversations": {
@@ -180,7 +193,7 @@
                 "hash": "sha256:16e3bf02e0262b0a5f6710dfac4d0646f73105141b702973cef84076b0eef72f"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjFUMDk6MDA6MDAuMDAwWiIsImlkIjoiOTAwNCJ9fQ",
+            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjFUMDk6MDA6MDAuMDAwWiIsImlkIjoiOTAwNCJ9LCJvd25lciI6ImU2ODIxYzZkMDc5MmRhMGIifQ",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/metaview-plugin",
@@ -272,7 +285,7 @@
                 "hash": "sha256:b155fa20c45b04a82ebd7bf52242d7edbbda895989183761bbfa4598b35e1ea1"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiJkZjk4MTBmOTRhYjdhMjI2IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjJUMTE6MzA6MDAuMDAwWiIsImlkIjoiOTEwMiJ9fQ",
+            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiJkZjk4MTBmOTRhYjdhMjI2IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjJUMTE6MzA6MDAuMDAwWiIsImlkIjoiOTEwMiJ9LCJvd25lciI6IjEzOTA3NDVmNDliYmJlNjcifQ",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/metaview-plugin",
@@ -369,7 +382,7 @@
                 "hash": "sha256:7b93f4c666d05875f7897083262b976d9f6e8db3c2c0bad85f5898c618afb210"
               }
             ],
-            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiI2YTlhMzRhYzc5NTM3NDQ1IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMTlUMDg6NDA6MDAuMDAwWiIsImlkIjoiOTAwMiJ9fQ",
+            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiI2YTlhMzRhYzc5NTM3NDQ1IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMTlUMDg6NDA6MDAuMDAwWiIsImlkIjoiOTAwMiJ9LCJvd25lciI6ImU2ODIxYzZkMDc5MmRhMGIifQ",
             "more": false,
             "trust": "untrusted",
             "scope": {
@@ -397,7 +410,7 @@
               "label": "Northwind Recruiting"
             },
             "events": [],
-            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjRUMDA6MDA6MDAuMDAwWiIsImlkIjoiIn19",
+            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjRUMDA6MDA6MDAuMDAwWiIsImlkIjoiIn0sIm93bmVyIjoiZTY4MjFjNmQwNzkyZGEwYiJ9",
             "more": false,
             "trust": "untrusted",
             "plugin": "@we-the-rebel-alliance/metaview-plugin",
@@ -409,7 +422,7 @@
           "input": {
             "source": "conversations",
             "account": "personal",
-            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjFUMDk6MDA6MDAuMDAwWiIsImlkIjoiOTAwNCJ9fQ"
+            "cursor": "eyJ2IjoyLCJzIjoiY29udmVyc2F0aW9ucyIsImIiOiIzMzkzMTc3ZGVmMzQ1MGQ3IiwiYWZ0ZXIiOnsidGltZSI6IjIwMjYtMTEtMjFUMDk6MDA6MDAuMDAwWiIsImlkIjoiOTAwNCJ9LCJvd25lciI6ImU2ODIxYzZkMDc5MmRhMGIifQ"
           },
           "expect": "CURSOR_INVALID",
           "refuses": "CURSOR_INVALID: the cursor belongs to another plugin, source, account or scope. Next step: Read again without the cursor to start a fresh window."
@@ -1032,6 +1045,12 @@
         "screenId": "scr-8c1f",
         "baseVersion": 2,
         "companyContext": "A team that builds reliability tools."
+      },
+      "accounts_add": {
+        "alias": "a0123456789ab"
+      },
+      "accounts_remove": {
+        "alias": "a0123456789ab"
       }
     }
   },
@@ -1041,7 +1060,7 @@
     ],
     "status": {
       "name": "metaview",
-      "version": "0.0.0-beta.4",
+      "version": "0.0.0-beta.5",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",

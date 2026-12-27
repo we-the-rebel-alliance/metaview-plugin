@@ -161,6 +161,66 @@ test("a malformed cursor is refused", async () => {
   assert.equal(await refusalCode(() => provider().page({ account: "work", request: request({ cursor: "not-a-cursor" }), now: NOW, call })), "CURSOR_INVALID")
 })
 
+test("a cursor is bound to the owner digest, so a third-account swap under the same alias refuses it and a fresh read updates owner.id", async () => {
+  const originalParticipant = "8d1f5c7e-0000-4000-8000-000000000101"
+  const swappedParticipant = "8d1f5c7e-0000-4000-8000-000000000999"
+  let current = {
+    organization_id: 1,
+    workspace_name: "Northwind Recruiting",
+    user_id: 101,
+    participant_id: originalParticipant,
+  }
+  const host = fakeHost({
+    identities: {
+      work: new Proxy(
+        {},
+        {
+          get: (_target, key) => current[key as keyof typeof current],
+          has: (_target, key) => key in current,
+          ownKeys: () => Reflect.ownKeys(current),
+          getOwnPropertyDescriptor: (_target, key) => Object.getOwnPropertyDescriptor(current, key),
+        },
+      ),
+      personal: { organization_id: 1, workspace_name: "Northwind Recruiting (personal)", user_id: 102, participant_id: "8d1f5c7e-0000-4000-8000-000000000102" },
+    },
+  })
+  const reader = provider(host)
+  const first = await reader.page({ account: "work", request: request({ since, limit: 1 }), now: NOW, call })
+  assert.equal(first.owner.id, `metaview:${originalParticipant}`)
+  const decodedText = Buffer.from(first.cursor, "base64url").toString("utf8")
+  assert.equal(decodedText.includes(originalParticipant), false, "cursor never carries the raw owner id")
+  assert.equal(decodedText.includes("Northwind Recruiting"), false, "cursor never carries the owner label")
+  const parsed = JSON.parse(decodedText) as { readonly owner?: unknown }
+  assert.match(String(parsed.owner), /^[0-9a-f]{16}$/)
+
+  current = {
+    organization_id: 1,
+    workspace_name: "Contoso Recruiting",
+    user_id: 303,
+    participant_id: swappedParticipant,
+  }
+  assert.equal(await refusalCode(() => reader.page({ account: "work", request: request({ cursor: first.cursor }), now: NOW, call })), "CURSOR_INVALID")
+  const fresh = await reader.page({ account: "work", request: request({ since, limit: 1 }), now: NOW, call })
+  assert.equal(fresh.owner.id, `metaview:${swappedParticipant}`)
+})
+
+test("provider error messages use options.plugin instead of a hardcoded plugin name", async () => {
+  const host: ProviderHost = {
+    tool: { list: async () => [] },
+    mcp: { list: async () => ({ data: [{ name: "custom-mv-work", status: { status: "needs_auth", error: "Sign in." } }] }) },
+  } as unknown as ProviderHost
+  const custom = createProvider(host, { plugin: "custom-mv", package: packageName })
+  try {
+    await custom.probe("work", call)
+    assert.fail("expected NEEDS_SIGN_IN")
+  } catch (error) {
+    assert.ok(error instanceof SourceError)
+    assert.equal(error.code, "NEEDS_SIGN_IN")
+    assert.match(error.what, /custom-mv-work/)
+    assert.match(error.next, /custom-mv-work/)
+  }
+})
+
 test("the personal account reads its own conversations and no other account's", async () => {
   const page = await provider().page({ account: "personal", request: request({ since }), now: NOW, call })
   assert.deepEqual(page.events.map((event) => event.external_id), ["9101", "9102"])
@@ -230,6 +290,30 @@ test("a server that needs a sign-in is NEEDS_SIGN_IN, and a failed tool is UNAVA
   assert.equal(await refusalCode(() => provider(fakeHost({ failSearch: "rate limit exceeded" })).page({ account: "work", request: request({ since }), now: NOW, call })), "RATE_LIMITED")
   assert.equal(await refusalCode(() => provider(fakeHost({ failSearch: "HTTP 429 Too Many Requests" })).page({ account: "work", request: request({ since }), now: NOW, call })), "RATE_LIMITED")
   assert.equal(await refusalCode(() => provider(fakeHost({ failSearch: "the upstream exploded" })).page({ account: "work", request: request({ since }), now: NOW, call })), "UNAVAILABLE")
+})
+
+test("RATE_LIMITED preserves retryAfterSec end-to-end", async () => {
+  const base = fakeHost()
+  const rateLimitedHost = {
+    mcp: base.mcp,
+    tool: {
+      list: async () =>
+        (await base.tool.list()).map((entry) =>
+          entry.id === "metaview-work_search_conversations"
+            ? {
+                ...entry,
+                execute: async () => {
+                  throw Object.assign(new Error("HTTP 429 Too Many Requests"), { retryAfterSec: 17 })
+                },
+              }
+            : entry,
+        ),
+    },
+  } as unknown as Parameters<typeof createProvider>[0]
+  await assert.rejects(
+    () => provider(rateLimitedHost).page({ account: "work", request: request({ since }), now: NOW, call }),
+    (error: unknown) => error instanceof SourceError && error.code === "RATE_LIMITED" && error.retryAfterSec === 17,
+  )
 })
 
 test("a denied or declined vendor tool is PERMISSION_DENIED, not UNAVAILABLE", async () => {

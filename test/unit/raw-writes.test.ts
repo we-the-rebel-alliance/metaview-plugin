@@ -309,7 +309,7 @@ test("the manifest keeps guarded rows asking, other raw mutations class-based, a
       assert.equal(method.effect, expected, `${name} is ${expected}`)
       continue
     }
-    if (method.commits !== undefined) assert.equal(method.effect, "ask", `${name} asks`)
+    if (method.commits !== undefined || name === "accounts_add" || name === "accounts_remove") assert.equal(method.effect, "ask", `${name} asks`)
     else assert.equal(method.effect, undefined, `${name} has no unexpected effect`)
   }
   assert.equal(manifest.methods["mcp:update_screen_plan"]?.effect, "ask", "the action-backed screen plan tool asks")

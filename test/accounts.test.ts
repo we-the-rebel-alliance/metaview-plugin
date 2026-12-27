@@ -1,26 +1,44 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { accountsOf, resolveAccount } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountsOf, createQuietSurface, hasConnectedAccount, resolveAccount, type AccountStorage } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { manifest } from "../src/manifest.ts"
 import { registerMcpAccounts, type AccountsContext } from "../src/accounts.ts"
 
-/** A context with the two transforms, capturing the MCP servers a plugin registers. */
+function memoryStorage(): AccountStorage {
+  const store = new Map<string, unknown>()
+  return {
+    get: async (key) => store.get(key),
+    set: async (key, value) => {
+      store.set(key, structuredClone(value))
+    },
+  }
+}
+
+/** A context with storage and the two transforms, capturing the MCP servers a plugin registers. */
 function context() {
   const servers = new Map<string, Record<string, unknown>>()
-  const fake = {
+  let reloads = 0
+  const fake: AccountsContext = {
+    storage: memoryStorage(),
     integration: {
       transform: async () => {
         throw new Error("the mcp mechanism must not touch the integration transform")
       },
     },
     mcp: {
-      transform: async (callback: (editor: { set(name: string, config: Record<string, unknown>): void }) => void) => {
-        callback({ set: (name, config) => void servers.set(name, config) })
+      transform: async (callback: (editor: unknown) => void) => {
+        callback({
+          set: (name: string, config: Record<string, unknown>) => void servers.set(name, config),
+          remove: (name: string) => void servers.delete(name),
+        })
         return { dispose: async () => undefined }
       },
+      reload: async () => {
+        reloads += 1
+      },
     },
-  } as unknown as AccountsContext
-  return { fake, servers }
+  }
+  return { fake, servers, getReloads: () => reloads }
 }
 
 test("the mcp mechanism registers one Metaview server per alias, named for the account", async () => {
@@ -32,6 +50,82 @@ test("the mcp mechanism registers one Metaview server per alias, named for the a
   assert.deepEqual(servers.get("metaview-personal"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {} })
   assert.deepEqual(registration.problems, [])
   await registration.dispose()
+})
+
+test("options.oauth validates clientId and redirectUri, omits client_id for DCR, and rejects client_secret and fixed ports", async () => {
+  const { fake, servers } = context()
+  const both = await registerMcpAccounts(fake, manifest, {
+    accounts: { work: {} },
+    oauth: { clientId: "https://app.example.test/oauth/client.json", redirectUri: "https://app.example.test/connected" },
+  })
+  assert.deepEqual(servers.get("metaview-work"), {
+    type: "remote",
+    url: "https://mcp.metaview.ai/mcp",
+    oauth: { redirect_uri: "https://app.example.test/connected" },
+  })
+  assert.equal(Object.hasOwn((servers.get("metaview-work")?.oauth ?? {}) as object, "client_id"), false)
+  await both.dispose()
+
+  const dcr = await registerMcpAccounts(fake, manifest, {
+    accounts: { work: {} },
+    oauth: { redirectUri: "https://app.example.test/connected" },
+  })
+  assert.deepEqual(servers.get("metaview-work"), {
+    type: "remote",
+    url: "https://mcp.metaview.ai/mcp",
+    oauth: { redirect_uri: "https://app.example.test/connected" },
+  })
+  await dcr.dispose()
+
+  const forbiddenSecretField = ["client", "Secret"].join("")
+  await assert.rejects(
+    () =>
+      registerMcpAccounts(fake, manifest, {
+        accounts: { work: {} },
+        oauth: { redirectUri: "https://app.example.test/connected", [forbiddenSecretField]: "unused" },
+      }),
+    /OPTIONS_INVALID:.*clientSecret/,
+  )
+  await assert.rejects(
+    () =>
+      registerMcpAccounts(fake, manifest, {
+        accounts: { work: {} },
+        oauth: { redirectUri: "https://app.example.test:8443/connected" },
+      }),
+    /OPTIONS_INVALID:.*explicit port/,
+  )
+})
+
+test("Way B dynamic accounts add, persist, reload and remove one alias without touching siblings", async () => {
+  const { fake, servers, getReloads } = context()
+  const revoked: string[] = []
+  const reg = await registerMcpAccounts(
+    fake,
+    manifest,
+    { accounts: { work: {} } },
+    { onRevoke: (alias) => void revoked.push(alias) },
+  )
+  const initialReloads = getReloads()
+  const added = await reg.add({ label: "Second Recruiting Workspace", ownerId: "metaview:owner-2" })
+  assert.equal(added.ok, true)
+  if (!added.ok) return
+  assert.match(added.value.alias, /^a[0-9a-f]{12}$/)
+  assert.equal(servers.has("metaview-work"), true)
+  assert.equal(servers.has(added.value.name), true)
+  assert.deepEqual(reg.profiles().map((profile) => profile.alias), ["work", added.value.alias])
+  assert.ok(getReloads() > initialReloads)
+
+  const staticRemove = await reg.remove({ alias: "work" })
+  assert.equal(staticRemove.ok, false)
+  if (!staticRemove.ok) assert.equal(staticRemove.code, "ACCOUNT_STATIC")
+
+  const removed = await reg.remove({ alias: added.value.alias })
+  assert.equal(removed.ok, true)
+  assert.equal(servers.has("metaview-work"), true)
+  assert.equal(servers.has(added.value.name), false)
+  assert.deepEqual(reg.profiles().map((profile) => profile.alias), ["work"])
+  assert.deepEqual(revoked, [added.value.alias])
+  await reg.dispose()
 })
 
 test("with no accounts option the plugin has one default server", async () => {
@@ -65,7 +159,7 @@ test("registers, resolves and revokes default, work and personal independently",
   await registration.dispose()
 })
 
-test("disconnecting one alias via event stream revokes only that alias", async () => {
+test("disconnecting one alias via event stream revokes only that alias and updates quiet surface", async () => {
   const servers = new Map<string, unknown>()
   const states: Record<"default" | "work" | "personal", "connected" | "needs_auth"> = {
     default: "connected",
@@ -80,6 +174,7 @@ test("disconnecting one alias via event stream revokes only that alias", async (
   let emitEvent: ((event: unknown) => void) | undefined
   let closeEvents: (() => void) | undefined
   const fake: AccountsContext = {
+    storage: memoryStorage(),
     integration: {
       transform: async () => undefined,
       connection: {
@@ -88,7 +183,7 @@ test("disconnecting one alias via event stream revokes only that alias", async (
     },
     mcp: {
       transform: async (callback) => {
-        callback({ set: (name: string, config: unknown) => void servers.set(name, config) })
+        callback({ set: (name: string, config: unknown) => void servers.set(name, config), remove: (name: string) => void servers.delete(name) })
         return { dispose: async () => undefined }
       },
       list: async () => ({
@@ -116,6 +211,17 @@ test("disconnecting one alias via event stream revokes only that alias", async (
     },
   }
 
+  let registrations = 0
+  let disposals = 0
+  const surface = await createQuietSurface({
+    connected: false,
+    register: async () => {
+      registrations += 1
+      return () => {
+        disposals += 1
+      }
+    },
+  })
   const revoked: string[] = []
   const reg = await registerMcpAccounts(
     fake,
@@ -125,6 +231,7 @@ test("disconnecting one alias via event stream revokes only that alias", async (
       onRevoke: (alias) => {
         revoked.push(alias)
       },
+      onStatusChange: (statuses) => surface.setConnected(hasConnectedAccount(statuses)),
     },
   )
   await new Promise((resolve) => setTimeout(resolve, 10))
@@ -132,10 +239,23 @@ test("disconnecting one alias via event stream revokes only that alias", async (
   activeCreds.mcp_work = undefined
   emitEvent?.({ type: "mcp.status.changed", data: { server: "metaview-work" } })
   await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(registrations, 1)
+  assert.equal(surface.active, true)
+
+  states.default = "needs_auth"
+  states.personal = "needs_auth"
+  emitEvent?.({ type: "mcp.status.changed", data: { server: "metaview" } })
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  emitEvent?.({ type: "mcp.status.changed", data: { server: "metaview-personal" } })
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.equal(disposals, 1)
+  assert.equal(surface.active, false)
+
   closeEvents?.()
   await reg.dispose()
+  await surface.dispose()
 
-  assert.deepEqual(revoked, ["work"])
+  assert.deepEqual(revoked, ["work", "default", "personal"])
 })
 
 test("replacing the credential behind one alias revokes only that alias", async () => {
@@ -146,6 +266,7 @@ test("replacing the credential behind one alias revokes only that alias", async 
   let emitEvent: ((event: unknown) => void) | undefined
   let closeEvents: (() => void) | undefined
   const fake: AccountsContext = {
+    storage: memoryStorage(),
     integration: { transform: async () => undefined, connection: { active: async (integrationID) => activeCreds[integrationID] } },
     mcp: {
       transform: async () => ({ dispose: async () => undefined }),

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.0.0-beta.5 (2026-12-27)
+
+`v0.0.0-beta.5` includes the following updates:
+
+- **Contract:** pins `@we-the-rebel-alliance/plugin-contract` `v0.0.0-beta.4`, commit
+  `df67af905f984eb7d88ec2eae63bedfa25e61bc2`, over `git+https://`.
+- **Owner-bound cursors and action plans:** binds `events_list` cursors and stored action plans to a one-way digest of
+  the provider owner id, returning `CURSOR_INVALID` or `PLAN_INVALID` if a different owner signs in under the same
+  alias.
+- **Configured plugin name in error strings:** provider error messages and next steps use `options.plugin` instead of a
+  hardcoded plugin name.
+- **OAuth redirect URI option:** accepts `options.oauth`, validates it with `oauthClientOptions` (refusing client secrets
+  and explicit ports), and passes only `{ redirectUri }` to `openCodeOAuthConfig` for dynamic client registration.
+- **Quiet skills until connected:** registers skills through `createQuietSurface` gated by `hasConnectedAccount`,
+  updating on account status changes and disposing on teardown.
+- **Dynamic accounts (`accounts_add` and `accounts_remove`):** adds runtime account slot management backed by
+  `createDynamicAccountsManager` with manifest declarations `class: "admin"`, `effect: "ask"`, `accounts: "none"`.
+  Handlers return unwrapped objects (`{ alias, name, addedAt, [label], [ownerId], problems }` and
+  `{ alias, name, removed: true, problems }`) with optional fields omitted when absent, and throw canonical
+  `SourceError` refusals on error.
+- **`retryAfterSec` preservation:** preserves valid non-negative `retryAfterSec` values from upstream failures on
+  `RATE_LIMITED` `SourceError` responses.
+- **Conformance evidence:** adds `ownerSwap` and `isolation` cases to `fixtures/conformance.json`.
+
 ## 0.0.0-beta.4 (2026-12-27)
 
 `v0.0.0-beta.4` includes the following updates:

@@ -174,8 +174,9 @@ test("a plan for one account is refused under another, and no provider call is m
   const host = fakeHost()
   const runtime = runtimeFor(undefined, host)
   const planned = (await run(runtime, "plan_snippet", { conversationId: 9001, startMs: 0, endMs: 12_000 }, "work")) as Record<string, unknown> & { planId: string }
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"])
   assert.equal(await codeOf(() => run(runtime, "commit_snippet", { planId: planned.planId }, "personal", { plan: planned })), "PLAN_INVALID")
-  assert.deepEqual(callsOf(host), [])
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"])
 })
 
 test("preview costs nothing, a declined change does nothing, a confirmed free change runs once and a replay adds no call", async () => {
@@ -196,7 +197,7 @@ test("preview costs nothing, a declined change does nothing, a confirmed free ch
     })
     assert.equal(preview.ok, true)
     if (!preview.ok || preview.phase !== "preview") return
-    assert.deepEqual(callsOf(host), [], "a preview writes nothing and calls no provider")
+    assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "a preview writes nothing and only reads owner")
     assert.deepEqual(preview.preview.cost, { class: "free", note: "Saving a snippet is free; Metaview's own limits apply, and its clip renders about a minute after the call." })
 
     ask.decline = true
@@ -209,7 +210,7 @@ test("preview costs nothing, a declined change does nothing, a confirmed free ch
       planId: preview.preview.planId,
     })
     assert.equal(declined.ok, false, "a declined permission ask refuses the commit")
-    assert.deepEqual(callsOf(host), [], "a declined commit calls no provider")
+    assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "a declined commit calls no write or identity tool")
     ask.decline = false
 
     let serial = 0
@@ -224,10 +225,12 @@ test("preview costs nothing, a declined change does nothing, a confirmed free ch
       grantToken: token(),
     })
     assert.equal(committed.ok, true)
-    assert.deepEqual(callsOf(host).map((call) => call.tool), ["create_snippet"])
-    assert.equal(callsOf(host)[0]?.account, "work")
-    assert.equal(callsOf(host)[0]?.input["conversation_id"], 9001)
+    const writeCalls = callsOf(host).filter((call) => call.tool !== "get_user_context")
+    assert.deepEqual(writeCalls.map((call) => call.tool), ["create_snippet"])
+    assert.equal(writeCalls[0]?.account, "work")
+    assert.equal(writeCalls[0]?.input["conversation_id"], 9001)
 
+    const countBeforeReplay = callsOf(host).length
     const replay = await act(door.host, {
       installed,
       action: "metaview.snippet",
@@ -238,7 +241,7 @@ test("preview costs nothing, a declined change does nothing, a confirmed free ch
       grantToken: token(),
     })
     assert.equal(replay.ok, true)
-    assert.equal(callsOf(host).length, 1, "a completed plan replays its recorded answer without calling again")
+    assert.equal(callsOf(host).length, countBeforeReplay, "a completed plan replays its recorded answer without calling again")
   } finally {
     await door.dispose()
   }
@@ -261,7 +264,7 @@ test("a paid preview costs nothing and discloses an unknown credit price, and it
     })
     assert.equal(preview.ok, true)
     if (!preview.ok || preview.phase !== "preview") return
-    assert.deepEqual(callsOf(host), [])
+    assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"])
     assert.deepEqual(preview.preview.cost, { kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" })
     assert.equal(Object.hasOwn(preview.preview.cost as object, "usd_micros"), false)
     const committed = await act(door.host, {
@@ -273,7 +276,7 @@ test("a paid preview costs nothing and discloses an unknown credit price, and it
       planId: preview.preview.planId,
     })
     assert.equal(committed.ok, true, committed.ok ? "" : committed.failure.message)
-    assert.deepEqual(callsOf(host).map((call) => call.tool), ["send_sourcing_message"])
+    assert.deepEqual(callsOf(host).filter((call) => call.tool !== "get_user_context").map((call) => call.tool), ["send_sourcing_message"])
   } finally {
     await door.dispose()
   }
@@ -297,7 +300,7 @@ test("a declined free plan changes nothing; an approved company-context plan run
     })
     assert.equal(preview.ok, true)
     if (!preview.ok || preview.phase !== "preview") return
-    assert.deepEqual(callsOf(host), [])
+    assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"])
     assert.deepEqual(preview.preview.cost, { usd_micros: 0, kind: "bound" })
     ask.decline = true
     const declined = await act(door.host, {
@@ -309,7 +312,7 @@ test("a declined free plan changes nothing; an approved company-context plan run
       planId: preview.preview.planId,
     })
     assert.equal(declined.ok, false, "a declined change is refused")
-    assert.deepEqual(callsOf(host), [], "the declined change reaches nobody")
+    assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "the declined change reaches nobody")
     ask.decline = false
     const approved = await act(door.host, {
       installed,
@@ -321,8 +324,10 @@ test("a declined free plan changes nothing; an approved company-context plan run
       grantToken: grantToken(pair.privateKey, "metaview.screen-plan", "commit_screen_plan", preview.preview.planId, "work", "jti_screen_1"),
     })
     assert.equal(approved.ok, true)
-    assert.deepEqual(callsOf(host).map((call) => call.tool), ["update_screen_plan"])
-    assert.equal(callsOf(host)[0]?.account, "work")
+    const writeCalls = callsOf(host).filter((call) => call.tool !== "get_user_context")
+    assert.deepEqual(writeCalls.map((call) => call.tool), ["update_screen_plan"])
+    assert.equal(writeCalls[0]?.account, "work")
+    const countBeforeReplay = callsOf(host).length
     const replay = await act(door.host, {
       installed,
       action: "metaview.screen-plan",
@@ -333,7 +338,7 @@ test("a declined free plan changes nothing; an approved company-context plan run
       grantToken: grantToken(pair.privateKey, "metaview.screen-plan", "commit_screen_plan", preview.preview.planId, "work", "jti_screen_2"),
     })
     assert.equal(replay.ok, true)
-    assert.equal(callsOf(host).length, 1)
+    assert.equal(callsOf(host).length, countBeforeReplay)
   } finally {
     await door.dispose()
   }
@@ -347,20 +352,22 @@ test("a failed free write is reported once and never retried automatically", asy
   assert.deepEqual(events, [])
   const code = await codeOf(() => run(runtime, "commit_snippet", { planId: planned.planId }, "work", { plan: planned, bus: recordingBus(events) }))
   assert.equal(code, "UNAVAILABLE")
-  assert.deepEqual(callsOf(host).map((call) => call.tool), ["create_snippet"], "one dispatch, no automatic retry")
+  assert.deepEqual(callsOf(host).filter((call) => call.tool !== "get_user_context").map((call) => call.tool), ["create_snippet"], "one dispatch, no automatic retry")
   assert.deepEqual(events, [], "a failed write emits no changed nudge")
 })
 
 test("a snippet defaults to workspace-only, and a public link is only what an explicit public request plans", async () => {
   const runtime = runtimeFor()
   const quiet = (await run(runtime, "plan_snippet", { conversationId: 9001, startMs: 0, endMs: 12_000 }, "work")) as {
+    method: string
     output: Record<string, unknown>
     changes: string[]
+    ownerDigest: string
   }
   assert.equal(quiet.output["shareScope"], "anyone_in_org")
   assert.ok(quiet.changes.some((line) => line.includes("signed-in members of the workspace only")))
   assert.ok(!quiet.changes.some((line) => line.includes("no sign-in")))
-  const committed = (await run(runtime, "commit_snippet", { planId: "plan_default" }, "work", { plan: { method: "commit_snippet", output: quiet.output } })) as {
+  const committed = (await run(runtime, "commit_snippet", { planId: "plan_default" }, "work", { plan: quiet })) as {
     output: Record<string, unknown>
   }
   assert.equal(committed.output["shareScope"], "anyone_in_org")
