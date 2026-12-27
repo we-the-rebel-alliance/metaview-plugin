@@ -20,7 +20,7 @@ function codeOf(action: () => Promise<unknown>): Promise<string | undefined> {
 test("status names the plugin, its host, both accounts and no next step", async () => {
   const answer = (await run(runtime, "status", {})) as Record<string, unknown>
   assert.equal(answer["name"], "metaview")
-  assert.equal(answer["version"], "0.0.0-beta.2")
+  assert.equal(answer["version"], "0.0.0-beta.3")
   assert.equal(answer["state"], "ready")
   assert.equal(answer["nextStep"], null)
   assert.deepEqual(answer["host"], {
@@ -51,7 +51,7 @@ test("a server that needs a sign-in makes every account needs_sign_in", async ()
   assert.equal(answer["state"], "needs_sign_in")
   const accounts = answer["accounts"] as Record<string, unknown>[]
   assert.ok(accounts.every((account) => account["state"] === "needs_sign_in"))
-  assert.ok(typeof answer["nextStep"] === "string" && answer["nextStep"].includes("Sign in"))
+  assert.equal(answer["nextStep"], "Open /mcps, choose metaview-work and sign in, or run: opencode mcp auth metaview-work")
 })
 
 test("an account problem makes status an error and its next step is redacted", async () => {

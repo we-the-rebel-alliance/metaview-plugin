@@ -21,21 +21,21 @@ asks every repository to state the same five lines; this page is the full versio
   session alone, not an MCP server or a client library for other software to import.
 
 - **Publishes:** a GitHub Release for each release tag, such as
-  `v0.0.0-beta.2`, which holds:
+  `v0.0.0-beta.3`, which holds:
 
   - the packed plugin tarball, whose manifest `capabilities.version` is 2 and which is built on plugin-contract
-    v0.0.0-beta.2;
+    v0.0.0-beta.3;
   - `conformance.json`, the conformance report for that package;
   - `SHA256SUMS`, the SHA-256 digest of each file in the release.
 
   Nothing is published to npm; a consumer installs the tarball or pins the tag, as
-  `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.2` does. The docs site is published separately to GitHub
+  `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.3` does. The docs site is published separately to GitHub
   Pages from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor:
 
-  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.2,
-    pinned in `package-lock.json` to commit `e6eb2d0715665d27fbe5f921171c5de224d2c3bd`. It is a development
+  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.0.0-beta.3,
+    pinned in `package-lock.json` to commit `adf52f959f68bab604d8a28c457f7d60a1517986`. It is a development
     dependency; the runtime modules the plugin uses are bundled into `dist/index.js`.
   - OpenCode's `@opencode/plugin` API, pinned in `devDependencies`; the plugin targets OpenCode 2.6.7, with no binary
     yet listed as tested, and other releases start and report untested status.

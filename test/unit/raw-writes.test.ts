@@ -385,3 +385,54 @@ test("permission questions put ATS, email, admin, rerank and enrichment price li
   const untouched = { action: actionFor("work", "fetch_candidates"), metadata: { required: true, input: { ids: ["1"] } } }
   assert.equal(withPermissionDisclosure(untouched, toolByAction), untouched)
 })
+
+test("update_screen_outreach asks freshly with its disclosure and sends nothing when declined", async () => {
+  let calls = 0
+  let approved = false
+  const action = actionFor("work", "update_screen_outreach")
+  const toolByAction = new Map<string, string>([[action, "update_screen_outreach"]])
+  const rawTool: FakeToolEntry = {
+    id: action,
+    execute: async () => {
+      calls += 1
+      return { output: JSON.stringify({ updated: true }) }
+    },
+  }
+  const seen: AssertCall[] = []
+  const wrapped = await hookHost({
+    rawTools: [rawTool],
+    onAssert: async (request) => {
+      const disclosed = withPermissionDisclosure(request as unknown as Record<string, unknown>, toolByAction) as AssertCall
+      seen.push(disclosed)
+      if (!approved) throw new Error("the person declined")
+    },
+  })
+  try {
+    await assert.rejects(
+      () =>
+        rawTool.execute(
+          { screen_id: "example-screen", subject: "example-invite", reject_at_deadline: true },
+          { sessionID: "ses_test", messageID: "msg_test", id: "call_outreach_no" },
+        ),
+      /the person declined/,
+    )
+    assert.equal(calls, 0, "declining update_screen_outreach sends nothing")
+    assert.equal(seen.length, 1)
+    assert.equal(seen[0]?.action, action)
+    assert.equal(seen[0]?.metadata?.["required"], true)
+    const input = seen[0]?.metadata?.["input"] as Record<string, unknown> | undefined
+    assert.ok(input !== undefined)
+    assert.equal(Object.keys(input)[0], "warning")
+    assert.match(String(input["warning"]), /reject_at_deadline is true/)
+    assert.match(String(input["warning"]), /credits/)
+
+    approved = true
+    await rawTool.execute(
+      { screen_id: "example-screen", subject: "example-invite", reject_at_deadline: true },
+      { sessionID: "ses_test", messageID: "msg_test", id: "call_outreach_yes" },
+    )
+    assert.equal(calls, 1, "approving update_screen_outreach sends once")
+  } finally {
+    await wrapped.dispose()
+  }
+})
