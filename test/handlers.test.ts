@@ -20,10 +20,15 @@ function codeOf(action: () => Promise<unknown>): Promise<string | undefined> {
 test("status names the plugin, its host, both accounts and no next step", async () => {
   const answer = (await run(runtime, "status", {})) as Record<string, unknown>
   assert.equal(answer["name"], "metaview")
-  assert.equal(answer["version"], "0.0.8")
+  assert.equal(answer["version"], "0.0.0-beta")
   assert.equal(answer["state"], "ready")
   assert.equal(answer["nextStep"], null)
-  assert.deepEqual(answer["host"], { version: "2.6.4", range: ">=2.5.1 <2.7.0", tested: ["2.6.4"] })
+  assert.deepEqual(answer["host"], {
+    version: "2.6.7",
+    range: "2.6.7",
+    tested: [],
+    note: "OpenCode 2.6.7 is the supported target for metaview, and has not been recorded as tested yet.",
+  })
   const accounts = answer["accounts"] as Record<string, unknown>[]
   assert.deepEqual(accounts.map((account) => account["alias"]), ["work", "personal"])
   assert.ok(accounts.every((account) => account["state"] === "ready" && typeof account["owner"] === "object"))
@@ -61,9 +66,10 @@ test("an account problem makes status an error and its next step is redacted", a
 test("probe answers the account's owner and no conversation", async () => {
   const answer = (await run(runtime, "probe", {}, "personal")) as Record<string, unknown>
   assert.equal(answer["account"], "personal")
-  assert.deepEqual(answer["owner"], { id: "metaview:participant:8d1f5c7e-0000-4000-8000-000000000102", label: "Northwind Recruiting (personal)" })
+  assert.deepEqual(answer["owner"], { id: "metaview:8d1f5c7e-0000-4000-8000-000000000102", label: "Northwind Recruiting (personal)" })
   assert.equal(answer["trust"], "untrusted")
   assert.equal(answer["events"], undefined)
+  assert.equal(Object.hasOwn(answer, "scopes"), false, "the runtime probe reports no OAuth scopes it cannot verify")
 })
 
 test("probe refuses an unknown source and extra input", async () => {

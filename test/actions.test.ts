@@ -61,6 +61,7 @@ const JOB_POST = {
   requestId: "resolve-jp-1-cm-1",
 }
 const SCREEN = { screenId: "scr-1", baseVersion: 2, roleContext: "A platform engineer who owns reliability." }
+const SCREEN_FREE = { screenId: "scr-1", baseVersion: 2, companyContext: "We build reliability tools for platform teams." }
 
 /** Every action, its preview and commit methods, and the input a person gives its preview. */
 const ACTIONS: readonly { readonly id: string; readonly preview: string; readonly commit: string; readonly input: Readonly<Record<string, unknown>> }[] = [
@@ -72,6 +73,16 @@ const ACTIONS: readonly { readonly id: string; readonly preview: string; readonl
   { id: "metaview.job-post-suggestion", preview: "plan_job_post_suggestion", commit: "commit_job_post_suggestion", input: JOB_POST },
   { id: "metaview.screen-plan", preview: "plan_screen_plan", commit: "commit_screen_plan", input: SCREEN },
 ]
+
+/** The actions whose previewed write spends Metaview plan or credits and has no price or measured usage. */
+const PAID_ACTION_IDS = new Set(["metaview.notes", "metaview.report-message", "metaview.sourcing-search", "metaview.screen-plan"])
+
+/** True when a preview cost is the contract's unknown-price credit shape with no zero USD placeholder. */
+function assertUnknownPaidCost(cost: unknown, label: string): void {
+  assert.deepEqual(cost, { kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" }, `${label} names the unknown credit price`)
+  assert.equal(Object.hasOwn(cost as object, "usd_micros"), false, `${label} carries no usd_micros`)
+  assert.equal(Object.hasOwn(cost as object, "usd"), false, `${label} carries no usd`)
+}
 
 test("each action's declared input and output are exactly its handlers' own schemas", async () => {
   const runtime = runtimeFor()
@@ -112,25 +123,35 @@ test("every commit method is declared with accounts none, so a plan's own accoun
   }
 })
 
-test("plan_notes previews new notes and commit_notes writes them with generate_notes", async () => {
-  const { answer, planned, calls, events } = await planThenCommit("plan_notes", "commit_notes", NOTES)
-  assert.equal(planned.method, "commit_notes")
-  assert.equal(planned.output !== undefined, true)
-  assert.equal(planned.trust, "untrusted")
-  assert.ok(Array.isArray(planned.changes) && planned.changes.length >= 1)
-  assert.equal(answer["queued"], true)
-  assert.equal(answer["status"], "generation_queued")
-  assert.deepEqual(
-    calls.map((call) => call.tool),
-    ["generate_notes"],
-  )
-  // Metaview's own parameter names, and never a camelCase one. The live tool takes the id as a string.
-  assert.deepEqual(calls[0]?.input, {
+test("plan_notes previews new notes with unknown paid cost and commit_notes runs generate_notes once", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const events: { event: string; data: Readonly<Record<string, unknown>> }[] = []
+  const planned = (await run(runtime, "plan_notes", NOTES, "work", { bus: recordingBus(events) })) as Record<string, unknown> & { planId: string }
+  assert.equal(planned["method"], "commit_notes")
+  assert.equal(planned["output"] !== undefined, true)
+  assert.equal(planned["trust"], "untrusted")
+  assert.ok(Array.isArray(planned["changes"]) && planned["changes"].length >= 1)
+  assertUnknownPaidCost(planned["cost"], "plan_notes")
+  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  assert.deepEqual(events, [], "the preview emits nothing")
+  const committed = (await run(runtime, "commit_notes", { planId: planned.planId }, "work", { bus: recordingBus(events), plan: planned })) as { output: Record<string, unknown>; trust: string }
+  assert.equal(committed.trust, "untrusted")
+  assert.deepEqual(committed.output, { account: "work", conversationId: "9001", template: "technical_role_debrief", queued: true, status: "generation_queued" })
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["generate_notes"])
+  assert.deepEqual(callsOf(host)[0]?.input, {
     conversation_id: "9001",
     template: "technical_role_debrief",
-    rationale: "Write AI notes for one conversation because the signed-in user asked for them.",
+    rationale: "Write new AI notes because the signed-in user asked for them.",
   })
   assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.conversations", account: "work", reason: "notes" } }])
+  // Metaview's own parameter names, and never a camelCase one, are what the preview would send.
+  assert.deepEqual(planned["output"], {
+    account: "work",
+    conversationId: "9001",
+    template: "technical_role_debrief",
+    queued: true,
+  })
 })
 
 test("the notes pair refuses a custom template without its id, an id without the custom template and a numeric id", async () => {
@@ -190,33 +211,52 @@ test("a snippet's conversation id is bounded at Metaview's own largest, in the s
   assert.equal(snippetInput.properties?.conversationId?.maximum, 2_147_483_647)
 })
 
-test("plan_report_message previews one message and commit_report_message sends it with send_reports_message", async () => {
-  const { answer, planned, calls } = await planThenCommit("plan_report_message", "commit_report_message", REPORT)
-  assert.equal(answer["sent"], true)
-  assert.equal(answer["chatId"], "chat-created")
-  assert.equal(answer["chatUrl"], "https://app.metaview.ai/reports/chat-created")
-  assert.match(String(answer["requestId"]), /^metaview-[0-9a-f]{32}$/)
-  assert.deepEqual(
-    calls.map((call) => call.tool),
-    ["send_reports_message"],
-  )
-  // Metaview's own parameter names: message, chat_id and request_id, and no name it does not document.
-  const sent = calls[0]?.input
-  assert.equal(sent?.["message"], REPORT.message)
-  assert.equal(sent?.["chat_id"], undefined)
-  assert.equal(sent?.["request_id"], answer["requestId"])
-  assert.equal(typeof sent?.["rationale"], "string")
-  assert.deepEqual(Object.keys(sent ?? {}).sort(), ["message", "rationale", "request_id"])
-  // This write changes neither declared source, so it emits nothing.
-  assert.deepEqual(planned.reaches, undefined)
-  assert.ok((planned.changes as string[]).some((change) => change.includes("Start a Reports chat")))
+test("plan_report_message previews one message with unknown paid cost and commit_report_message runs send_reports_message once", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const planned = (await run(runtime, "plan_report_message", REPORT)) as Record<string, unknown> & { planId: string; output: Record<string, unknown> }
+  assert.equal(planned["method"], "commit_report_message")
+  assert.match(String(planned.output["requestId"]), /^metaview-[0-9a-f]{32}$/)
+  assert.equal(planned.output["sent"], true)
+  assertUnknownPaidCost(planned["cost"], "plan_report_message")
+  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  const committed = (await run(runtime, "commit_report_message", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown>; trust: string }
+  assert.equal(committed.trust, "untrusted")
+  assert.equal(committed.output["sent"], true)
+  assert.equal(committed.output["chatId"], "chat-created")
+  assert.equal(committed.output["chatUrl"], "https://app.metaview.ai/reports/chat-created")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["send_reports_message"])
+  assert.deepEqual(callsOf(host)[0]?.input, {
+    message: REPORT.message,
+    request_id: planned.output["requestId"],
+    rationale: "Send one Reports message because the signed-in user asked for it.",
+  })
+  assert.deepEqual(planned["reaches"], undefined)
+  assert.ok((planned["changes"] as string[]).some((change) => change.includes("Start a Reports chat")))
+})
+
+test("a Reports message request key is derived from its content, and a tampered stored key is refused", async () => {
+  const runtime = runtimeFor(undefined, fakeHost())
+  const first = (await run(runtime, "plan_report_message", REPORT)) as Record<string, unknown> & { output: Record<string, unknown> }
+  const second = (await run(runtime, "plan_report_message", REPORT)) as Record<string, unknown> & { output: Record<string, unknown> }
+  assert.equal(first.output["requestId"], second.output["requestId"])
+  const other = (await run(runtime, "plan_report_message", { ...REPORT, chatId: "chat-1" })) as Record<string, unknown> & { output: Record<string, unknown> }
+  assert.notEqual(other.output["requestId"], first.output["requestId"])
+  const host = fakeHost()
+  const tampered = { ...first, output: { ...first.output, requestId: "metaview-00000000000000000000000000000000" } }
+  assert.equal(await codeOf(() => run(runtimeFor(undefined, host), "commit_report_message", { planId: first.planId }, "work", { plan: tampered })), "PLAN_INVALID")
+  assert.deepEqual(callsOf(host), [])
 })
 
 test("a Reports message to an existing chat carries its chat id, and an empty or over-long one is refused", async () => {
-  const { calls, answer } = await planThenCommit("plan_report_message", "commit_report_message", { ...REPORT, chatId: "chat-1" })
-  assert.equal(calls[0]?.input["chat_id"], "chat-1")
-  assert.equal(answer["chatId"], "chat-1")
-  const runtime = runtimeFor(undefined, fakeHost())
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const planned = (await run(runtime, "plan_report_message", { ...REPORT, chatId: "chat-1" })) as Record<string, unknown> & { planId: string; output: Record<string, unknown> }
+  assert.equal(planned.output["chatId"], "chat-1")
+  const committed = (await run(runtime, "commit_report_message", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown> }
+  assert.equal(committed.output["chatId"], "chat-1")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["send_reports_message"])
+  assert.equal(callsOf(host)[0]?.input["chat_id"], "chat-1")
   assert.equal(await codeOf(() => run(runtime, "plan_report_message", { message: "" })), "INPUT_INVALID")
   assert.equal(await codeOf(() => run(runtime, "plan_report_message", { message: "m".repeat(20_001) })), "INPUT_INVALID")
   assert.equal(await codeOf(() => run(runtime, "plan_report_message", { message: "x", chatId: "c".repeat(201) })), "INPUT_INVALID")
@@ -254,17 +294,22 @@ test("an AI field with no prompt and an unknown value type are refused", async (
   assert.equal(await codeOf(() => run(runtime, "plan_ai_field", { ...FIELD, valueType: "money" })), "INPUT_INVALID")
 })
 
-test("plan_sourcing_search previews one brief and commit_sourcing_search sends it with send_sourcing_message", async () => {
-  const { answer, calls } = await planThenCommit("plan_sourcing_search", "commit_sourcing_search", SOURCING)
-  assert.equal(answer["searchId"], "search-created")
-  assert.equal(answer["sent"], true)
-  assert.deepEqual(
-    calls.map((call) => call.tool),
-    ["send_sourcing_message"],
-  )
-  assert.deepEqual(calls[0]?.input, {
+test("plan_sourcing_search previews one brief with unknown paid cost and commit_sourcing_search runs send_sourcing_message once", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const planned = (await run(runtime, "plan_sourcing_search", SOURCING)) as Record<string, unknown> & { planId: string; output: Record<string, unknown> }
+  assert.equal(planned["method"], "commit_sourcing_search")
+  assert.equal(planned.output["sent"], true)
+  assertUnknownPaidCost(planned["cost"], "plan_sourcing_search")
+  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  const committed = (await run(runtime, "commit_sourcing_search", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown>; trust: string }
+  assert.equal(committed.trust, "untrusted")
+  assert.equal(committed.output["sent"], true)
+  assert.equal(committed.output["searchId"], "search-created")
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["send_sourcing_message"])
+  assert.deepEqual(callsOf(host)[0]?.input, {
     message: SOURCING.message,
-    rationale: "Brief the sourcing agent because the signed-in user asked for the search.",
+    rationale: "Send one sourcing brief because the signed-in user asked for it.",
   })
 })
 
@@ -300,8 +345,8 @@ test("a job post suggestion needs its version count and one of accept or reject"
   assert.equal(await codeOf(() => run(runtime, "plan_job_post_suggestion", { ...JOB_POST, requestId: "" })), "INPUT_INVALID")
 })
 
-test("plan_screen_plan previews a context change and commit_screen_plan sends update_screen_plan", async () => {
-  const { planned, answer, calls } = await planThenCommit("plan_screen_plan", "commit_screen_plan", SCREEN)
+test("plan_screen_plan previews a free company-context change and commit_screen_plan sends update_screen_plan", async () => {
+  const { planned, answer, calls } = await planThenCommit("plan_screen_plan", "commit_screen_plan", SCREEN_FREE)
   assert.equal(answer["updated"], true)
   assert.deepEqual(
     calls.map((call) => call.tool),
@@ -310,13 +355,28 @@ test("plan_screen_plan previews a context change and commit_screen_plan sends up
   assert.deepEqual(calls[0]?.input, {
     screen_id: "scr-1",
     base_version: 2,
-    role_context: "A platform engineer who owns reliability.",
+    company_context: SCREEN_FREE.companyContext,
     rationale: "Replace one screening plan because the signed-in user asked for it.",
   })
+  assert.deepEqual(planned.cost, { usd_micros: 0, kind: "bound" })
   // A context-only update says the plan itself stays, and that invited candidates see the change at once.
   const changes = planned.changes as string[]
   assert.ok(changes.some((change) => change.includes("live at once")))
   assert.ok(!changes.some((change) => change.includes("Replace the whole plan")))
+})
+
+test("plan_screen_plan marks a re-scoring change with unknown paid cost and commit_screen_plan runs update_screen_plan once", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const planned = (await run(runtime, "plan_screen_plan", SCREEN)) as Record<string, unknown> & { planId: string }
+  assert.equal(planned["method"], "commit_screen_plan")
+  assertUnknownPaidCost(planned["cost"], "plan_screen_plan role context")
+  assert.deepEqual(callsOf(host), [], "the preview calls no provider")
+  const committed = (await run(runtime, "commit_screen_plan", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown>; trust: string }
+  assert.equal(committed.trust, "untrusted")
+  assert.equal(committed.output["updated"], true)
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["update_screen_plan"])
+  assert.equal(callsOf(host)[0]?.input["role_context"], SCREEN.roleContext)
 })
 
 test("a screen plan carries its sections, keeps a question id, and refuses a plan that changes nothing", async () => {
@@ -328,14 +388,16 @@ test("a screen plan carries its sections, keeps a question id, and refuses a pla
       questions: [{ question_id: "q-1", prompt: "Tell me about the last system you owned.", kind: "conversational", output_type: "FIT" }],
     },
   ]
-  const { answer, calls } = await planThenCommit("plan_screen_plan", "commit_screen_plan", { screenId: "scr-1", baseVersion: null, sections })
-  const sent = calls[0]?.input
-  assert.ok(sent !== undefined)
-  assert.deepEqual(sent["sections"], sections)
-  assert.deepEqual(answer["sections"], sections)
-  assert.equal(sent["base_version"], null)
-
-  const runtime = runtimeFor(undefined, fakeHost())
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const planned = (await run(runtime, "plan_screen_plan", { screenId: "scr-1", baseVersion: null, sections })) as Record<string, unknown> & { planId: string; output: Record<string, unknown> }
+  assert.deepEqual(planned.output["sections"], sections)
+  assert.equal(planned.output["baseVersion"], null)
+  assertUnknownPaidCost(planned["cost"], "plan_screen_plan sections")
+  const committed = (await run(runtime, "commit_screen_plan", { planId: planned.planId }, "work", { plan: planned })) as { output: Record<string, unknown> }
+  assert.equal(committed.output["updated"], true)
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["update_screen_plan"])
+  assert.deepEqual(callsOf(host)[0]?.input["sections"], sections)
   assert.equal(await codeOf(() => run(runtime, "plan_screen_plan", { screenId: "scr-1", baseVersion: null })), "INPUT_INVALID")
   assert.equal(
     await codeOf(() =>
@@ -398,38 +460,41 @@ test("a committed change emits changed, and a refused preview emits nothing", as
   assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.conversations", account: "work", reason: "snippet" } }])
 })
 
-test("every write tool a commit names is a declared pass-through method", () => {
+test("every write tool a commit names is a guarded raw pass-through method, and the commit is host-asked", () => {
+  const guarded = new Set(["create_ai_field", "create_snippet", "generate_notes", "resolve_job_post_suggestion", "send_reports_message", "send_sourcing_message", "update_screen_plan"])
   for (const action of manifest.actions) {
     const operations = manifest.methods[action.commit]?.operations ?? []
     assert.ok(operations.length >= 1, `${action.commit} names its operation`)
+    assert.equal(manifest.methods[action.commit]?.effect, "ask", `${action.commit} asks the host before dispatch`)
     for (const operation of operations) {
       assert.ok(Object.hasOwn(manifest.methods, `mcp:${operation}`), `${operation} is declared as mcp:${operation}`)
-      // No commit wraps a tool whose declared effect is deny.
-      assert.notEqual(manifest.methods[`mcp:${operation}`]?.effect, "deny", `${operation} is never denied`)
+      assert.equal(manifest.methods[`mcp:${operation}`]?.effect, guarded.has(operation) ? "ask" : undefined, `${operation} is guarded as a raw pass-through`)
     }
   }
 })
 
-test("a vendor answer that names no id still answers the change", async () => {
-  const { answer } = await planThenCommit("plan_report_message", "commit_report_message", REPORT, { answers: { send_reports_message: { ok: true } } })
-  assert.equal(answer["sent"], true)
-  assert.equal(answer["chatId"], undefined)
-  assert.equal(answer["chatUrl"], undefined)
+test("a vendor answer that names no id still answers the free change", async () => {
+  const { answer } = await planThenCommit("plan_snippet", "commit_snippet", SNIPPET, { answers: { create_snippet: { ok: true } } })
+  assert.equal(answer["created"], true)
+  assert.equal(answer["snippetId"], undefined)
+  assert.equal(answer["shareUrl"], undefined)
 })
 
 // ---------------------------------------------------------------------------------------------------------------
 // Every action through the contract's own register and act
 // ---------------------------------------------------------------------------------------------------------------
 
-test("act previews every action, commits it once, replays a repeated planId, and keeps a plan to its account", async () => {
+test("act previews every action, commits every action once and replays it, with unknown price on paid previews", async () => {
   const pair = generateKeyPairSync("ed25519")
-  const door = await doorFor(runtimeFor(), String(pair.publicKey.export({ type: "spki", format: "pem" })))
+  const host = fakeHost()
+  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })))
   const sign = (action: string, planId: string, account: string, serial: number) =>
     grantToken(pair.privateKey, action, ACTIONS.find((entry) => entry.id === action)?.commit ?? "", planId, account, `jti_${action}_${serial}`)
   try {
     let serial = 0
     for (const action of ACTIONS) {
       const grant = { consumer: CONSUMER, action: action.id, account: "work", manifestHash: installed.hash }
+      const before = callsOf(host).length
       const preview = await act(door.host, { installed, action: action.id, grant, consumer: CONSUMER, phase: "preview", input: action.input })
       assert.equal(preview.ok, true, preview.ok ? "" : `${action.id}: ${preview.failure.message}`)
       if (!preview.ok || preview.phase !== "preview") continue
@@ -441,6 +506,13 @@ test("act previews every action, commits it once, replays a repeated planId, and
       const changes = preview.preview.changes ?? []
       assert.ok(changes.length > 0, `${action.id} names what changes`)
       for (const change of changes) assert.ok(change.length <= 500, `${action.id} answered a ${change.length}-character change`)
+      assert.equal(callsOf(host).length, before, `${action.id}'s preview calls no provider`)
+      if (PAID_ACTION_IDS.has(action.id)) {
+        assertUnknownPaidCost(preview.preview.cost, action.id)
+      } else {
+        const cost = preview.preview.cost as Record<string, unknown>
+        assert.equal(cost["class"], "free", `${action.id} declares its free cost`)
+      }
 
       const committed = await act(door.host, {
         installed,
@@ -449,7 +521,7 @@ test("act previews every action, commits it once, replays a repeated planId, and
         consumer: CONSUMER,
         phase: "commit",
         planId: preview.preview.planId,
-        grantToken: sign(action.id, preview.preview.planId, "work", ++serial),
+        ...(PAID_ACTION_IDS.has(action.id) ? {} : { grantToken: sign(action.id, preview.preview.planId, "work", ++serial) }),
       })
       assert.equal(committed.ok, true, committed.ok ? "" : `${action.id}: ${committed.failure.message}`)
       if (!committed.ok || committed.phase !== "commit") continue
@@ -461,6 +533,7 @@ test("act previews every action, commits it once, replays a repeated planId, and
       const declared = manifest.actions.find((entry) => entry.id === action.id)?.output
       assert.ok(declared !== undefined)
       assert.equal(inlineOutputSchema(declared).check?.(result).ok, true, `${action.id}'s commit output matches its declared schema`)
+      assert.ok(callsOf(host).length > before, `${action.id}'s commit runs its vendor tool once`)
 
       // A plan is used once: a fresh grant for the same planId answers the recorded result, never a second call.
       const replay = await act(door.host, {
@@ -470,7 +543,7 @@ test("act previews every action, commits it once, replays a repeated planId, and
         consumer: CONSUMER,
         phase: "commit",
         planId: preview.preview.planId,
-        grantToken: sign(action.id, preview.preview.planId, "work", ++serial),
+        ...(PAID_ACTION_IDS.has(action.id) ? {} : { grantToken: sign(action.id, preview.preview.planId, "work", ++serial) }),
       })
       assert.equal(replay.ok, true, `${action.id}'s replay answers what its commit recorded`)
       if (replay.ok && replay.phase === "commit") assert.deepEqual(replay.result, committed.result)
@@ -479,63 +552,109 @@ test("act previews every action, commits it once, replays a repeated planId, and
       const second = await act(door.host, { installed, action: action.id, grant, consumer: CONSUMER, phase: "preview", input: action.input })
       assert.equal(second.ok, true)
       if (!second.ok || second.phase !== "preview") continue
-      const crossed = await act(door.host, {
-        installed,
-        action: action.id,
-        grant: { ...grant, account: "personal" },
-        consumer: CONSUMER,
-        phase: "commit",
-        planId: second.preview.planId,
-        grantToken: sign(action.id, second.preview.planId, "personal", ++serial),
-      })
-      assert.equal(crossed.ok, false, `${action.id}'s plan is refused for another account`)
-      if (!crossed.ok) assert.equal(crossed.failure.code, "ACCOUNT_MISMATCH", action.id)
+      if (!PAID_ACTION_IDS.has(action.id)) {
+        const crossed = await act(door.host, {
+          installed,
+          action: action.id,
+          grant: { ...grant, account: "personal" },
+          consumer: CONSUMER,
+          phase: "commit",
+          planId: second.preview.planId,
+          grantToken: sign(action.id, second.preview.planId, "personal", ++serial),
+        })
+        assert.equal(crossed.ok, false, `${action.id}'s plan is refused for another account`)
+        if (!crossed.ok) assert.equal(crossed.failure.code, "ACCOUNT_MISMATCH", action.id)
+      }
     }
   } finally {
     await door.dispose()
   }
 })
 
-test("act refuses a commit whose grant is absent, or signed for another action", async () => {
+test("act runs a commit with no grant through the permission ask, and refuses a grant for another action or a spent token", async () => {
   const pair = generateKeyPairSync("ed25519")
-  const door = await doorFor(runtimeFor(), String(pair.publicKey.export({ type: "spki", format: "pem" })))
-  const grant = { consumer: CONSUMER, action: "metaview.notes", account: "work", manifestHash: installed.hash }
+  const host = fakeHost()
+  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })))
+  const grant = { consumer: CONSUMER, action: "metaview.snippet", account: "work", manifestHash: installed.hash }
   try {
-    const preview = await act(door.host, { installed, action: "metaview.notes", grant, consumer: CONSUMER, phase: "preview", input: NOTES })
+    const first = await act(door.host, { installed, action: "metaview.snippet", grant, consumer: CONSUMER, phase: "preview", input: SNIPPET })
+    assert.equal(first.ok, true)
+    if (!first.ok || first.phase !== "preview") return
+    const unsigned = await act(door.host, { installed, action: "metaview.snippet", grant, consumer: CONSUMER, phase: "commit", planId: first.preview.planId })
+    assert.equal(unsigned.ok, true, "without a grant the plugin asks the person through permission.assert and commits once")
+    assert.equal(callsOf(host).filter((call) => call.tool === "create_snippet").length, 1)
+
+    const preview = await act(door.host, { installed, action: "metaview.snippet", grant, consumer: CONSUMER, phase: "preview", input: SNIPPET })
     assert.equal(preview.ok, true)
     if (!preview.ok || preview.phase !== "preview") return
-    const unsigned = await act(door.host, { installed, action: "metaview.notes", grant, consumer: CONSUMER, phase: "commit", planId: preview.preview.planId })
-    assert.equal(unsigned.ok, false, "a commit without a grant is refused")
     const wrong = await act(door.host, {
       installed,
-      action: "metaview.notes",
+      action: "metaview.snippet",
       grant,
       consumer: CONSUMER,
       phase: "commit",
       planId: preview.preview.planId,
-      grantToken: grantToken(pair.privateKey, "metaview.snippet", "commit_notes", preview.preview.planId, "work", "jti_wrong_action"),
+      grantToken: grantToken(pair.privateKey, "metaview.notes", "commit_snippet", preview.preview.planId, "work", "jti_wrong_action"),
     })
     assert.equal(wrong.ok, false, "a grant signed for another action is refused")
-    const replayed = await act(door.host, {
+    const committed = await act(door.host, {
       installed,
-      action: "metaview.notes",
+      action: "metaview.snippet",
       grant,
       consumer: CONSUMER,
       phase: "commit",
       planId: preview.preview.planId,
-      grantToken: grantToken(pair.privateKey, "metaview.notes", "commit_notes", preview.preview.planId, "work", "jti_once"),
+      grantToken: grantToken(pair.privateKey, "metaview.snippet", "commit_snippet", preview.preview.planId, "work", "jti_once"),
     })
-    assert.equal(replayed.ok, true)
+    assert.equal(committed.ok, true)
     const again = await act(door.host, {
       installed,
-      action: "metaview.notes",
+      action: "metaview.snippet",
       grant,
       consumer: CONSUMER,
       phase: "commit",
       planId: preview.preview.planId,
-      grantToken: grantToken(pair.privateKey, "metaview.notes", "commit_notes", preview.preview.planId, "work", "jti_once"),
+      grantToken: grantToken(pair.privateKey, "metaview.snippet", "commit_snippet", preview.preview.planId, "work", "jti_once"),
     })
     assert.equal(again.ok, false, "a spent grant token is refused")
+  } finally {
+    await door.dispose()
+  }
+})
+
+test("a failed host-asked commit spends its plan once and is never replayed automatically", async () => {
+  const pair = generateKeyPairSync("ed25519")
+  const host = fakeHost({ failWrite: "create_snippet" })
+  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })))
+  const grant = { consumer: CONSUMER, action: "metaview.snippet", account: "work", manifestHash: installed.hash }
+  try {
+    const preview = await act(door.host, { installed, action: "metaview.snippet", grant, consumer: CONSUMER, phase: "preview", input: SNIPPET })
+    assert.equal(preview.ok, true)
+    if (!preview.ok || preview.phase !== "preview") return
+    const failed = await act(door.host, {
+      installed,
+      action: "metaview.snippet",
+      grant,
+      consumer: CONSUMER,
+      phase: "commit",
+      planId: preview.preview.planId,
+      grantToken: grantToken(pair.privateKey, "metaview.snippet", "commit_snippet", preview.preview.planId, "work", "jti_failed_once"),
+    })
+    assert.equal(failed.ok, false)
+    if (!failed.ok) assert.equal(failed.failure.code, "UNAVAILABLE")
+    assert.equal(callsOf(host).filter((call) => call.tool === "create_snippet").length, 1)
+    const replay = await act(door.host, {
+      installed,
+      action: "metaview.snippet",
+      grant,
+      consumer: CONSUMER,
+      phase: "commit",
+      planId: preview.preview.planId,
+      grantToken: grantToken(pair.privateKey, "metaview.snippet", "commit_snippet", preview.preview.planId, "work", "jti_failed_twice"),
+    })
+    assert.equal(replay.ok, false, "a failed plan is not replayable")
+    if (!replay.ok) assert.equal(replay.failure.code, "PLAN_USED")
+    assert.equal(callsOf(host).filter((call) => call.tool === "create_snippet").length, 1, "no automatic retry")
   } finally {
     await door.dispose()
   }
@@ -569,6 +688,55 @@ test("act refuses a commit whose grant names another action", async () => {
   } finally {
     await door.dispose()
   }
+})
+
+test("paid commits force a fresh required question with an unknown credit cost and no saved answer", async () => {
+  const pair = generateKeyPairSync("ed25519")
+  const host = fakeHost()
+  const asks: Array<{ readonly action?: string; readonly metadata?: { readonly required?: unknown; readonly input?: Record<string, unknown> }; readonly save?: unknown }> = []
+  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })), { asks })
+  const cases = [
+    { id: "metaview.notes", preview: "plan_notes", commit: "commit_notes", tool: "generate_notes", input: NOTES },
+    { id: "metaview.report-message", preview: "plan_report_message", commit: "commit_report_message", tool: "send_reports_message", input: REPORT },
+    { id: "metaview.sourcing-search", preview: "plan_sourcing_search", commit: "commit_sourcing_search", tool: "send_sourcing_message", input: SOURCING },
+    { id: "metaview.screen-plan", preview: "plan_screen_plan", commit: "commit_screen_plan", tool: "update_screen_plan", input: SCREEN },
+  ] as const
+  try {
+    for (const item of cases) {
+      const grant = { consumer: CONSUMER, action: item.id, account: "work", manifestHash: installed.hash }
+      const preview = await act(door.host, { installed, action: item.id, grant, consumer: CONSUMER, phase: "preview", input: item.input })
+      assert.equal(preview.ok, true, preview.ok ? "" : preview.failure.message)
+      if (!preview.ok || preview.phase !== "preview") continue
+      assert.deepEqual(preview.preview.cost, { kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" })
+      assert.equal(Object.hasOwn(preview.preview.cost as object, "usd_micros"), false)
+      assert.equal(Object.hasOwn(preview.preview.cost as object, "usd"), false)
+      const before = callsOf(host).length
+      const committed = await act(door.host, { installed, action: item.id, grant, consumer: CONSUMER, phase: "commit", planId: preview.preview.planId })
+      assert.equal(committed.ok, true, committed.ok ? "" : committed.failure.message)
+      assert.equal(callsOf(host).length, before + 1)
+      assert.equal(callsOf(host).at(-1)?.tool, item.tool)
+      const ask = [...asks].reverse().find((entry) => entry.action === `metaview.${item.commit}`)
+      assert.ok(ask, `${item.commit} asked the host`)
+      assert.equal(ask.metadata?.required, true)
+      assert.equal(typeof ask.metadata?.input, "object")
+      assert.match(String(ask.metadata?.input?.["cost"]), /^price unknown: unit credits/)
+      assert.equal(Object.hasOwn(ask as object, "save"), false)
+    }
+  } finally {
+    await door.dispose()
+  }
+})
+
+test("application review ranking and raw mutation routes work by class outside the typed seven", () => {
+  const rankingOrScoring = ["update_application_review_icp", "restore_application_review_icp", "update_application_review_rules", "give_application_review_candidate_feedback"]
+  for (const tool of rankingOrScoring) {
+    assert.notEqual(manifest.methods[`mcp:${tool}`]?.effect, "deny", `${tool} works by class as a raw mutation`)
+    assert.equal(manifest.methods[`mcp:${tool}`]?.class === "read", false)
+  }
+  for (const tool of ["generate_notes", "send_reports_message", "send_sourcing_message"]) {
+    assert.equal(manifest.methods[`mcp:${tool}`]?.effect, "ask", `${tool} is action-backed and guarded`)
+  }
+  assert.equal(manifest.methods["mcp:manage_notes_sources"]?.effect, undefined)
 })
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -709,4 +877,88 @@ test("every action's own worst-case changes stay within 500 characters, through 
   } finally {
     await door.dispose()
   }
+})
+
+test("plan_ai_field and commit_ai_field accept fieldId, warn that existing answers are cleared, and send field_id", async () => {
+  const host = fakeHost()
+  const pair = generateKeyPairSync("ed25519")
+  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })))
+  try {
+    const grant = { consumer: CONSUMER, action: "metaview.ai-field", account: "work", manifestHash: installed.hash }
+    const preview = await act(door.host, {
+      installed,
+      action: "metaview.ai-field",
+      grant,
+      consumer: CONSUMER,
+      phase: "preview",
+      input: { fieldId: "AI:field-123", name: "Salary", prompt: "Extract salary expectations", valueType: "single_line_text" },
+    })
+    assert.equal(preview.ok, true, preview.ok ? "" : preview.failure.message)
+    if (!preview.ok || preview.phase !== "preview") return
+    const output = preview.preview.output as Record<string, unknown>
+    assert.equal(output["fieldId"], "AI:field-123")
+    assert.equal(output["created"], false)
+    assert.ok((preview.preview.changes ?? []).some((line) => /existing answers are cleared/i.test(line)))
+    const committed = await act(door.host, { installed, action: "metaview.ai-field", grant, consumer: CONSUMER, phase: "commit", planId: preview.preview.planId })
+    assert.equal(committed.ok, true, committed.ok ? "" : committed.failure.message)
+    const sent = callsOf(host).at(-1)
+    assert.equal(sent?.tool, "create_ai_field")
+    assert.equal(sent?.input["field_id"], "AI:field-123")
+  } finally {
+    await door.dispose()
+  }
+})
+
+test("plan_sourcing_search and commit_sourcing_search accept connectionIds (including []) and send mcp_connection_ids", async () => {
+  const host = fakeHost()
+  const pair = generateKeyPairSync("ed25519")
+  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })))
+  try {
+    const grant = { consumer: CONSUMER, action: "metaview.sourcing-search", account: "work", manifestHash: installed.hash }
+    const selected = await act(door.host, {
+      installed,
+      action: "metaview.sourcing-search",
+      grant,
+      consumer: CONSUMER,
+      phase: "preview",
+      input: { message: "Staff Rust engineers", connectionIds: ["conn-1", "conn-2"] },
+    })
+    assert.equal(selected.ok, true, selected.ok ? "" : selected.failure.message)
+    if (!selected.ok || selected.phase !== "preview") return
+    const selectedOutput = selected.preview.output as Record<string, unknown>
+    assert.deepEqual(selectedOutput["connectionIds"], ["conn-1", "conn-2"])
+    assert.ok((selected.preview.changes ?? []).some((line) => line.includes("conn-1") && line.includes("conn-2")))
+    const committed = await act(door.host, { installed, action: "metaview.sourcing-search", grant, consumer: CONSUMER, phase: "commit", planId: selected.preview.planId })
+    assert.equal(committed.ok, true, committed.ok ? "" : committed.failure.message)
+    assert.deepEqual(callsOf(host).at(-1)?.input["mcp_connection_ids"], ["conn-1", "conn-2"])
+
+    const cleared = await act(door.host, {
+      installed,
+      action: "metaview.sourcing-search",
+      grant,
+      consumer: CONSUMER,
+      phase: "preview",
+      input: { message: "Staff Rust engineers", searchId: "s-1", connectionIds: [] },
+    })
+    assert.equal(cleared.ok, true, cleared.ok ? "" : cleared.failure.message)
+    if (!cleared.ok || cleared.phase !== "preview") return
+    const clearedOutput = cleared.preview.output as Record<string, unknown>
+    assert.deepEqual(clearedOutput["connectionIds"], [])
+    assert.ok((cleared.preview.changes ?? []).some((line) => /Disable all connected data sources/i.test(line)))
+    const clearedCommit = await act(door.host, { installed, action: "metaview.sourcing-search", grant, consumer: CONSUMER, phase: "commit", planId: cleared.preview.planId })
+    assert.equal(clearedCommit.ok, true, clearedCommit.ok ? "" : clearedCommit.failure.message)
+    assert.deepEqual(callsOf(host).at(-1)?.input["mcp_connection_ids"], [])
+  } finally {
+    await door.dispose()
+  }
+})
+
+test("plan_screen_plan with only sections says changed questions, rubrics, section goals or titles re-score", async () => {
+  const runtime = runtimeFor()
+  const preview = (await run(runtime, "plan_screen_plan", {
+    screenId: "scr-1",
+    baseVersion: 2,
+    sections: [{ section_id: "s-1", title: "Design", questions: [{ question_id: "q-1", prompt: "Tell me about a system you built." }] }],
+  })) as { changes: string[] }
+  assert.ok(preview.changes.some((line) => /changed questions.*role context re-score/i.test(line)))
 })

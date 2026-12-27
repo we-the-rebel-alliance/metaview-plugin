@@ -138,6 +138,51 @@ test("disconnecting one alias via event stream revokes only that alias", async (
   assert.deepEqual(revoked, ["work"])
 })
 
+test("replacing the credential behind one alias revokes only that alias", async () => {
+  const activeCreds: Record<string, { type: "credential"; id: string; label: string } | undefined> = {
+    mcp_work: { type: "credential", id: "cred_work_1", label: "Synthetic Work One" },
+    mcp_personal: { type: "credential", id: "cred_personal_1", label: "Synthetic Personal One" },
+  }
+  let emitEvent: ((event: unknown) => void) | undefined
+  let closeEvents: (() => void) | undefined
+  const fake: AccountsContext = {
+    integration: { transform: async () => undefined, connection: { active: async (integrationID) => activeCreds[integrationID] } },
+    mcp: {
+      transform: async () => ({ dispose: async () => undefined }),
+      list: async () => ({
+        data: [
+          { name: "metaview-work", status: { status: "connected" }, integrationID: "mcp_work" },
+          { name: "metaview-personal", status: { status: "connected" }, integrationID: "mcp_personal" },
+        ],
+      }),
+    },
+    event: {
+      subscribe: ({ signal }) => ({
+        async *[Symbol.asyncIterator]() {
+          while (signal?.aborted !== true) {
+            const next = await new Promise<unknown | undefined>((resolve) => {
+              emitEvent = resolve
+              closeEvents = () => resolve(undefined)
+              signal?.addEventListener("abort", () => resolve(undefined), { once: true })
+            })
+            if (next === undefined) break
+            yield next
+          }
+        },
+      }),
+    },
+  }
+  const revoked: string[] = []
+  const reg = await registerMcpAccounts(fake, manifest, { accounts: { work: {}, personal: {} } }, { onRevoke: (alias) => void revoked.push(alias) })
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  activeCreds.mcp_work = { type: "credential", id: "cred_work_2", label: "Synthetic Work Two" }
+  emitEvent?.({ type: "credential.switched", data: { server: "metaview-work" } })
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  closeEvents?.()
+  await reg.dispose()
+  assert.deepEqual(revoked, ["work"], "only the replaced alias is revoked")
+})
+
 test("a bad alias is reported and registers no server", async () => {
   const { fake, servers } = context()
   const registration = await registerMcpAccounts(fake, manifest, { accounts: { Work: {} } })

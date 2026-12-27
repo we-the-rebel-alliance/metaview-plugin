@@ -1,9 +1,10 @@
-// Rewrites fixtures/conformance.json from the plugin's fake Metaview server.
+// Rewrites fixtures/conformance.json from the plugin's deterministic fake Metaview server.
 //
 //   npm run fixtures
 //
-// The fake server is deterministic and its payloads are recorded from Metaview's own tool contract, so every answer can
-// be rebuilt. A real deployment records from two signed-in accounts with `npx plugin-kit record --account <alias>`.
+// This is a generated synthetic double: every person, conversation and workspace is invented, and the fixture makes no
+// signed-in or live-account claim. A real deployment records from two signed-in accounts with
+// `npx plugin-kit record --account <alias>`.
 import { mkdirSync, writeFileSync } from "node:fs"
 import { manifest, packageName } from "../src/manifest.ts"
 import { grants } from "../test/support/grants.ts"
@@ -70,7 +71,7 @@ const PLAN_INPUTS = {
     baseVersionOperationsCount: 4,
     requestId: "resolve-jp-8c1f-cm-3a2b",
   },
-  plan_screen_plan: { screenId: "scr-8c1f", baseVersion: 2, roleContext: "A platform engineer who owns reliability." },
+  plan_screen_plan: { screenId: "scr-8c1f", baseVersion: 2, companyContext: "A team that builds reliability tools." },
 }
 
 const events = []
@@ -80,18 +81,24 @@ for (const action of manifest.actions) {
   if (input === undefined) throw new Error(`no recorded input for ${action.preview}`)
   const planned = await run(runtime, action.preview, input, "work")
   const bus = recordingBus(events)
-  // §8: a commit answers `{ output, trust }`, and the recorded commit case carries the inner output it answers.
-  const committed = await run(runtime, action.commit, { planId: planned.planId }, "work", { bus, plan: planned })
-  if (committed?.trust !== "untrusted" || committed.output === undefined) throw new Error(`${action.commit} answered no { output, trust } envelope`)
   // The register adds the planId and keeps `method`; a recorded preview carries only §8's five preview fields.
   const previewAnswer = { output: planned.output, ...(planned.reaches === undefined ? {} : { reaches: planned.reaches }), changes: planned.changes, cost: planned.cost, trust: planned.trust }
-  actions.push({ id: action.id, preview: { answer: previewAnswer }, commit: { answer: committed.output } })
+  try {
+    // §8: a commit answers `{ output, trust }`, and the recorded commit case carries the inner output it answers.
+    const committed = await run(runtime, action.commit, { planId: planned.planId }, "work", { bus, plan: planned })
+    if (committed?.trust !== "untrusted" || committed.output === undefined) throw new Error(`${action.commit} answered no { output, trust } envelope`)
+    actions.push({ id: action.id, preview: { answer: previewAnswer }, commit: { answer: committed.output } })
+  } catch (error) {
+    if (!(error instanceof Error)) throw error
+    // A paid preview is non-executable: its commit refuses before any provider call and records that refusal.
+    actions.push({ id: action.id, preview: { answer: previewAnswer }, commit: { answer: null, refused: error.message } })
+  }
 }
 
 const fixture = {
   plugin: packageName,
   accounts: {
-    real: true,
+    real: false,
     aliases: ["work", "personal"],
     required: { method: "events_list", code: "ACCOUNT_REQUIRED" },
     unknown: { method: "events_list", account: "nobodyhere", code: "ACCOUNT_UNKNOWN" },

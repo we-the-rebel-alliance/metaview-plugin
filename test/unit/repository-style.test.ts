@@ -90,7 +90,7 @@ const METADATA = ["README.md", "mkdocs.yml", "AGENTS.md", "CONTRIBUTING.md", "SE
 /** The organisation's reusable workflows, and the commit the organisation reviewed for the release. */
 const REUSABLE = "we-the-rebel-alliance/.github/.github/workflows"
 const RELEASE_PIN = "df619fa03ec7fcd69cf0c415170edc204c6418b9"
-const CONTRACT_COMMIT = "06404083bb6a9f201e05c95410afefcbee0ca570"
+const CONTRACT_COMMIT = "db6f0b6c3d407022e0ec8527df9063589a33fc10"
 
 interface Job {
   readonly name?: string
@@ -299,7 +299,7 @@ test("the ci workflow calls the reusable plugin CI and the required ci check nee
   // A called workflow's checks report as `<caller> / <callee>`, so the caller must not be named ci.
   assert.notEqual(plugin.name, "ci")
   assert.equal(plugin.uses, `${REUSABLE}/reusable-plugin-ci.yml@master`)
-  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true, "opencode-version": "2.6.4" })
+  assert.deepEqual(plugin.with, { runner: "boxd-public", install: true, "opencode-version": "2.6.7" })
 
   const brand = job(ci, "brand")
   assert.equal(brand["runs-on"], "boxd-public")
@@ -339,22 +339,22 @@ test("the repository names the release it carries: the package, the contract and
     readonly devDependencies?: Readonly<Record<string, string>>
     readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
   }
-  assert.equal(pkg.version, "0.0.8")
+  assert.equal(pkg.version, "0.0.0-beta")
   assert.equal(
     pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"],
-    "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta",
-    "package.json does not pin plugin-contract v0.0.0-beta",
+    "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1",
+    "package.json does not pin plugin-contract v0.0.0-beta.1",
   )
-  assert.equal(pkg.devDependencies?.["@opencode/plugin"], "2.6.4")
-  assert.equal(pkg.devDependencies?.["@opencode/sdk"], "2.6.4")
+  assert.equal(pkg.devDependencies?.["@opencode/plugin"], "2.6.7")
+  assert.equal(pkg.devDependencies?.["@opencode/sdk"], "2.6.7")
   const lock = JSON.parse(read("package-lock.json")) as {
     readonly packages?: Readonly<Record<string, { readonly resolved?: string }>>
   }
   assert.ok(
     lock.packages?.["node_modules/@we-the-rebel-alliance/plugin-contract"]?.resolved?.includes(CONTRACT_COMMIT),
-    "package-lock.json does not resolve plugin-contract to the v0.0.0-beta commit",
+    "package-lock.json does not resolve plugin-contract to the v0.0.0-beta.1 commit",
   )
-  assert.deepEqual(pkg.capabilities.plugin.host, { opencode: ">=2.5.1 <2.7.0", tested: ["2.6.4"] })
+  assert.deepEqual(pkg.capabilities.plugin.host, { opencode: "2.6.7", tested: [] })
 })
 
 test("the docs workflow publishes to Pages with pinned actions, from master only", () => {

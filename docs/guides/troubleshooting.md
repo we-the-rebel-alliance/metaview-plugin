@@ -5,9 +5,11 @@
 | `NEEDS_SIGN_IN` | Run `/connect` and choose the account's server, `metaview` or `metaview-<alias>`, then try again. |
 | `ACCOUNT_REQUIRED` | Pass `account: "<alias>"`; the error lists the aliases. |
 | `ACCOUNT_UNKNOWN` | Use an alias from `status.accounts`, or add it under `accounts` in `opencode.json`. |
-| `CURSOR_INVALID` | Read again without the cursor, or pass the cursor with the account and `reports` scope that issued it. |
-| `PERMISSION_DENIED` | Check `access` and the agent's own rules; a deny is final, and a read-only plugin refuses every change. |
-| `HOST_UNTESTED` | Install OpenCode 2.6.4, or set `allowUntestedHost` deliberately. |
+| `CURSOR_INVALID` | Read again without the cursor, or pass the cursor with the account and `reports` scope that issued it; a digest cursor whose boundary row is gone or cannot be resolved is also refused. |
+| `PERMISSION_DENIED` | Check `access` and the agent's own rules; a later own rule can override a generated rule, `status` names an unguarded agent, `read-only` refuses this plugin's changes, and restored raw mutation tools follow their class rules with spending calls asking every time. |
+| `GRANT_INVALID` | This plugin wires no action-grant verifier or key, so a call carrying a signed grant token fails closed; commit through the tool or RPC permission ask path instead. |
+| `HOST_UNTESTED` | The OpenCode release is untested; the beta targets 2.6.7 and the reserved `allowUntestedHost` option cannot override a missing required API. |
+| `BUDGET_EXCEEDED` | A refusal where the configured bound stops the call; paid Metaview actions themselves ask freshly with an unknown credit price and no saved answer. |
 | `RATE_LIMITED` | Wait a minute, then retry the same call. |
 | `UNAVAILABLE` | Check `status` and the account's server in `/mcps`; a server that needs sign-in is `NEEDS_SIGN_IN`. |
 

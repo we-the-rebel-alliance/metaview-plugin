@@ -68,6 +68,26 @@ test("every row is metadata: a name, a time, a flag and a link, and never conten
   assert.doesNotMatch(text, /transcript|summary|@|\+\d{6,}/i)
 })
 
+test("a table name comes from a non-address label only, never from the provider value or an email", async () => {
+  const row = {
+    id: 8201,
+    url: "https://app.metaview.ai/conversations/8201",
+    has_transcript: true,
+    fields: {
+      "default:start_time": [{ value: "2026-11-18T10:15:00.000Z", label: "2026-11-18" }],
+      "default:candidate": [{ value: "synthetic.candidate@example.test" }],
+      "default:interviewer": [{ value: "user-101", label: "synthetic.interviewer@example.test" }],
+    },
+  }
+  const host = fakeHost({ answers: { search_conversations: { conversations: [row], total_count: 1, has_more: false } } })
+  const answer = await run(runtimeFor(undefined, host), "conversations_list", {})
+  const rows = (answer as { data: { rows: Record<string, unknown>[] } }).data.rows
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0]?.["candidate"], null)
+  assert.equal(rows[0]?.["interviewer"], null)
+  assert.equal(JSON.stringify(answer).includes("@"), false)
+})
+
 test("the answer passes the contract's own check for the declared source", async () => {
   assert.ok(source !== undefined)
   const answer = await run(runtimeFor(), "conversations_list", {})
@@ -92,6 +112,7 @@ test("the snapshot reads one search call, sorted newest first, and nothing else"
   assert.equal(search?.input["sort_by"], "default:start_time")
   assert.equal(search?.input["limit"], 50)
   assert.equal(typeof search?.input["rationale"], "string")
+  assert.deepEqual(search?.input["fields"], ["default:start_time", "default:candidate", "default:interviewer"], "the snapshot pins fixed metadata fields, never a transcript, summary or AI field")
 })
 
 test("an answer cut by the source's maxBytes lists fewer rows and says truncated", async () => {
@@ -184,6 +205,33 @@ test("a cell over the table's bound is cut, so the table still passes the contra
 test("the same call answers the same table, byte for byte", async () => {
   const once = () => run(runtimeFor(), "conversations_list", {})
   assert.deepEqual(await once(), await once())
+})
+
+test("phone labels, contact-like ids and contact-like link paths are withheld while numeric ids stay exact", async () => {
+  const rows = [
+    conversation({
+      id: 8301,
+      url: "https://app.metaview.ai/conversations/foo@example.test",
+      candidate: "+1 (555) 010-0101",
+      interviewer: "555-010-0102",
+    }),
+    conversation({ id: "+15550001003" }),
+    conversation({ id: 15550001004, candidate: "5550100105", interviewer: "Synthetic Interviewer" }),
+  ]
+  const answer = await tableOf(rows)
+  assert.deepEqual(
+    answer.data.rows.map((row) => row["id"]),
+    ["8301", "15550001004"],
+  )
+  assert.equal(answer.data.rows[0]?.["candidate"], null)
+  assert.equal(answer.data.rows[0]?.["interviewer"], null)
+  assert.equal(answer.data.rows[0]?.["url"], null)
+  assert.equal(answer.data.rows[1]?.["candidate"], null)
+  assert.equal(answer.data.rows[1]?.["interviewer"], "Synthetic Interviewer")
+  const text = JSON.stringify(answer)
+  for (const leaked of ["+1 (555) 010-0101", "555-010-0102", "foo@example.test", "+15550001003", "5550100105"]) {
+    assert.equal(text.includes(leaked), false, `${leaked} leaked from the table`)
+  }
 })
 
 // ---------------------------------------------------------------------------------------------------------------

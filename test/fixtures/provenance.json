@@ -2,20 +2,30 @@
   "captures": [
     {
       "fixture": "live-tools.json",
-      "evidence": "live-observed",
+      "evidence": "live-observed-with-offline-signature-supplement",
       "listedAt": "2026-12-21",
       "server": "metaview",
       "endpoint": "https://mcp.metaview.ai/mcp",
-      "source": "the server's own tool list, signed in",
+      "source": "the server's own tool list, signed in, for 67 tools; 6 referral and Reports tools are an offline signature-only supplement, not a signed-in capture",
       "host": "2.4.5",
       "protocol": "2025-06-18",
       "count": 73,
-      "annotations": "every tool",
-      "schemas": "recorded",
+      "liveCount": 67,
+      "supplementCount": 6,
+      "annotations": "recorded for the 67 live-observed tools; the 6 offline supplement tools have none",
+      "schemas": "recorded for the 67 live-observed tools; the 6 offline supplement tools have no input schema",
+      "supplementTools": [
+        "get_report",
+        "list_referral_candidates",
+        "list_referral_searches",
+        "request_referrals",
+        "send_reports_message",
+        "start_referral_search"
+      ],
       "digest": {
         "algorithm": "sha256",
-        "of": "canonical JSON of the recorded tools, sorted by name",
-        "value": "65f3388e59349f216acf468610f56d449195a81c0fa56c9ef5313ffd551e02e7"
+        "of": "canonical JSON of all 73 tools in the fixture, sorted by name, including the 6 offline signature-only entries",
+        "value": "67e3468c418ac4a5834c569e77e07f3f9b379d22f381c3f926e93aec5d348fbc"
       }
     }
   ],
@@ -23,5 +33,16 @@
     "fixture": "live-tools.json",
     "listedAt": "2026-12-21"
   },
-  "note": "Digests are for drift detection, not a security signature. live names the newest live-observed capture, which the release gate requires to be at most 14 days old."
+  "note": "Digests are for drift detection, not a security signature. live names the newest live-observed capture, which the release gate requires to be at most 14 days old. The conformance fixture is a generated synthetic double and claims no signed-in account run.",
+  "syntheticFixture": {
+    "fixture": "fixtures/conformance.json",
+    "generator": "scripts/record-fixture.mjs",
+    "evidence": "generated-synthetic-double",
+    "accountsReal": false,
+    "aliases": [
+      "work",
+      "personal"
+    ],
+    "source": "deterministic fake Metaview server with invented people, conversations and workspaces; not a signed-in account capture"
+  }
 }

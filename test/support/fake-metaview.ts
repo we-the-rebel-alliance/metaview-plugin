@@ -22,12 +22,16 @@ export interface FakeOptions {
   readonly tieText?: boolean
   /** Serve two reports whose events interleave, for the multi-report merge. */
   readonly multiReport?: boolean
+  /** Fail this bare write tool after it was called, as a timeout would. */
+  readonly failWrite?: string
   /** Refuse this tool id as the host's permission deny. */
   readonly denyTool?: string
   /** Refuse this tool id as a rejected permission ask. */
   readonly askTool?: string
   /** Answers a write tool returns instead of the fake's own, by bare tool name. */
   readonly answers?: FakeAnswers
+  /** One identity answer per account, instead of the fake's own, for identity-refusal regressions. */
+  readonly identities?: Readonly<Record<string, Record<string, unknown>>>
 }
 
 const REDACTED = "<redacted:personal>"
@@ -235,6 +239,7 @@ export type FakeAnswers = Readonly<Record<string, unknown>>
 /** The plugin's structural provider host, backed by the fake Metaview server. Every call is recorded, in order. */
 export function fakeHost(options: FakeOptions = {}): ProviderHost {
   const accounts = ["work", "personal"] as const
+  const identities = options.identities ?? IDENTITIES
   const state = options.serverState ?? "connected"
   const omit = new Set(options.omit ?? [])
   const calls: FakeCall[] = []
@@ -255,6 +260,7 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
         if (options.askTool === `${server}_${name}`) {
           throw Object.assign(new Error("Permission declined"), { _tag: "Tool.Error", error: { _tag: "Permission.DeclinedError" } })
         }
+        if (options.failWrite === name) throw new Error("upstream timeout")
         const answers = options.answers ?? {}
         if (Object.hasOwn(answers, name)) return { output: answers[name] }
         return { output: execute(input) }
@@ -264,7 +270,7 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
       ...(omit.has(`${server}_get_user_context`)
         ? []
         : [
-            tool("get_user_context", () => IDENTITIES[account]),
+            tool("get_user_context", () => identities[account]),
           ]),
       ...(omit.has(`${server}_search_conversations`)
         ? []

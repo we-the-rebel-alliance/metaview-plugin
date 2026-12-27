@@ -73,8 +73,8 @@ const INPUT = {
 export function conversationsListHandler(runtime: HandlerRuntime): MethodHandler {
   return {
     description:
-      "Read the latest Metaview conversations as the contract's table output: each conversation's id, start, candidate and interviewer by name, whether it has a transcript, and its link, newest first. " +
-      "It reads only, carries no transcript, summary, email or phone number, and sets truncated when more rows exist.",
+      "Read the latest Metaview conversations as the contract's table: id, start, candidate and interviewer by name, transcript flag and link, newest first. " +
+      "It is read-only, carries no transcript, summary, email or phone number, and sets truncated when more rows exist.",
     input: INPUT,
     output: OUTPUT,
     async run(input, call) {

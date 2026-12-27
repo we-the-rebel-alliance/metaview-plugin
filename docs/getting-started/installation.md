@@ -1,6 +1,7 @@
 # Installation
 
-You need OpenCode `>=2.5.1 <2.7.0`, tested on 2.6.4 only, and a Metaview account. Nothing else: the plugin has no
+The beta targets OpenCode `2.6.7` with no host release yet marked tested; other releases start and report untested
+status. You also need a Metaview account. Nothing else: the plugin has no
 runtime dependency, and the built entry is committed, so the install needs no build step. Node 24 is needed only for the
 development checks.
 
@@ -15,11 +16,11 @@ In Metaview you also need:
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.8
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta
 opencode reload
 ```
 
-The tag is the release you install. `v0.0.8` is the latest release.
+`v0.0.0-beta` is a beta release for OpenCode 2.6.7.
 
 ## Sign in
 
@@ -31,8 +32,13 @@ opencode mcp auth metaview
 ```
 
 Each alias is one Metaview MCP server: `metaview` for the default account and `metaview-<alias>` for the others. OpenCode
-keys the OAuth per server, so two workspaces stay apart. To change a server's workspace, sign it out with
-`opencode mcp logout metaview` and sign in again.
+keys the OAuth per server, so two workspaces stay apart. The host owns the sign-in flow and shows the access it requests
+before sign-in and whatever access report the provider supplies. The plugin receives no OAuth scope list and does not
+verify granted scopes; it declares no scope descriptions, so unknown scope text is shown verbatim, and its `probe`
+confirms only the signed-in owner and workspace, with no `scopes`. If the host reports a reduced grant, say what is
+limited or unknown rather than claiming scope verification. A callback page only says that approval arrived; it is not
+a verified connection. To change a server's workspace, sign it out with `opencode mcp logout metaview` and sign in
+again. Check the account with `probe` before a read or change; if the owner is wrong, stop and switch alias.
 
 ## Several workspaces
 
@@ -43,7 +49,7 @@ One alias per Metaview workspace, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.8",
+      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta",
       "options": {
         "accounts": {
           "work": {},

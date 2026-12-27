@@ -23,7 +23,11 @@ interface Fixture {
     string,
     { readonly cases: readonly RecordedCase[]; readonly probe: { readonly input: Readonly<Record<string, unknown>>; readonly answer: unknown }; readonly snapshot?: { readonly input: Readonly<Record<string, unknown>>; readonly answer: unknown } }
   >
-  readonly actions: readonly { readonly id: string; readonly preview: { readonly answer: unknown }; readonly commit: { readonly answer: unknown } }[]
+  readonly actions: readonly {
+    readonly id: string
+    readonly preview: { readonly answer: unknown }
+    readonly commit: { readonly answer: unknown; readonly refused?: string }
+  }[]
   readonly events: { readonly emitted: readonly string[]; readonly status: unknown }
 }
 
@@ -42,10 +46,10 @@ function withoutAccount(input: Readonly<Record<string, unknown>>): { readonly ac
   return { account: typeof account === "string" ? account : "work", input: rest }
 }
 
-test("the fixture was recorded for this package and names the real two-account run", () => {
+test("the fixture is a generated synthetic double for this package and claims no real account run", () => {
   assert.equal(fixture.plugin, packageName)
   assert.equal(fixture.namespace, manifest.plugin.summary)
-  assert.equal(fixture.accounts.real, true)
+  assert.equal(fixture.accounts.real, false)
   assert.deepEqual(fixture.accounts.aliases, ["work", "personal"])
   assert.ok(source !== undefined)
   assert.ok(listSource !== undefined)
@@ -130,6 +134,17 @@ test("every recorded action replays: its preview answer, then its commit's answe
       `${action.id}'s preview`,
     )
     const bus = recordingBus()
+    if (action.commit.refused !== undefined) {
+      // A paid action's preview is non-executable: its commit refuses with the recorded refusal before any dispatch.
+      await assert.rejects(
+        () => run(runtime, declared.commit, { planId: "plan_replay" }, "work", { bus, plan: planned }),
+        (error: unknown) => error instanceof Error && error.message === action.commit.refused,
+        `${action.id}'s commit refuses as recorded`,
+      )
+      assert.equal(action.commit.answer, null, `${action.id} records no commit output when refused`)
+      assert.deepEqual(bus.events, [], `${action.id}'s refused commit emits nothing`)
+      continue
+    }
     // A commit answers §8's `{ output, trust }` envelope, and the recorded commit is the inner output it carries.
     const committed = (await run(runtime, declared.commit, { planId: "plan_replay" }, "work", { bus, plan: planned })) as { output: unknown; trust: string }
     assert.deepEqual(Object.keys(committed).sort(), ["output", "trust"], action.id)
