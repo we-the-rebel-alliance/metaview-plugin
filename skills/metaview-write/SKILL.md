@@ -30,8 +30,7 @@ answer before dispatch: Metaview publishes no USD price or credit count for them
 the price is unknown before asking for confirmation and never convert credits to dollars. The contract register's
 journal is single-use, replays a completed result without calling Metaview again, and persists each preview and result
 in `opencode/plugin-data/metaview/execution.sqlite` under the person's data folder (`$XDG_DATA_HOME` or `~/.local/share`):
-a plan can be committed for 15 minutes, including after a restart, finished entries go after seven days, and unknown
-outcomes stay so nothing is sent twice. A failed or ambiguous dispatch is never retried automatically. It also wires no action-grant verifier or key: a
+a plan can be committed for 15 minutes, including after a restart, its content is deleted when its commit ends, or at the next preview or start after its 15 minutes if nobody commits it, the answer of a successful commit stays for at least seven days, and a commit with an unknown outcome stays on record without the content, so nothing is sent twice. A failed or ambiguous dispatch is never retried automatically. It also wires no action-grant verifier or key: a
 call carrying a signed grant token fails closed with `GRANT_INVALID`, and the host permission ask on each commit is the
 commit path.
 

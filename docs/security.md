@@ -117,7 +117,7 @@ plugin instance and replays a completed result without a second provider call. A
 a provider call. `register` stores each preview and its result in `opencode/plugin-data/metaview/execution.sqlite`
 under the person's data folder (`$XDG_DATA_HOME`, otherwise `~/.local/share`), readable only by that person's account.
 It holds the whole preview, with message text and names and whatever the question shortens, and no sign-in token or key. A plan can be committed for 15
-minutes, including after a restart, and the commit still asks; an uncommitted preview is deleted at the next preview after its 15 minutes, but a restart or a late commit attempt can keep it for seven more days, finished ones go after seven days, and entries whose outcome is unknown stay so nothing is sent twice. Idempotency keys go only to vendor tools that document one: Reports messages derive a stable
+minutes, including after a restart, and the commit still asks; a preview's content is deleted when its commit ends, or at the next preview or start after its 15 minutes if nobody commits it; its ids and times and the answer of a successful commit stay for at least seven days, and a commit with an unknown outcome stays on record without the content, so nothing is sent twice. Idempotency keys go only to vendor tools that document one: Reports messages derive a stable
 `request_id` from their content, and a job post resolve carries the caller's `request_id`.
 
 Raw Metaview mutation tools still have no plan journal or duplicate-dispatch protection here. The seven action-backed

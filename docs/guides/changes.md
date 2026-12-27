@@ -53,7 +53,7 @@ the person declines, and when the agent asks in chat first. A preview plans and 
 `effect: "ask"`. A plan is single-use and belongs to the account its preview named; the contract register replays a
 completed result without a second provider call. `register` keeps each preview and its result in
 `opencode/plugin-data/metaview/execution.sqlite` in the person's data folder (`$XDG_DATA_HOME` or `~/.local/share`):
-a plan can be committed for 15 minutes (including after a restart), an uncommitted preview is deleted at the next preview after its 15 minutes, but a restart or a late commit attempt can keep it for seven more days, finished ones go after seven days, and unknown outcomes stay so nothing is sent twice. It also wires no action-grant verifier or key, so a call carrying a
+a plan can be committed for 15 minutes (including after a restart), a preview's content is deleted when its commit ends, or at the next preview or start after its 15 minutes if nobody commits it; its ids and times and the answer of a successful commit stay for at least seven days, and a commit with an unknown outcome stays on record without the content, so nothing is sent twice. It also wires no action-grant verifier or key, so a call carrying a
 signed grant token fails closed with `GRANT_INVALID`; the host permission ask is the commit path. A declined or absent
 approval, a wrong account, a stale plan or a changed input stops before any provider call. Reports messages derive a
 stable `request_id` from their content and a job post resolve carries the caller's `request_id`; the other five vendor

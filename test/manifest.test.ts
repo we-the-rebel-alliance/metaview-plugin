@@ -53,7 +53,7 @@ const counts = () => {
 test("the package and the manifest share one name", () => {
   assert.equal(manifest.plugin.name, "metaview")
   assert.equal(packageName, `@we-the-rebel-alliance/${manifest.plugin.name}-plugin`)
-  assert.equal(version, "0.0.0-beta")
+  assert.equal(version, "0.0.0-beta.1")
   assert.equal(manifest.version, 2)
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(checkManifest(manifest).ok, true)

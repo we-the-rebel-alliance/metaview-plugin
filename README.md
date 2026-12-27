@@ -80,12 +80,12 @@ before a person confirms it.
   and MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
   experience, which Metaview holds. This repository is Metaview's tools and three metadata reads for an OpenCode
   session alone, not an MCP server or a client library for other software to import.
-- **Publishes:** `v0.0.0-beta` is a beta release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
-  (manifest `capabilities.version` 2, on plugin-contract v0.0.0-beta.1), its conformance report and `SHA256SUMS`;
+- **Publishes:** `v0.0.0-beta.1` is a beta release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
+  (manifest `capabilities.version` 2, on plugin-contract v0.0.0-beta.2), its conformance report and `SHA256SUMS`;
   nothing is published to npm.
-- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.1, pinned in `package.json` to
-  `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.1` and in `package-lock.json` at commit
-  `db6f0b6c3d407022e0ec8527df9063589a33fc10`; the OpenCode plugin API, targeting the beta release 2.6.7 with no binary
+- **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.2, pinned in `package.json` to
+  `git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.0.0-beta.2` and in `package-lock.json` at commit
+  `e6eb2d0715665d27fbe5f921171c5de224d2c3bd`; the OpenCode plugin API, targeting the beta release 2.6.7 with no binary
   yet listed as tested and other releases starting with untested status; and Metaview's MCP server at
   `https://mcp.metaview.ai/mcp`, the vendor's live service, which carries no version pin.
 - **Run by:** the OpenCode hosts that install it: a person's OpenCode from the release tag, and an app's host from
@@ -95,7 +95,7 @@ before a person confirms it.
 
 Hosts can load `./package.json` and `./presentation.v1.json` from the installed package without starting the plugin.
 Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply your own product name, logo and theme through
-[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.1/docs/reference/presentation.md).
+[the presentation API](https://github.com/we-the-rebel-alliance/plugin-contract/blob/v0.0.0-beta.2/docs/reference/presentation.md).
 The host chooses an available account method and owns connection state; `probe` confirms the signed-in owner and
 workspace from `get_user_context` and reports no OAuth scopes. The plugin declares no scope descriptions, so scope
 names stay unknown rather than claimed verified.
@@ -139,8 +139,9 @@ names stay unknown rather than claimed verified.
   because Metaview publishes no USD price or credit count for them and reports no measured usage. Notes, a Reports
   message, a sourcing search and a screen plan change to sections or role context run after that ask; creating an AI
   field, saving a snippet, resolving a job post suggestion and changing only a screen's company context stay free. The
-  `register` keeps each preview and its result in `opencode/plugin-data/metaview/execution.sqlite` (15 minutes to
-  commit, including after a restart; finished records pruned after seven days; unknown outcomes kept). Credits are never
+  `register` keeps each preview and its result in `opencode/plugin-data/metaview/execution.sqlite`: 15 minutes to commit,
+  including after a restart; a preview's content deleted when its commit ends, or at the next preview or start after its
+  15 minutes if nobody commits it; the answer of a successful commit kept for at least seven days. Credits are never
   converted to dollars, and no zero-dollar placeholder is used for a paid call.
 - **What works on stock OpenCode.** The two metadata sources, `probe`, `status`, all seven `plan_*` previews and all
   seven `commit_*` paths work on stock OpenCode through the contract's forced fresh permission asks and plugin-local
@@ -170,7 +171,7 @@ The beta targets OpenCode 2.6.7 with no binary yet listed as tested; other relea
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.1
 opencode reload
 
 # open OpenCode, run /connect and choose metaview, then ask:
@@ -377,7 +378,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.1`; a later release pins its own tag.
 
 ## Licence
 

@@ -220,9 +220,7 @@ Every method, source, action and bus event the manifest declares.
   changed input or stale plan is refused before dispatch. The contract's plan journal is single-use in the plugin
   instance and replays a completed result without a second provider call. `register` keeps each preview and its result
   in `opencode/plugin-data/metaview/execution.sqlite` under the person's data folder (15 minutes to commit, including
-  after a restart; uncommitted previews deleted at the next preview after their 15 minutes, or up to seven days later
-  when a restart or a late commit attempt came between; finished entries removed after seven days; unknown outcomes
-  kept). The plugin also wires no action-grant verifier or key: a call carrying a signed grant token fails closed with
+  after a restart; a preview's content deleted when its commit ends, or at the next preview or start after its 15 minutes if nobody commits it; the answer of a successful commit kept for at least seven days; commits with an unknown outcome kept on record without the content). The plugin also wires no action-grant verifier or key: a call carrying a signed grant token fails closed with
   `GRANT_INVALID`, and the host permission ask on each commit is the commit path. Reports messages derive a stable
   `request_id` from their content, and a job post resolve carries the caller's `request_id`; the other five vendor tools
   document no idempotency key, so a failed or ambiguous dispatch is reported once and never retried automatically. A
