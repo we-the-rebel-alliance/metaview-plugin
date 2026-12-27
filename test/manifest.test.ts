@@ -53,7 +53,7 @@ const counts = () => {
 test("the package and the manifest share one name", () => {
   assert.equal(manifest.plugin.name, "metaview")
   assert.equal(packageName, `@we-the-rebel-alliance/${manifest.plugin.name}-plugin`)
-  assert.equal(version, "0.0.0-beta.3")
+  assert.equal(version, "0.0.0-beta.4")
   assert.equal(manifest.version, 2)
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(checkManifest(manifest).ok, true)
@@ -329,7 +329,7 @@ test("every tool and action description is one line within 300 characters", () =
   }
 })
 
-test("maps conversation events to the notes and snippet actions with specific kind and ids", () => {
+test("maps conversation events only to notes, keeping snippet scoped to the source without an incompatible event binding", () => {
   const byId = Object.fromEntries(manifest.actions.map((action) => [action.id, action]))
   assert.deepEqual(byId["metaview.notes"]?.appliesTo, {
     sources: ["metaview.conversations"],
@@ -337,10 +337,9 @@ test("maps conversation events to the notes and snippet actions with specific ki
   })
   assert.deepEqual(byId["metaview.snippet"]?.appliesTo, {
     sources: ["metaview.conversations"],
-    events: [{ kind: "meeting", input: { conversationId: "ids.conversationId" }, promptField: "note" }],
   })
   const mapped = manifest.actions.filter((action) => action.appliesTo?.events !== undefined)
-  assert.deepEqual(mapped.map((action) => action.id), ["metaview.notes", "metaview.snippet"])
+  assert.deepEqual(mapped.map((action) => action.id), ["metaview.notes"])
   for (const action of mapped) {
     for (const binding of action.appliesTo?.events ?? []) {
       assert.equal(binding.kind, "meeting")

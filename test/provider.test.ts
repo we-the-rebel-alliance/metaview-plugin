@@ -168,9 +168,50 @@ test("the personal account reads its own conversations and no other account's", 
 })
 
 test("an empty window still answers a cursor", async () => {
-  const page = await provider().page({ account: "work", request: request({ since: Date.parse("2026-11-24T00:00:00.000Z") }), now: NOW, call })
+  const windowStart = Date.parse("2026-11-24T00:00:00.000Z")
+  const page = await provider().page({ account: "work", request: request({ since: windowStart }), now: NOW, call })
   assert.deepEqual(page.events, [])
   assert.ok(page.cursor.length > 0)
+  const decoded = JSON.parse(Buffer.from(page.cursor, "base64url").toString("utf8")) as { readonly after: { readonly time: string; readonly id: string } }
+  assert.deepEqual(decoded.after, { time: new Date(windowStart).toISOString(), id: "" })
+})
+
+test("an empty initial page anchors at since so a late-indexed recent conversation is not skipped", async () => {
+  const windowStart = Date.parse("2026-11-24T00:00:00.000Z")
+  const emptyHost = fakeHost({ answers: { search_conversations: { conversations: [], total_count: 0, has_more: false } } })
+  const first = await provider(emptyHost).page({ account: "work", request: request({ since: windowStart }), now: NOW, call })
+  assert.deepEqual(first.events, [])
+  const lateStart = "2026-11-25T08:59:30.000Z"
+  const indexedHost = fakeHost({
+    answers: {
+      search_conversations: {
+        conversations: [
+          {
+            id: 9501,
+            url: "https://app.metaview.ai/conversations/9501",
+            has_transcript: true,
+            fields: {
+              "default:start_time": [{ value: lateStart, label: "2026-11-25" }],
+              "default:candidate": [{ value: "candidate-9501", label: "Synthetic Candidate" }],
+              "default:interviewer": [{ value: "user-101", label: "Synthetic Interviewer" }],
+            },
+          },
+        ],
+        total_count: 1,
+        has_more: false,
+      },
+    },
+  })
+  const next = await provider(indexedHost).page({ account: "work", request: request({ cursor: first.cursor }), now: NOW + 60_000, call })
+  assert.deepEqual(next.events.map((event) => event.external_id), ["9501"])
+})
+
+test("an empty initial page with no explicit since anchors at the default 24-hour lookback", async () => {
+  const emptyHost = fakeHost({ answers: { search_conversations: { conversations: [], total_count: 0, has_more: false } } })
+  const page = await provider(emptyHost).page({ account: "work", request: request({}), now: NOW, call })
+  assert.deepEqual(page.events, [])
+  const decoded = JSON.parse(Buffer.from(page.cursor, "base64url").toString("utf8")) as { readonly after: { readonly time: string; readonly id: string } }
+  assert.deepEqual(decoded.after, { time: new Date(NOW - 24 * 3_600_000).toISOString(), id: "" })
 })
 
 test("probe names the signed-in owner and reads no conversation", async () => {
@@ -185,7 +226,9 @@ test("probe names the signed-in owner and reads no conversation", async () => {
 
 test("a server that needs a sign-in is NEEDS_SIGN_IN, and a failed tool is UNAVAILABLE", async () => {
   assert.equal(await refusalCode(() => provider(fakeHost({ serverState: "needs_auth" })).page({ account: "work", request: request({ since }), now: NOW, call })), "NEEDS_SIGN_IN")
+  assert.equal(await refusalCode(() => provider(fakeHost({ failSearch: "HTTP 401 Unauthorized" })).page({ account: "work", request: request({ since }), now: NOW, call })), "NEEDS_SIGN_IN")
   assert.equal(await refusalCode(() => provider(fakeHost({ failSearch: "rate limit exceeded" })).page({ account: "work", request: request({ since }), now: NOW, call })), "RATE_LIMITED")
+  assert.equal(await refusalCode(() => provider(fakeHost({ failSearch: "HTTP 429 Too Many Requests" })).page({ account: "work", request: request({ since }), now: NOW, call })), "RATE_LIMITED")
   assert.equal(await refusalCode(() => provider(fakeHost({ failSearch: "the upstream exploded" })).page({ account: "work", request: request({ since }), now: NOW, call })), "UNAVAILABLE")
 })
 

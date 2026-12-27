@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/metaview-plugin 0.0.0-beta.3. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/metaview-plugin 0.0.0-beta.4. Built by scripts/build.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -29205,7 +29205,7 @@ function createProvider(host2, options) {
       const last = listed.at(-1)?.event;
       let afterState;
       if (last === void 0) {
-        afterState = coordinate === void 0 ? { time: new Date(now).toISOString(), id: "" } : {
+        afterState = coordinate === void 0 ? { time: new Date(since ?? now).toISOString(), id: "" } : {
           time: new Date(coordinate.time).toISOString(),
           ..."digest" in coordinate ? { digest: coordinate.digest } : { id: coordinate.id }
         };

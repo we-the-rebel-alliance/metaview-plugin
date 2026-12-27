@@ -848,12 +848,14 @@ export function createProvider(
       const screened = screenEventFields(listed)
       // A refused event is accounted for: the cursor moves past everything the page listed. A sensitive boundary id is
       // kept as a one-way digest, resolved internally on the next page, so the cursor never carries it reversibly.
+      // An empty initial page anchors at the window's start (`since`) rather than `now`, so a conversation that started
+      // before `now` and finishes indexing later is still picked up on the next incremental read.
       const last = listed.at(-1)?.event
       let afterState: Record<string, unknown>
       if (last === undefined) {
         afterState =
           coordinate === undefined
-            ? { time: new Date(now).toISOString(), id: "" }
+            ? { time: new Date(since ?? now).toISOString(), id: "" }
             : {
                 time: new Date(coordinate.time).toISOString(),
                 ...("digest" in coordinate ? { digest: coordinate.digest } : { id: coordinate.id }),
