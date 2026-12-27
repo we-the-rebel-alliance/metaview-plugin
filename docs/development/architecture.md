@@ -75,10 +75,11 @@ through OpenCode's own executor, so the vendor tool's permission rule applies to
 The page, cursor, probe answer and event hashes come from the contract's `events` and `cursor` modules. The consumer owns
 the cursor; the plugin binds it to the plugin, source, account and scope and refuses one that another account presents.
 The contract's plan journal persists each preview and its result in `opencode/plugin-data/metaview/execution.sqlite`
-under the person's data folder (15 minutes to commit, including after a restart; finished records deleted after seven
-days; unknown outcomes kept). The plugin wires no action-grant verifier, key or host-supplied
-verifier wiring. A call carrying a grant token fails closed with `GRANT_INVALID`; the host permission ask is the commit
-path.
+under the person's data folder (15 minutes to commit, including after a restart; a preview's content deleted when its
+commit ends, or at the next preview or start after its 15 minutes if nobody commits it; the answer of a successful commit
+kept for at least seven days; commits with an unknown outcome kept on record without the content).
+The plugin wires no action-grant verifier, key or host-supplied verifier wiring. A call carrying a grant token fails
+closed with `GRANT_INVALID`; the host permission ask is the commit path.
 
 ## Recorded evidence
 
