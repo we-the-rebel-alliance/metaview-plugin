@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { test } from "node:test"
@@ -8,7 +8,6 @@ import { OpenCode } from "@opencode/sdk"
 import type { Plugin } from "@opencode/plugin"
 import { load, resolve } from "@opencode/plugin/host"
 import { createHost, waitForActivation } from "@we-the-rebel-alliance/plugin-contract/kit"
-import { parse as parseYaml } from "yaml"
 import { manifest } from "../../src/manifest.ts"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
@@ -75,7 +74,7 @@ async function definitionOf() {
   return definition
 }
 
-test("the real OpenCode 2.6.7 host registers every skills/<name>/SKILL.md after load", { timeout: 120_000 }, async () => {
+test("the real OpenCode 2.6.7 host keeps skills unregistered while no account is connected", { timeout: 120_000 }, async () => {
   const definition = await definitionOf()
   const ids = readdirSync(join(root, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
@@ -84,8 +83,7 @@ test("the real OpenCode 2.6.7 host registers every skills/<name>/SKILL.md after 
   assert.ok(ids.length > 0, "the package ships no skill")
 
   // An empty project: OpenCode discovers `<project>/skills/` itself, so using the repository root here would let the
-  // test pass without `registerSkills`. The skills must come from the plugin's transform alone. The isolated HOME and
-  // XDG dirs also keep a person's own skills and config out of the answer.
+  // test pass without `registerSkills`. The isolated HOME and XDG dirs also keep a person's own skills out.
   const project = mkdtempSync(join(tmpdir(), "metaview-skill-project-"))
   const isolated = isolate()
   const host = (await OpenCode.create({
@@ -106,22 +104,7 @@ test("the real OpenCode 2.6.7 host registers every skills/<name>/SKILL.md after 
     })
     const answer = await host.skill.list({ location: { directory: project } })
     for (const id of ids) {
-      const skill = answer.data.find((candidate) => candidate.id === id)
-      assert.ok(skill !== undefined, `the host did not register the ${id} skill`)
-      assert.equal(skill.name, id)
-      assert.equal(skill.path, join(root, "skills", id, "SKILL.md"))
-      assert.ok(skill.content.trim().length > 0, `the ${id} skill has no body`)
-      const text = readFileSync(skill.path, "utf8")
-      const frontmatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)
-      assert.ok(frontmatter !== null, `the ${id} skill has no frontmatter`)
-      const parsed = parseYaml(frontmatter[1] ?? "") as { readonly description?: unknown }
-      assert.equal(typeof parsed.description, "string", `the ${id} skill has no YAML description`)
-      const expected = parsed.description as string
-      assert.notEqual(expected.trim(), "", `the ${id} skill has an empty description`)
-      for (const marker of [">", "|", ">-", "|-", ">+", "|+"]) {
-        assert.notEqual(expected.trim(), marker, `the ${id} skill registers the block marker ${marker}, not its text`)
-      }
-      assert.equal(skill.description, expected, `the ${id} skill description is not the YAML text`)
+      assert.equal(answer.data.some((candidate) => candidate.id === id), false, `disconnected host must keep ${id} quiet`)
     }
 
     const servers = await host.mcp.list({ location: { directory: project } })

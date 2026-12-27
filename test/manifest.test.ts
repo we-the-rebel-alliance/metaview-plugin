@@ -53,18 +53,24 @@ const counts = () => {
 test("the package and the manifest share one name", () => {
   assert.equal(manifest.plugin.name, "metaview")
   assert.equal(packageName, `@we-the-rebel-alliance/${manifest.plugin.name}-plugin`)
-  assert.equal(version, "0.0.0-beta.4")
+  assert.equal(version, "0.0.0-beta.5")
   assert.equal(manifest.version, 2)
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(checkManifest(manifest).ok, true)
   assert.match(manifestHash(manifest), /^sha256:[0-9a-f]{64}$/)
 })
 
-test("the manifest declares the inventory's 92 callables by class", () => {
-  assert.equal(Object.keys(manifest.methods).length, 92)
-  assert.deepEqual(counts(), { read: 58, write: 15, send: 13, share: 2, delete: 3, admin: 1 })
+test("the manifest declares the inventory's 94 callables by class", () => {
+  assert.equal(Object.keys(manifest.methods).length, 94)
+  assert.deepEqual(counts(), { read: 58, write: 15, send: 13, share: 2, delete: 3, admin: 3 })
   assert.equal(manifest.methods["status"]?.accounts, "none")
   assert.equal(manifest.methods["accounts_list"]?.accounts, "none")
+  assert.equal(manifest.methods["accounts_add"]?.accounts, "none")
+  assert.equal(manifest.methods["accounts_add"]?.class, "admin")
+  assert.equal(manifest.methods["accounts_add"]?.effect, "ask")
+  assert.equal(manifest.methods["accounts_remove"]?.accounts, "none")
+  assert.equal(manifest.methods["accounts_remove"]?.class, "admin")
+  assert.equal(manifest.methods["accounts_remove"]?.effect, "ask")
   assert.equal(manifest.methods["probe"]?.accounts, "optional")
   assert.equal(manifest.methods["events_list"]?.accounts, "optional")
   assert.deepEqual(manifest.methods["events_list"]?.operations, ["get_user_context", "search_conversations"])

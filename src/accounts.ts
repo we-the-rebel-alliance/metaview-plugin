@@ -1,32 +1,45 @@
 /**
  * The account wiring for the `mcp` mechanism: one Metaview MCP server per alias, through the contract's `accounts`
- * module, plus per-alias disconnect/revoke cleanup.
+ * module, Way B runtime dynamic accounts, `options.oauth` validation, and per-alias disconnect/revoke cleanup.
  *
  * OpenCode holds the credentials and keys OAuth per MCP server. This module supplies the server config that Metaview's
  * MCP server needs, named `metaview` for `default` and `metaview-<alias>` for every other alias.
  */
 import type { Plugin } from "@opencode/plugin"
-import { accountName, accountsOf, registerAccounts, type AccountsRegistration } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import {
+  accountName,
+  createDynamicAccountsManager,
+  oauthClientOptions,
+  openCodeOAuthConfig,
+  type AccountProfile,
+  type AccountsRegistration,
+  type AccountStatus,
+  type AccountStorage,
+  type DynamicAccountsManager,
+} from "@we-the-rebel-alliance/plugin-contract/accounts"
 import type { Manifest } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { MCP_URL } from "./provider/client.ts"
 
 /** One server in OpenCode's own MCP list, as `ctx.mcp.list()` answers it. */
 interface McpServerInfo {
   readonly name: string
-  readonly status: { readonly status: string; readonly error?: string | undefined }
+  readonly status?: { readonly status: string; readonly error?: string | undefined } | undefined
   readonly integrationID?: string | undefined
 }
 
-/** The context part registration needs: the two transforms, plus optional event/mcp/integration listeners for revoke cleanup. */
+/** The context part registration needs: storage, both transforms with optional reload, and optional listeners. */
 export interface AccountsContext {
+  readonly storage: AccountStorage
   readonly integration: {
     readonly transform: (callback: (editor: unknown) => void) => Promise<unknown>
+    readonly reload?: () => Promise<unknown>
     readonly connection?: {
       readonly active: (integrationID: string) => Promise<{ readonly type: string; readonly id?: string; readonly label?: string } | undefined>
     }
   }
   readonly mcp: {
     readonly transform: (callback: (editor: unknown) => void) => Promise<unknown>
+    readonly reload?: () => Promise<unknown>
     readonly list?: () => Promise<{ readonly data: readonly McpServerInfo[] }>
   }
   readonly event?:
@@ -39,7 +52,7 @@ export interface AccountsContext {
     | undefined
 }
 
-const hostContextIsAccountsContext = (context: Pick<Plugin.Context, "integration" | "mcp" | "event">): AccountsContext => context
+const hostContextIsAccountsContext = (context: Pick<Plugin.Context, "storage" | "integration" | "mcp" | "event">): AccountsContext => context
 void hostContextIsAccountsContext
 
 /** Non-secret per-alias summary returned by `accounts_list`. */
@@ -52,20 +65,22 @@ export interface AccountListEntry {
   readonly active: boolean
 }
 
-/** Account registration result with per-alias revoke cleanup and watcher disposal. */
-export interface MetaviewAccountsRegistration extends AccountsRegistration {
+/** Account registration result with Way B dynamic accounts, per-alias revoke cleanup and watcher disposal. */
+export interface MetaviewAccountsRegistration extends AccountsRegistration, DynamicAccountsManager {
+  readonly statuses: () => Promise<readonly Pick<AccountStatus, "alias" | "state">[]>
   revoke(alias: string): Promise<void>
   dispose(): Promise<void>
 }
 
 interface RegisterHooks {
   readonly onRevoke?: (alias: string) => void | Promise<void>
+  readonly onStatusChange?: (statuses: readonly Pick<AccountStatus, "alias" | "state">[]) => void | Promise<void>
 }
 
 const WATCHED_EVENTS = ["integration.updated", "mcp.status.changed", "credential.updated", "credential.switched"] as const
 
 /** Read one alias's non-secret connection details without mutating active credentials. */
-export async function accountDetailsFor(context: AccountsContext, plugin: string, alias: string): Promise<AccountListEntry> {
+export async function accountDetailsFor(context: Pick<AccountsContext, "integration" | "mcp">, plugin: string, alias: string): Promise<AccountListEntry> {
   const server = accountName(plugin, alias)
   const entry = (await context.mcp.list?.().catch(() => ({ data: [] })))?.data.find((candidate) => candidate.name === server)
   const integrationID = typeof entry?.integrationID === "string" && entry.integrationID !== "" ? entry.integrationID : undefined
@@ -86,30 +101,66 @@ export async function accountDetailsFor(context: AccountsContext, plugin: string
     ...(integrationID === undefined ? {} : { integrationID }),
     ...(credentialID === undefined ? {} : { credentialID }),
     ...(label === undefined ? {} : { label }),
-    active: entry?.status.status === "connected",
+    active: entry?.status?.status === "connected",
   }
 }
 
-/** Register one MCP server per alias, wire per-alias revoke cleanup, and return what was registered. */
+/**
+ * Validate `options.oauth` and return the OpenCode MCP `oauth` config (no env vars, no client_secret, no fixed port).
+ *
+ * Metaview uses Dynamic Client Registration (DCR), and OpenCode 2.6.7 always sends a configured `client_id` even when
+ * the service does not recognise it. Pass only `redirectUri` to `openCodeOAuthConfig` so `client_id` is always omitted.
+ */
+export function resolveOAuthConfig(options: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>> {
+  const checked = oauthClientOptions(options)
+  if (!checked.ok) {
+    throw new Error(`OPTIONS_INVALID: ${checked.problems.join("; ")}. Next step: fix options.oauth.`)
+  }
+  return checked.value === undefined
+    ? {}
+    : (openCodeOAuthConfig({ redirectUri: checked.value.redirectUri }) as unknown as Readonly<Record<string, unknown>>)
+}
+
+/** Register one MCP server per static or dynamic alias, wire revoke cleanup and return the live manager. */
 export async function registerMcpAccounts(
   context: AccountsContext,
   manifest: Manifest,
   options: Readonly<Record<string, unknown>>,
   hooks: RegisterHooks = {},
 ): Promise<MetaviewAccountsRegistration> {
-  const registration = await registerAccounts(context, {
+  const oauth = resolveOAuthConfig(options)
+  const manager = createDynamicAccountsManager(context, {
     manifest,
     options,
-    server: () => ({ type: "remote", url: MCP_URL, oauth: {} }),
+    server: (_account, _name) => ({ type: "remote", url: MCP_URL, oauth }),
   })
+  const registration = await manager.sync()
 
-  const plan = accountsOf(manifest, options)
-  const aliases = plan.ok ? plan.value.accounts.map((account) => account.alias) : []
   const lastState = new Map<string, { readonly connected: boolean; readonly credentialID?: string }>()
-  const serverToAlias = new Map<string, string>(aliases.map((alias) => [accountName(manifest.plugin.name, alias), alias]))
+  const currentAliases = (): string[] => manager.profiles().map((account) => account.alias)
+  const serverToAlias = (): Map<string, string> => new Map(currentAliases().map((alias) => [accountName(manifest.plugin.name, alias), alias]))
+
+  const statuses = async (): Promise<readonly Pick<AccountStatus, "alias" | "state">[]> => {
+    const profiles = manager.profiles()
+    if (context.mcp.list === undefined) return profiles.map((profile) => ({ alias: profile.alias, state: "needs_sign_in" as const }))
+    const listed = (await context.mcp.list().catch(() => ({ data: [] }))).data
+    return profiles.map((profile) => {
+      const server = accountName(manifest.plugin.name, profile.alias)
+      const entry = listed.find((item) => item.name === server)
+      return {
+        alias: profile.alias,
+        state: entry?.status?.status === "connected" ? ("ready" as const) : ("needs_sign_in" as const),
+      }
+    })
+  }
+
+  const notifyStatuses = async (): Promise<void> => {
+    if (hooks.onStatusChange === undefined) return
+    await hooks.onStatusChange(await statuses())
+  }
 
   const revoke = async (alias: string): Promise<void> => {
-    if (!aliases.includes(alias)) return
+    if (!currentAliases().includes(alias)) return
     lastState.delete(alias)
     await hooks.onRevoke?.(alias)
   }
@@ -119,7 +170,7 @@ export async function registerMcpAccounts(
     const name = accountName(manifest.plugin.name, alias)
     const entry = (await context.mcp.list().catch(() => undefined))?.data.find((item) => item.name === name)
     if (entry === undefined) return
-    const connected = entry.status.status === "connected"
+    const connected = entry.status?.status === "connected"
     let credentialID: string | undefined
     if (entry.integrationID !== undefined && context.integration.connection !== undefined) {
       const active = await context.integration.connection.active(entry.integrationID).catch(() => undefined)
@@ -130,7 +181,7 @@ export async function registerMcpAccounts(
     const previous = lastState.get(alias)
     lastState.set(alias, { connected, ...(credentialID === undefined ? {} : { credentialID }) })
     if (previous === undefined) return
-    const disconnected = previous.connected && (entry.status.status === "needs_auth" || !connected)
+    const disconnected = previous.connected && (entry.status?.status === "needs_auth" || !connected)
     const credentialDropped = previous.credentialID !== undefined && credentialID === undefined
     const credentialReplaced = previous.credentialID !== undefined && credentialID !== undefined && previous.credentialID !== credentialID
     if (disconnected || credentialDropped || credentialReplaced) {
@@ -141,10 +192,10 @@ export async function registerMcpAccounts(
   const stopped = new AbortController()
   let watchTask: Promise<void> | undefined
   const subscribe = context.event?.subscribe
-  if (subscribe !== undefined && context.mcp.list !== undefined && aliases.length > 0) {
+  if (subscribe !== undefined && context.mcp.list !== undefined) {
     watchTask = (async () => {
       try {
-        for (const alias of aliases) {
+        for (const alias of currentAliases()) {
           if (stopped.signal.aborted) break
           await checkAlias(alias).catch(() => undefined)
         }
@@ -152,14 +203,15 @@ export async function registerMcpAccounts(
           if (stopped.signal.aborted) break
           const fired = event as { readonly type?: string; readonly data?: { readonly server?: string } }
           if (fired.type === "mcp.status.changed" && fired.data?.server !== undefined) {
-            const alias = serverToAlias.get(fired.data.server)
+            const alias = serverToAlias().get(fired.data.server)
             if (alias !== undefined) await checkAlias(alias).catch(() => undefined)
-            continue
+          } else {
+            for (const alias of currentAliases()) {
+              if (stopped.signal.aborted) break
+              await checkAlias(alias).catch(() => undefined)
+            }
           }
-          for (const alias of aliases) {
-            if (stopped.signal.aborted) break
-            await checkAlias(alias).catch(() => undefined)
-          }
+          await notifyStatuses().catch(() => undefined)
         }
       } catch {
         // Subscription errors never break plugin lifecycle.
@@ -169,6 +221,28 @@ export async function registerMcpAccounts(
 
   return {
     ...registration,
+    add: async (input) => {
+      const result = await manager.add(input)
+      if (result.ok) await notifyStatuses().catch(() => undefined)
+      return result
+    },
+    remove: async (input) => {
+      const result = await manager.remove(input)
+      if (result.ok) {
+        lastState.delete(result.value.alias)
+        await hooks.onRevoke?.(result.value.alias)
+        await notifyStatuses().catch(() => undefined)
+      }
+      return result
+    },
+    list: () => manager.list(),
+    profiles: (): readonly AccountProfile[] => manager.profiles(),
+    sync: async () => {
+      const synced = await manager.sync()
+      await notifyStatuses().catch(() => undefined)
+      return synced
+    },
+    statuses,
     revoke,
     async dispose() {
       stopped.abort()

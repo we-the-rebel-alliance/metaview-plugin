@@ -124,7 +124,13 @@ test("the seven typed commits are host-asked plans and their raw vendor tools ar
   }
   for (const [name, item] of Object.entries(manifest.methods)) {
     if (name.startsWith("mcp:")) continue
-    if (item.commits === undefined) assert.equal(item.effect, undefined, `${name} has no narrowing`)
+    if (item.commits === undefined && name !== "accounts_add" && name !== "accounts_remove") {
+      assert.equal(item.effect, undefined, `${name} has no narrowing`)
+    }
+    if (name === "accounts_add" || name === "accounts_remove") {
+      assert.equal(item.class, "admin", `${name} is admin`)
+      assert.equal(item.effect, "ask", `${name} asks on every route`)
+    }
   }
 })
 

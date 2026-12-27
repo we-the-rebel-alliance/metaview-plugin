@@ -36,7 +36,8 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
     async run(_input, call) {
       const signals: Record<string, AccountSignal> = {}
       const pending = new Set<string>()
-      for (const account of runtime.accounts) {
+      const accounts = runtime.getAccounts?.() ?? runtime.accounts
+      for (const account of accounts) {
         try {
           const identity = await runtime.provider.identity(account.alias, call)
           signals[account.alias] = { state: "ready", owner: identity.owner }
@@ -54,7 +55,8 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
           }
         }
       }
-      const statuses = accountStatuses(runtime.accounts, signals)
+      const statuses = accountStatuses(accounts, signals)
+      await runtime.onStatuses?.(statuses)
       accountEvents.record(
         statuses.filter((status) => !pending.has(status.alias)),
         {

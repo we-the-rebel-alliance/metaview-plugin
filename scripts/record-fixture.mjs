@@ -8,7 +8,7 @@
 import { mkdirSync, writeFileSync } from "node:fs"
 import { manifest, packageName } from "../src/manifest.ts"
 import { grants } from "../test/support/grants.ts"
-import { recordingBus, run, runtimeFor } from "../test/support/handlers.ts"
+import { recordingBus, run, runtimeFor, runtimeWith } from "../test/support/handlers.ts"
 
 const runtime = runtimeFor()
 const source = manifest.sources.find((item) => item.kind === "events")
@@ -38,6 +38,55 @@ async function refusal(input, chosen = "work") {
 
 const cursorRefusal = await refusal({ source: sourceName, cursor: workPage.cursor }, "personal")
 const sourceRefusal = await refusal({ source: "other" })
+
+// Prove owner-swap refusal: signing in a third owner under the `work` alias refuses the old cursor.
+const previousOwner = workPage.owner.id
+const nextParticipant = "8d1f5c7e-0000-4000-8000-000000000999"
+const nextOwner = `metaview:${nextParticipant}`
+const swappedRuntime = runtimeWith({
+  identities: {
+    work: {
+      organization_id: 1,
+      workspace_name: "Northwind Recruiting (re-authenticated)",
+      user_id: 999,
+      participant_id: nextParticipant,
+      is_admin: false,
+      is_paying_plan: true,
+      data_access: "You can see the conversations you joined.",
+    },
+    personal: {
+      organization_id: 1,
+      workspace_name: "Northwind Recruiting (personal)",
+      user_id: 102,
+      participant_id: "8d1f5c7e-0000-4000-8000-000000000102",
+      is_admin: false,
+      is_paying_plan: false,
+      data_access: "You can see the conversations you joined or that were shared with you.",
+    },
+  },
+})
+const swappedRefusal = await (async () => {
+  try {
+    await run(swappedRuntime, "events_list", { source: sourceName, cursor: workPage.cursor }, "work")
+  } catch (error) {
+    if (error instanceof Error) return error.message
+    throw error
+  }
+  throw new Error("expected an owner-swap CURSOR_INVALID refusal")
+})()
+if (!swappedRefusal.startsWith("CURSOR_INVALID:")) {
+  throw new Error(`expected CURSOR_INVALID on owner swap, got: ${swappedRefusal}`)
+}
+
+// Prove cross-account isolation: work and personal return distinct owners and only their own account's events.
+const workIds = new Set(workPage.events.map((event) => event.external_id))
+const personalIds = new Set(personalPage.events.map((event) => event.external_id))
+const isolated =
+  workPage.owner.id !== personalPage.owner.id &&
+  workPage.events.every((event) => event.account === "work") &&
+  personalPage.events.every((event) => event.account === "personal") &&
+  [...workIds].every((id) => !personalIds.has(id))
+if (!isolated) throw new Error("expected work and personal pages to remain isolated")
 
 const snapshot = await run(runtime, "conversations_list", { source: listName })
 const personalSnapshot = await run(runtime, "conversations_list", { source: listName }, "personal")
@@ -103,6 +152,19 @@ const fixture = {
     required: { method: "events_list", code: "ACCOUNT_REQUIRED" },
     unknown: { method: "events_list", account: "nobodyhere", code: "ACCOUNT_UNKNOWN" },
     cursors: [{ method: "events_list", account: "work", other: "personal", code: "CURSOR_INVALID" }],
+    ownerSwap: {
+      method: "events_list",
+      account: "work",
+      previousOwner,
+      nextOwner,
+      code: "CURSOR_INVALID",
+    },
+    isolation: {
+      method: "events_list",
+      first: "work",
+      second: "personal",
+      isolated,
+    },
   },
   sources: {
     [source.id]: {
@@ -137,7 +199,13 @@ const fixture = {
   },
   actions,
   grants,
-  rpc: { inputs: PLAN_INPUTS },
+  rpc: {
+    inputs: {
+      ...PLAN_INPUTS,
+      accounts_add: { alias: "a0123456789ab" },
+      accounts_remove: { alias: "a0123456789ab" },
+    },
+  },
   events: { emitted: [...new Set(events.map((event) => event.event))], status },
   namespace: manifest.plugin.summary,
 }

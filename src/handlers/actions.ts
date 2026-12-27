@@ -1,11 +1,12 @@
 /**
  * The typed Metaview writes, each previewed and then committed (contract §8).
  *
- * Every pair has the same shape. The preview validates the input, writes nothing and calls Metaview not at all; it
- * answers exactly the values the commit would send, the account, whom it reaches and what changes, its structured
- * cost, and the `planId` the commit takes. The commit reads the stored plan, refuses one whose account or values are
- * not the ones this plugin produced, and either runs the one Metaview MCP tool the pair declares for a free path,
- * answering `{ output, trust }` as §8 does.
+ * Every pair has the same shape. The preview validates the input, writes nothing, and calls only `get_user_context` to
+ * bind the stored plan to a one-way digest of the signed-in owner; it answers exactly the values the commit would send,
+ * the account, whom it reaches and what changes, its structured cost, and the `planId` the commit takes. The commit
+ * reads the stored plan, refuses one whose account, owner or values are not the ones this plugin produced, re-reads
+ * `get_user_context` to confirm the signed-in owner has not changed, and runs the one Metaview MCP tool the pair
+ * declares, answering `{ output, trust }` as §8 does.
  *
  * A paid write (notes, Reports message, sourcing search, or a screen plan change to sections or role context) has no
  * published USD price or credit count, no finite host spending ceiling and no provider-reported measured usage. Its
@@ -30,7 +31,7 @@
  */
 import { createHash } from "node:crypto"
 import { COMMIT_INPUT, type MethodCall, type MethodHandler, PLAN_MAX_BYTES, PLAN_OUTPUT, refusal, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
-import { SOURCE_ID, type Provider } from "../provider/client.ts"
+import { ownerDigest, SOURCE_ID, type Provider } from "../provider/client.ts"
 
 /** The one capability a write may nudge: the conversations feed. */
 const CONVERSATIONS = SOURCE_ID
@@ -124,6 +125,46 @@ function planAnswer(method: string, output: Record<string, unknown>, changes: re
     invalid(`the plan is ${size} bytes of JSON, at or over the contract's ${PLAN_MAX_BYTES}-byte limit`, "Shorten the text the plan carries, then plan the change again.")
   }
   return answer
+}
+
+/** Read the one-way digest of the account's current signed-in Metaview owner. */
+async function ownerDigestOf(parts: ActionParts, call: MethodCall): Promise<string> {
+  const identity = await parts.provider.identity(call.account, call)
+  return ownerDigest(identity.owner.id)
+}
+
+/** Refuse a commit whose stored plan lacks an owner binding or whose alias now resolves to a different owner. */
+async function verifyOwner(parts: ActionParts, call: MethodCall): Promise<void> {
+  const plan = plain(call.plan) ? call.plan : {}
+  const expected = text(plan["ownerDigest"])
+  if (expected === undefined || !/^[0-9a-f]{16}$/.test(expected)) {
+    throw new RegisterError(refusal("PLAN_INVALID", "the stored plan carries no signed-in owner binding", "Plan the change again, then commit the new planId."))
+  }
+  const current = await ownerDigestOf(parts, call)
+  if (current !== expected) {
+    throw new RegisterError(
+      refusal("ACCOUNT_MISMATCH", `the ${call.account} account is signed in as a different Metaview owner than when the plan was previewed`, "Plan the change again under the current account, then commit the new planId."),
+    )
+  }
+}
+
+/** Build a plan answer and bind it privately to the signed-in owner's digest (stripped from public PLAN_OUTPUT). */
+async function planFor(
+  parts: ActionParts,
+  call: MethodCall,
+  method: string,
+  output: Record<string, unknown>,
+  changes: readonly string[],
+  reaches: readonly string[],
+  cost: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const answer = planAnswer(method, output, changes, reaches, cost)
+  const bound = { ...answer, ownerDigest: await ownerDigestOf(parts, call) }
+  const size = Buffer.byteLength(JSON.stringify(bound))
+  if (size >= PLAN_MAX_BYTES) {
+    invalid(`the plan is ${size} bytes of JSON, at or over the contract's ${PLAN_MAX_BYTES}-byte limit`, "Shorten the text the plan carries, then plan the change again.")
+  }
+  return bound
 }
 
 /** The one id a tool answer reports, when it names one. */
@@ -240,7 +281,7 @@ function notesValues(input: Record<string, unknown>, next: string): NotesValues 
 }
 
 /** `plan_notes`: preview new AI notes for one conversation. */
-export function createPlanNotesHandler(): MethodHandler {
+export function createPlanNotesHandler(parts: ActionParts): MethodHandler {
   return {
     description:
       "Preview writing new AI notes for one Metaview conversation, with a template or the one Metaview picks; nothing is written. " +
@@ -249,7 +290,9 @@ export function createPlanNotesHandler(): MethodHandler {
     output: PLAN_OUTPUT,
     async run(input, call) {
       const values = notesValues(input, "Pass conversationId, and template or templateDefinitionId, as the action's schema describes.")
-      return planAnswer(
+      return planFor(
+        parts,
+        call,
         "commit_notes",
         {
           account: call.account,
@@ -283,6 +326,7 @@ export function createCommitNotesHandler(parts: ActionParts): MethodHandler {
     async run(_input, call) {
       const output = storedPlan(call, "commit_notes")
       const values = revalidated(() => notesValues(output, "Plan the notes again, then commit the new planId."))
+      await verifyOwner(parts, call)
       const answer = await parts.provider.tool(
         call.account,
         "generate_notes",
@@ -399,7 +443,7 @@ function snippetValues(input: Record<string, unknown>, next: string): SnippetVal
 }
 
 /** `plan_snippet`: preview one clip of one conversation. */
-export function createPlanSnippetHandler(): MethodHandler {
+export function createPlanSnippetHandler(parts: ActionParts): MethodHandler {
   return {
     description:
       "Preview saving one clip of one Metaview conversation as a snippet, with its title, its note and who can open its share link; nothing is saved. " +
@@ -410,7 +454,9 @@ export function createPlanSnippetHandler(): MethodHandler {
       const values = snippetValues(input, "Pass conversationId, startMs and endMs, as the action's schema describes.")
       const from = (values.startMs / 1000).toFixed(1)
       const to = (values.endMs / 1000).toFixed(1)
-      return planAnswer(
+      return planFor(
+        parts,
+        call,
         "commit_snippet",
         {
           account: call.account,
@@ -449,6 +495,7 @@ export function createCommitSnippetHandler(parts: ActionParts): MethodHandler {
     async run(_input, call) {
       const output = storedPlan(call, "commit_snippet")
       const values = revalidated(() => snippetValues(output, "Plan the snippet again, then commit the new planId."))
+      await verifyOwner(parts, call)
       const answer = await parts.provider.tool(
         call.account,
         "create_snippet",
@@ -559,7 +606,7 @@ function requestIdOf(values: ReportMessageValues): string {
 }
 
 /** `plan_report_message`: preview one message to the Reports agent. */
-export function createPlanReportMessageHandler(): MethodHandler {
+export function createPlanReportMessageHandler(parts: ActionParts): MethodHandler {
   return {
     description:
       "Preview one message to Metaview's Reports agent, which builds or refines saved tables, charts and pages; nothing is sent. " +
@@ -568,7 +615,9 @@ export function createPlanReportMessageHandler(): MethodHandler {
     output: PLAN_OUTPUT,
     async run(input, call) {
       const values = reportMessageValues(input, "Pass message, and chatId to refine an existing chat, as the action's schema describes.")
-      return planAnswer(
+      return planFor(
+        parts,
+        call,
         "commit_report_message",
         {
           account: call.account,
@@ -608,6 +657,7 @@ export function createCommitReportMessageHandler(parts: ActionParts): MethodHand
       if (text(output["requestId"]) !== requestId) {
         throw new RegisterError(refusal("PLAN_INVALID", "the stored plan carries a request key that does not match its message", "Plan the message again, then commit the new planId."))
       }
+      await verifyOwner(parts, call)
       const answer = await parts.provider.tool(
         call.account,
         "send_reports_message",
@@ -717,7 +767,7 @@ function fieldValues(input: Record<string, unknown>, next: string): FieldValues 
 }
 
 /** `plan_ai_field`: preview creating or updating one AI field. */
-export function createPlanAiFieldHandler(): MethodHandler {
+export function createPlanAiFieldHandler(parts: ActionParts): MethodHandler {
   return {
     description:
       "Preview creating one AI field in Metaview, or updating an existing one with fieldId, with the instruction it runs on every conversation and the type of value it answers; nothing changes. " +
@@ -727,7 +777,9 @@ export function createPlanAiFieldHandler(): MethodHandler {
     async run(input, call) {
       const values = fieldValues(input, "Pass name, prompt and valueType (and fieldId to update an existing field), as the action's schema describes.")
       const updating = values.fieldId !== undefined
-      return planAnswer(
+      return planFor(
+        parts,
+        call,
         "commit_ai_field",
         {
           account: call.account,
@@ -774,6 +826,7 @@ export function createCommitAiFieldHandler(parts: ActionParts): MethodHandler {
     async run(_input, call) {
       const output = storedPlan(call, "commit_ai_field")
       const values = revalidated(() => fieldValues(output, "Plan the AI field again, then commit the new planId."))
+      await verifyOwner(parts, call)
       const answer = await parts.provider.tool(
         call.account,
         "create_ai_field",
@@ -893,7 +946,7 @@ function sourcingValues(input: Record<string, unknown>, next: string): SourcingV
 }
 
 /** `plan_sourcing_search`: preview one sourcing message. */
-export function createPlanSourcingHandler(): MethodHandler {
+export function createPlanSourcingHandler(parts: ActionParts): MethodHandler {
   return {
     description:
       "Preview one message to Metaview's sourcing agent: a new search brief, or a refinement of one existing search; nothing is sent. " +
@@ -914,7 +967,9 @@ export function createPlanSourcingHandler(): MethodHandler {
             ]),
         "The sourcing agent runs for minutes and its candidates appear in the workspace the signed-in user can see. It reaches no candidate by itself.",
       ]
-      return planAnswer(
+      return planFor(
+        parts,
+        call,
         "commit_sourcing_search",
         {
           account: call.account,
@@ -946,6 +1001,7 @@ export function createCommitSourcingHandler(parts: ActionParts): MethodHandler {
     async run(_input, call) {
       const output = storedPlan(call, "commit_sourcing_search")
       const values = revalidated(() => sourcingValues(output, "Plan the search again, then commit the new planId."))
+      await verifyOwner(parts, call)
       const answer = await parts.provider.tool(
         call.account,
         "send_sourcing_message",
@@ -1058,7 +1114,7 @@ function jobPostValues(input: Record<string, unknown>, next: string): JobPostVal
 }
 
 /** `plan_job_post_suggestion`: preview accepting or rejecting one suggestion. */
-export function createPlanJobPostSuggestionHandler(): MethodHandler {
+export function createPlanJobPostSuggestionHandler(parts: ActionParts): MethodHandler {
   return {
     description:
       "Preview accepting or rejecting one suggestion on one Metaview job post, against the version it was made on; nothing is resolved. " +
@@ -1067,7 +1123,9 @@ export function createPlanJobPostSuggestionHandler(): MethodHandler {
     output: PLAN_OUTPUT,
     async run(input, call) {
       const values = jobPostValues(input, "Pass jobPostId, commentId, action, baseVersionId, baseVersionOperationsCount and requestId, as the action's schema describes.")
-      return planAnswer(
+      return planFor(
+        parts,
+        call,
         "commit_job_post_suggestion",
         { account: call.account, ...values, resolved: true },
         [
@@ -1098,6 +1156,7 @@ export function createCommitJobPostSuggestionHandler(parts: ActionParts): Method
     async run(_input, call) {
       const output = storedPlan(call, "commit_job_post_suggestion")
       const values = revalidated(() => jobPostValues(output, "Plan the suggestion again, then commit the new planId."))
+      await verifyOwner(parts, call)
       await parts.provider.tool(
         call.account,
         "resolve_job_post_suggestion",
@@ -1293,7 +1352,7 @@ function screenPlanValues(input: Record<string, unknown>, next: string): ScreenP
 }
 
 /** `plan_screen_plan`: preview one screen plan update. */
-export function createPlanScreenPlanHandler(): MethodHandler {
+export function createPlanScreenPlanHandler(parts: ActionParts): MethodHandler {
   return {
     description:
       "Preview replacing the interview plan of one Metaview screen, or its role and company context, against the active version the reader saw; nothing changes. " +
@@ -1311,7 +1370,9 @@ export function createPlanScreenPlanHandler(): MethodHandler {
       if (values.companyContext !== undefined) changes.push(`Replace the company context of screen ${values.screenId} with "${quote(values.companyContext, 200)}".`)
       changes.push("The plan is live at once; candidates already invited see it, and changed questions, rubrics, section goals or titles, or a new role context re-score their undecided completed interviews (company context does not).")
       const paid = values.sections !== undefined || values.roleContext !== undefined
-      return planAnswer(
+      return planFor(
+        parts,
+        call,
         "commit_screen_plan",
         {
           account: call.account,
@@ -1349,6 +1410,7 @@ export function createCommitScreenPlanHandler(parts: ActionParts): MethodHandler
     async run(_input, call) {
       const output = storedPlan(call, "commit_screen_plan")
       const values = revalidated(() => screenPlanValues(output, "Plan the update again, then commit the new planId."))
+      await verifyOwner(parts, call)
       await parts.provider.tool(
         call.account,
         "update_screen_plan",

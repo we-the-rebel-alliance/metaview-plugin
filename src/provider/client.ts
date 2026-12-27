@@ -172,24 +172,29 @@ function refuse(code: string, what: string, next: string): never {
   throw new SourceError({ code, what, next })
 }
 
-function signInNext(alias: string): string {
-  const server = accountName("metaview", alias)
+/** One-way 16-hex SHA-256 digest of a provider owner id, kept in cursors and plans without exposing the raw id. */
+export function ownerDigest(ownerId: string): string {
+  return createHash("sha256").update(ownerId).digest("hex").slice(0, 16)
+}
+
+function signInNext(plugin: string, alias: string): string {
+  const server = accountName(plugin, alias)
   return `Open /mcps, choose ${server} and sign in, or run: opencode mcp auth ${server}`
 }
 
 /** Why a tool is missing: its server's state, as a contract refusal. */
-async function missingTool(host: ProviderHost, alias: string, tool: string): Promise<SourceError> {
-  const server = accountName("metaview", alias)
+async function missingTool(host: ProviderHost, plugin: string, alias: string, tool: string): Promise<SourceError> {
+  const server = accountName(plugin, alias)
   let state: string | undefined
   let reason: string | undefined
   try {
     const entry = (await host.mcp.list()).data.find((candidate) => candidate.name === server)
-    state = entry?.status.status
-    if (entry?.status.status === "failed" || entry?.status.status === "needs_auth") reason = entry.status.error
+    state = entry?.status?.status
+    if (entry?.status?.status === "failed" || entry?.status?.status === "needs_auth") reason = entry.status.error
   } catch {
     // An unreadable server list is unknown: the refusal below names the missing tool, not a guessed state.
   }
-  if (state === "needs_auth") return new SourceError({ code: "NEEDS_SIGN_IN", what: `The ${server} server needs a sign-in`, next: signInNext(alias) })
+  if (state === "needs_auth") return new SourceError({ code: "NEEDS_SIGN_IN", what: `The ${server} server needs a sign-in`, next: signInNext(plugin, alias) })
   if (state === "pending") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is still connecting`, next: "Ask again in a few seconds." })
   if (state === "disabled") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is disabled`, next: `Enable ${server} in /mcps, then try again.` })
   const detail = reason === undefined ? "" : `: ${reasonOf(reason)}`
@@ -209,8 +214,19 @@ function permissionDenied(error: unknown): boolean {
   return typeof inner === "object" && inner !== null && typeof (inner as { readonly _tag?: unknown })._tag === "string" && PERMISSION_DENIAL_TAGS.has((inner as { readonly _tag: string })._tag)
 }
 
+/** Valid non-negative `retryAfterSec` carried on an upstream failure, if any. */
+function retryAfterSecOf(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null) return undefined
+  const record = error as Record<string, unknown>
+  const data = typeof record["data"] === "object" && record["data"] !== null ? (record["data"] as Record<string, unknown>) : undefined
+  for (const candidate of [record["retryAfterSec"], data?.["retryAfterSec"]]) {
+    if (typeof candidate === "number" && Number.isFinite(candidate) && candidate >= 0) return candidate === 0 ? 0 : candidate
+  }
+  return undefined
+}
+
 /** The contract refusal for a tool failure. */
-function toolFailure(error: unknown, alias: string, tool: string): SourceError {
+function toolFailure(error: unknown, plugin: string, alias: string, tool: string): SourceError {
   const message = reasonOf(error)
   if (permissionDenied(error)) {
     return new SourceError({
@@ -220,21 +236,27 @@ function toolFailure(error: unknown, alias: string, tool: string): SourceError {
     })
   }
   if (/needs? (?:a )?sign.?in|not authenticated|unauthori[sz]ed|\b401\b/i.test(message)) {
-    return new SourceError({ code: "NEEDS_SIGN_IN", what: `Metaview's ${tool} could not sign in`, next: signInNext(alias) })
+    return new SourceError({ code: "NEEDS_SIGN_IN", what: `Metaview's ${tool} could not sign in`, next: signInNext(plugin, alias) })
   }
   if (/rate.?limit|too many requests|\b429\b/i.test(message)) {
-    return new SourceError({ code: "RATE_LIMITED", what: `Metaview's ${tool} asked to slow down`, next: "Wait a minute, then try again." })
+    const retryAfterSec = retryAfterSecOf(error)
+    return new SourceError({
+      code: "RATE_LIMITED",
+      what: `Metaview's ${tool} asked to slow down`,
+      next: "Wait a minute, then try again.",
+      ...(retryAfterSec === undefined ? {} : { retryAfterSec }),
+    })
   }
   return new SourceError({ code: "UNAVAILABLE", what: `Metaview's ${tool} failed: ${message}`, next: "Try again; if it keeps failing, check the plugin's status." })
 }
 
 /** Run one Metaview tool as the caller, through OpenCode's own executor. */
-async function runTool(host: ProviderHost, alias: string, tool: string, input: Row, call: ProviderCall, mcpAllowance?: McpActionAllowance): Promise<unknown> {
+async function runTool(host: ProviderHost, plugin: string, alias: string, tool: string, input: Row, call: ProviderCall, mcpAllowance?: McpActionAllowance): Promise<unknown> {
   call.signal.throwIfAborted()
-  const server = accountName("metaview", alias)
+  const server = accountName(plugin, alias)
   const id = `${server}_${tool}`
   const found = (await host.tool.list()).find((entry) => entry.id === id)
-  if (found === undefined) throw await missingTool(host, alias, tool)
+  if (found === undefined) throw await missingTool(host, plugin, alias, tool)
   const innerId = `call_${randomUUID()}`
   const release = mcpAllowance?.dispatch(innerId, toolAction(server, tool))
   try {
@@ -252,7 +274,7 @@ async function runTool(host: ProviderHost, alias: string, tool: string, input: R
     return resultData(result)
   } catch (error) {
     if (call.signal.aborted) throw error
-    throw toolFailure(error, alias, tool)
+    throw toolFailure(error, plugin, alias, tool)
   } finally {
     release?.()
   }
@@ -317,15 +339,15 @@ function personName(entry: Row): string | undefined {
  * numeric user id or an organization id. The provider's conversation contacts use the same participant subject, so
  * one person has one id across the owner and every actor.
  */
-function ownerOf(data: unknown, alias: string): Owner {
-  if (!plain(data)) refuse("UNAVAILABLE", "Metaview did not answer get_user_context with an object", signInNext(alias))
+function ownerOf(data: unknown, plugin: string, alias: string): Owner {
+  if (!plain(data)) refuse("UNAVAILABLE", "Metaview did not answer get_user_context with an object", signInNext(plugin, alias))
   const participant = subjectOf(data["participant_id"])
   if (participant === undefined || contactLike(participant)) {
-    refuse("UNAVAILABLE", "Metaview did not name the signed-in participant", signInNext(alias))
+    refuse("UNAVAILABLE", "Metaview did not name the signed-in participant", signInNext(plugin, alias))
   }
   const label = text(data["workspace_name"])
   if (label === undefined || label.length > 200 || hasControl(label) || contactLabel(label)) {
-    refuse("UNAVAILABLE", "Metaview did not name the signed-in workspace", signInNext(alias))
+    refuse("UNAVAILABLE", "Metaview did not name the signed-in workspace", signInNext(plugin, alias))
   }
   return { id: `${IDENTITY}:${participant}`, label }
 }
@@ -515,10 +537,10 @@ function conversationsOf(answer: unknown): Row[] {
  * The conversations a snapshot lists, or a refusal when Metaview answered no conversation list at all. An empty list
  * is an answer, as a snapshot of nothing; an answer this plugin cannot read is not.
  */
-function conversationRows(answer: unknown, alias: string): Row[] {
+function conversationRows(answer: unknown, plugin: string, alias: string): Row[] {
   const named = plain(answer) ? (Array.isArray(answer["conversations"]) ? answer["conversations"] : plain(answer["data"]) ? (answer["data"] as Row)["conversations"] : undefined) : undefined
   if (!Array.isArray(named)) {
-    refuse("UNAVAILABLE", "Metaview did not answer search_conversations with a conversation list", `Check the ${accountName("metaview", alias)} server in /mcps, then try again.`)
+    refuse("UNAVAILABLE", "Metaview did not answer search_conversations with a conversation list", `Check the ${accountName(plugin, alias)} server in /mcps, then try again.`)
   }
   return named.filter(plain)
 }
@@ -578,6 +600,7 @@ function afterPosition(position: Position, after: Position): boolean {
  */
 async function scan(
   host: ProviderHost,
+  plugin: string,
   alias: string,
   report: string | undefined,
   after: Position | undefined,
@@ -597,6 +620,7 @@ async function scan(
   for (let page = 0; page < MAX_PAGES; page++) {
     const answer = await runTool(
       host,
+      plugin,
       alias,
       SEARCH_TOOL,
       {
@@ -656,6 +680,7 @@ function ordered(found: readonly Found[]): Found[] {
  */
 async function resolveAnchor(
   host: ProviderHost,
+  plugin: string,
   alias: string,
   reports: readonly string[],
   time: number,
@@ -666,7 +691,7 @@ async function resolveAnchor(
 ): Promise<string | undefined> {
   const found: Found[] = []
   for (const report of reports.length === 0 ? [undefined] : reports) {
-    const scanned = await scan(host, alias, report, { time, id: "" }, undefined, now, 1, call, mcpAllowance)
+    const scanned = await scan(host, plugin, alias, report, { time, id: "" }, undefined, now, 1, call, mcpAllowance)
     for (const entry of scanned.found) if (entry.position.time === time) found.push(entry)
   }
   return ordered(found).find((entry) => createHash("sha256").update(entry.position.id).digest("hex") === digest)?.position.id
@@ -727,8 +752,8 @@ export function createProvider(
 ): Provider {
   return {
     async identity(account, call) {
-      const data = await runTool(host, account, CONTEXT_TOOL, { rationale: RATIONALE }, call, options.mcpAllowance)
-      return { owner: ownerOf(data, account) }
+      const data = await runTool(host, options.plugin, account, CONTEXT_TOOL, { rationale: RATIONALE }, call, options.mcpAllowance)
+      return { owner: ownerOf(data, options.plugin, account) }
     },
 
     async probe(account, call, source = SOURCE) {
@@ -740,6 +765,7 @@ export function createProvider(
       await this.identity(account, call)
       const answer = await runTool(
         host,
+        options.plugin,
         account,
         SEARCH_TOOL,
         {
@@ -754,7 +780,7 @@ export function createProvider(
         call,
         options.mcpAllowance,
       )
-      const rows = conversationRows(answer, account)
+      const rows = conversationRows(answer, options.plugin, account)
       const listed: ConversationTable["rows"][number][] = []
       for (const row of rows) {
         const line = tableRow(row)
@@ -776,11 +802,14 @@ export function createProvider(
     },
 
     async tool(account, tool, input, call) {
-      return runTool(host, account, tool, input, call, options.mcpAllowance)
+      return runTool(host, options.plugin, account, tool, input, call, options.mcpAllowance)
     },
 
     async page({ account, request, now, call }) {
       const binding = { plugin: options.plugin, source: SOURCE, account, ...(request.scope === undefined ? {} : { scope: request.scope }) }
+      // Resolve the signed-in owner before decoding any cursor so a re-authenticated account swap refuses the old cursor.
+      const identity = await this.identity(account, call)
+      const ownerTag = ownerDigest(identity.owner.id)
       let coordinate: AfterCoordinate | undefined
       if (request.cursor !== undefined) {
         const decoded = decodeBoundCursor(binding, request.cursor)
@@ -790,6 +819,9 @@ export function createProvider(
             decoded.reason === "foreign" ? "the cursor belongs to another plugin, source, account or scope" : "the cursor is not one this plugin issued",
             "Read again without the cursor to start a fresh window.",
           )
+        }
+        if (decoded.state["owner"] !== ownerTag) {
+          refuse("CURSOR_INVALID", "the cursor belongs to another signed-in owner for this account", "Read again without the cursor to start a fresh window.")
         }
         const held = decoded.state["after"]
         const timeText = plain(held) ? held["time"] : undefined
@@ -805,12 +837,11 @@ export function createProvider(
       }
       const since = request.cursor === undefined ? startTime(request, now) : undefined
       const reports = reportIds(request.scope)
-      const identity = await this.identity(account, call)
       const wanted = request.limit
       let after: Position | undefined
       if (coordinate !== undefined) {
         if ("digest" in coordinate) {
-          const anchor = await resolveAnchor(host, account, reports, coordinate.time, coordinate.digest, now, call, options.mcpAllowance)
+          const anchor = await resolveAnchor(host, options.plugin, account, reports, coordinate.time, coordinate.digest, now, call, options.mcpAllowance)
           if (anchor === undefined) {
             // A deleted or scan-capped anchor cannot be ordered at its start; refuse rather than skip its time peers.
             refuse(
@@ -828,7 +859,7 @@ export function createProvider(
       let more = false
       // Every report is scanned before the merge: an earlier event in a later report must not be lost.
       for (const report of reports.length === 0 ? [undefined] : reports) {
-        const scanned = await scan(host, account, report, after, since, now, wanted, call, options.mcpAllowance)
+        const scanned = await scan(host, options.plugin, account, report, after, since, now, wanted, call, options.mcpAllowance)
         scans.push(...scanned.found)
         more = more || scanned.more
       }
@@ -868,7 +899,7 @@ export function createProvider(
             ? { time: new Date(time).toISOString(), digest: createHash("sha256").update(id).digest("hex") }
             : { time: new Date(time).toISOString(), id }
       }
-      const cursor = encodeBoundCursor(binding, { after: afterState })
+      const cursor = encodeBoundCursor(binding, { after: afterState, owner: ownerTag })
       return eventsListResult({ source: SOURCE, account, owner: identity.owner }, screened.events, cursor, more || fit < events.length || chosen.length > wanted, {
         ...(request.scope === undefined ? {} : { scope: request.scope }),
         ...(screened.refused.length === 0 ? {} : { refused: screened.refused }),

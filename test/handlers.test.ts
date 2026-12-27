@@ -4,7 +4,7 @@ import { SourceError } from "@we-the-rebel-alliance/plugin-contract/events"
 import { findSource } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { inlineOutputSchema } from "@we-the-rebel-alliance/plugin-contract/outputs"
 import { acceptAnswer } from "@we-the-rebel-alliance/plugin-contract/read"
-import { ACCOUNTS_SCHEMA } from "../src/handlers/accounts.ts"
+import { ACCOUNTS_ADD_OUTPUT_SCHEMA, ACCOUNTS_REMOVE_OUTPUT_SCHEMA, ACCOUNTS_SCHEMA } from "../src/handlers/accounts.ts"
 import { manifest } from "../src/manifest.ts"
 import { run, runtimeFor, runtimeWith } from "./support/handlers.ts"
 
@@ -20,7 +20,7 @@ function codeOf(action: () => Promise<unknown>): Promise<string | undefined> {
 test("status names the plugin, its host, both accounts and no next step", async () => {
   const answer = (await run(runtime, "status", {})) as Record<string, unknown>
   assert.equal(answer["name"], "metaview")
-  assert.equal(answer["version"], "0.0.0-beta.4")
+  assert.equal(answer["version"], "0.0.0-beta.5")
   assert.equal(answer["state"], "ready")
   assert.equal(answer["nextStep"], null)
   assert.deepEqual(answer["host"], {
@@ -148,4 +148,80 @@ test("accounts_list returns every configured alias with active state without mut
 
 test("accounts_list refuses extra input fields", async () => {
   assert.equal(await codeOf(() => run(runtime, "accounts_list", { extra: "work" })), "INPUT_INVALID")
+})
+
+test("accounts_add and accounts_remove return strict unwrapped JSON and throw SourceError on failure", async () => {
+  const addOut = inlineOutputSchema(ACCOUNTS_ADD_OUTPUT_SCHEMA)
+  const removeOut = inlineOutputSchema(ACCOUNTS_REMOVE_OUTPUT_SCHEMA)
+  assert.equal(addOut.problem, undefined)
+  assert.equal(removeOut.problem, undefined)
+
+  const dynamicRuntime = runtimeFor(undefined, undefined, {
+    accountsManager: {
+      add: async (input) => ({
+        ok: true,
+        value: {
+          alias: input?.alias ?? "a0123456789ab",
+          name: `metaview-${input?.alias ?? "a0123456789ab"}`,
+          addedAt: "2026-12-27T21:00:00.000Z",
+          label: input?.label,
+          ownerId: input?.ownerId,
+          problems: [],
+        },
+      }),
+      remove: async (input) =>
+        input.alias === "work"
+          ? { ok: false, code: "ACCOUNT_STATIC", what: "static account", next: "Remove from options.accounts." }
+          : input.alias === "missing"
+            ? { ok: false, code: "ACCOUNT_UNKNOWN", what: "unknown account", next: "Call accounts_list first." }
+            : { ok: true, value: { alias: input.alias, name: `metaview-${input.alias}`, removed: true, problems: [] } },
+      list: async () => [],
+    },
+  })
+
+  const added = (await run(dynamicRuntime, "accounts_add", { label: "Extra Workspace" })) as Record<string, unknown>
+  assert.equal(addOut.check?.(added).ok, true)
+  assert.deepEqual(added, {
+    alias: "a0123456789ab",
+    name: "metaview-a0123456789ab",
+    addedAt: "2026-12-27T21:00:00.000Z",
+    label: "Extra Workspace",
+    problems: [],
+  })
+  assert.equal(Object.hasOwn(added, "ownerId"), false)
+
+  const addedMinimal = (await run(dynamicRuntime, "accounts_add", {})) as Record<string, unknown>
+  assert.equal(addOut.check?.(addedMinimal).ok, true)
+  assert.equal(Object.hasOwn(addedMinimal, "label"), false)
+  assert.equal(Object.hasOwn(addedMinimal, "ownerId"), false)
+
+  assert.equal(await codeOf(() => run(dynamicRuntime, "accounts_remove", { alias: "work" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(dynamicRuntime, "accounts_remove", { alias: "missing" })), "ACCOUNT_UNKNOWN")
+
+  const removedDynamic = (await run(dynamicRuntime, "accounts_remove", { alias: "a0123456789ab" })) as Record<string, unknown>
+  assert.equal(removeOut.check?.(removedDynamic).ok, true)
+  assert.deepEqual(removedDynamic, {
+    alias: "a0123456789ab",
+    name: "metaview-a0123456789ab",
+    removed: true,
+    problems: [],
+  })
+
+  assert.equal(await codeOf(() => run(runtime, "accounts_add", {})), "UNAVAILABLE")
+  assert.equal(await codeOf(() => run(runtime, "accounts_remove", { alias: "a0123456789ab" })), "UNAVAILABLE")
+})
+
+test("events_list refuses a cursor after a different owner signs in under the same alias", async () => {
+  const first = (await run(runtime, "events_list", { source: "conversations", since: "2026-11-01T00:00:00.000Z" }, "work")) as { cursor: string }
+  const swapped = runtimeWith({
+    identities: {
+      work: {
+        organization_id: 1,
+        workspace_name: "Northwind Recruiting (swapped)",
+        user_id: 999,
+        participant_id: "8d1f5c7e-0000-4000-8000-000000000999",
+      },
+    },
+  })
+  assert.equal(await codeOf(() => run(swapped, "events_list", { cursor: first.cursor }, "work")), "CURSOR_INVALID")
 })
