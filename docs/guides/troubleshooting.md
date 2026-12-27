@@ -2,7 +2,7 @@
 
 | Symptom | Next step |
 |---|---|
-| `NEEDS_SIGN_IN` | Run `/connect` and choose the account's server, `metaview` or `metaview-<alias>`, then try again. |
+| `NEEDS_SIGN_IN` | Open `/mcps`, choose `metaview` or `metaview-<alias>` and sign in, or run `opencode mcp auth <server>`, then try again. |
 | `ACCOUNT_REQUIRED` | Pass `account: "<alias>"`; the error lists the aliases. |
 | `ACCOUNT_UNKNOWN` | Use an alias from `status.accounts`, or add it under `accounts` in `opencode.json`. |
 | `CURSOR_INVALID` | Read again without the cursor, or pass the cursor with the account and `reports` scope that issued it; a digest cursor whose boundary row is gone or cannot be resolved is also refused. |

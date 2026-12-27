@@ -35,25 +35,39 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
     output: STATUS_SCHEMA,
     async run(_input, call) {
       const signals: Record<string, AccountSignal> = {}
+      const pending = new Set<string>()
       for (const account of runtime.accounts) {
         try {
           const identity = await runtime.provider.identity(account.alias, call)
           signals[account.alias] = { state: "ready", owner: identity.owner }
         } catch (error) {
-          signals[account.alias] = codeOf(error) === "NEEDS_SIGN_IN" ? { state: "needs_sign_in" } : { state: "error", reason: reasonOf(error) }
+          if (codeOf(error) === "NEEDS_SIGN_IN") {
+            signals[account.alias] = { state: "needs_sign_in" }
+          } else {
+            const raw = error instanceof Error ? error.message : String(error)
+            if (/is still connecting/i.test(raw)) {
+              pending.add(account.alias)
+              signals[account.alias] = { state: "error", reason: "the server is still connecting" }
+            } else {
+              signals[account.alias] = { state: "error", reason: reasonOf(error) }
+            }
+          }
         }
       }
       const statuses = accountStatuses(runtime.accounts, signals)
-      accountEvents.record(statuses, {
-        traceparent: call.traceparent,
-        ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
-      })
+      accountEvents.record(
+        statuses.filter((status) => !pending.has(status.alias)),
+        {
+          traceparent: call.traceparent,
+          ...(call.tracestate === undefined ? {} : { tracestate: call.tracestate }),
+        },
+      )
       return statusAnswer({
         manifest,
         version: runtime.version,
         hostVersion: runtime.hostVersion,
         accounts: statuses,
-        problems: [...runtime.problems],
+        problems: [...runtime.problems, ...[...pending].map((alias) => `${alias}: the server is still connecting. Ask again in a few seconds.`)],
         unguardedAgents: await call.unguardedAgents(),
       })
     },

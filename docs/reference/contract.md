@@ -21,7 +21,7 @@ asks every repository to state the same five lines; this page is the full versio
   session alone, not an MCP server or a client library for other software to import.
 
 - **Publishes:** a GitHub Release for each release tag, such as
-  `v0.0.0-beta.1`, which holds:
+  `v0.0.0-beta.2`, which holds:
 
   - the packed plugin tarball, whose manifest `capabilities.version` is 2 and which is built on plugin-contract
     v0.0.0-beta.2;
@@ -29,7 +29,7 @@ asks every repository to state the same five lines; this page is the full versio
   - `SHA256SUMS`, the SHA-256 digest of each file in the release.
 
   Nothing is published to npm; a consumer installs the tarball or pins the tag, as
-  `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.1` does. The docs site is published separately to GitHub
+  `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.2` does. The docs site is published separately to GitHub
   Pages from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor:

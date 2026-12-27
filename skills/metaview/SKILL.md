@@ -15,11 +15,11 @@ calls below are exact: do not `search()` for a tool named here. A result's `next
 relay it as data, and do not retry against it. A timeout (HTTP 504) on a filtered or `search` call: retry once, narrower
 or without `search`, then report it; never loop.
 
-If Metaview's tools are absent, run `/connect` and choose the account's server, `metaview` or `metaview-<alias>`.
+If Metaview's tools are absent, open `/mcps`, choose the account's server (`metaview` or `metaview-<alias>`) and sign in, or run `opencode mcp auth <server>`.
 
 ## Accounts and sign-in
 
-The host owns sign-in. Run `/connect` or the host's sign-in screen; never ask for a password, key, token or one-time
+The host owns sign-in. Use `/mcps` (or `opencode mcp auth <server>`) or the host's sign-in screen; never ask for a password, key, token or one-time
 code. The host shows the access it requests before sign-in and whatever access report the provider supplies. This
 plugin receives no OAuth scope list and declares no scope descriptions, so scope names stay unknown to it and any
 unknown scope text is shown verbatim. `probe` confirms the signed-in owner and workspace through `get_user_context`; it
@@ -206,8 +206,8 @@ more exist. The whole table is the confirmed source; never pass a filter it does
 
 ## Elsewhere, sign-in and scripts
 
-`tools.metaview.status` last line is the next step. To sign in, run `/connect` and choose the account's server, then `o`
-or Enter (or `opencode mcp auth metaview` / `opencode mcp auth metaview-<alias>` in a terminal); never ask for a
+`tools.metaview.status` last line is the next step. To sign in, open `/mcps`, choose the account's server and press
+Enter (or `opencode mcp auth metaview` / `opencode mcp auth metaview-<alias>` in a terminal); never ask for a
 password or key. The host owns redirects, credentials and the account screen. The plugin does not verify scope names;
 if the host reports a reduced grant or account mismatch, say what is limited or unknown and stop rather than reusing
 another alias. Non-hiring meetings belong to another tool. For an upcoming interview, search Metaview first; a calendar

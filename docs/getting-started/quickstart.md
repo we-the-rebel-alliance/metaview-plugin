@@ -1,6 +1,6 @@
 # Quick start
 
-After [installation](installation.md) and the `/connect` sign-in, ask OpenCode for something only Metaview knows:
+After [installation](installation.md) and signing in through `/mcps`, ask OpenCode for something only Metaview knows:
 
 ```text
 What did my last three candidates say about the system design round?

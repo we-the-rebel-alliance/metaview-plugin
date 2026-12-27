@@ -80,7 +80,7 @@ before a person confirms it.
   and MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
   experience, which Metaview holds. This repository is Metaview's tools and three metadata reads for an OpenCode
   session alone, not an MCP server or a client library for other software to import.
-- **Publishes:** `v0.0.0-beta.1` is a beta release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
+- **Publishes:** `v0.0.0-beta.2` is a beta release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
   (manifest `capabilities.version` 2, on plugin-contract v0.0.0-beta.2), its conformance report and `SHA256SUMS`;
   nothing is published to npm.
 - **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.0.0-beta.2, pinned in `package.json` to
@@ -151,9 +151,10 @@ names stay unknown rather than claimed verified.
   resumes strictly after that pair, so two conversations that share a start are never skipped at a page boundary. A
   digest cursor whose boundary row cannot be resolved is refused with `CURSOR_INVALID` rather than skipping peers at
   that start.
-- **One account per alias.** `metaview` for the default, `metaview-<alias>` for the others, each signed in with
-  the host-owned `/connect` flow; the host shows requested access and any access report, while the plugin's `probe`
-  confirms only the account identity and reports no OAuth scopes.
+- **One account per alias.** `metaview` for the default, `metaview-<alias>` for the others, each signed in through
+  `/mcps` (or `opencode mcp auth <server>`); the host shows requested access and any access report, while the plugin's `probe`
+  confirms only the account identity and reports no OAuth scopes. In an app that has no `/mcps`, open its list of MCP
+  servers in the settings and sign in there.
 - **One ceiling for everything.** `all`, `ask-changes` or `read-only` covers the plugin's reads and its typed writes,
   and generated rules carry the same ceiling to Metaview's tools; strict-class raw calls and the credit-spending raw
   tools ask every time through the per-call classifier; for the seven action-backed tools, the vendor's own tool asks
@@ -171,10 +172,10 @@ The beta targets OpenCode 2.6.7 with no binary yet listed as tested; other relea
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.1
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.2
 opencode reload
 
-# open OpenCode, run /connect and choose metaview, then ask:
+# open OpenCode, run /mcps and choose metaview (or: opencode mcp auth metaview), then ask:
 # "What did my last three candidates say about the system design round?"
 opencode
 ```
@@ -378,7 +379,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.1`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.2`; a later release pins its own tag.
 
 ## Licence
 

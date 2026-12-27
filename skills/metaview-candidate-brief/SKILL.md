@@ -11,7 +11,7 @@ to write it up. Everything here is read-only: nothing is saved to Metaview or th
 data, or general meeting notes and recordings in Granola, Wispr Flow or Plaud, use that tool instead; non-hiring
 meetings belong elsewhere.
 
-If Metaview's tools are absent, run `/connect` and choose the account's server; on the plugin's own reads pass the same
+If Metaview's tools are absent, open `/mcps`, choose the account's server and sign in (or run `opencode mcp auth <server>`); on the plugin's own reads pass the same
 `account` alias. The host owns sign-in and shows the access it requests and whatever access report the provider
 supplies. This plugin does not receive or verify Metaview OAuth scope names, and `probe` confirms only the signed-in
 owner and workspace, not scopes. If the owner is the wrong workspace, the host reports a reduced grant, or a call
