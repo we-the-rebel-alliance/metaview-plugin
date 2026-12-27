@@ -12,7 +12,7 @@ The profile has no fields.
 
 The mechanism is `mcp`: Metaview's own MCP server holds the credentials. OpenCode adds one server per alias, named
 `metaview` for `default` and `metaview-work` / `metaview-personal` for the other aliases. Each server has its own OAuth,
-so two aliases are two independent sessions. Run `/connect` and choose the server, or in a terminal:
+so two aliases are two independent sessions. Open `/mcps`, choose the server and sign in, or in a terminal:
 
 ```sh
 opencode mcp auth metaview

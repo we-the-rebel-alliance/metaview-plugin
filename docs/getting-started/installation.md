@@ -16,15 +16,15 @@ In Metaview you also need:
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.1
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.2
 opencode reload
 ```
 
-`v0.0.0-beta.1` is a beta release for OpenCode 2.6.7.
+`v0.0.0-beta.2` is a beta release for OpenCode 2.6.7.
 
 ## Sign in
 
-Open OpenCode and run `/connect`, then choose **metaview** for the default account. One account needs no options at all.
+Open OpenCode and run `/mcps`, choose **metaview** and sign in for the default account. One account needs no options at all.
 In a terminal, the same sign-in is:
 
 ```sh
@@ -49,7 +49,7 @@ One alias per Metaview workspace, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.1",
+      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.0-beta.2",
       "options": {
         "accounts": {
           "work": {},
@@ -73,8 +73,8 @@ Ask OpenCode for the plugin's status, or call it in Code Mode:
 await tools.metaview.status()
 ```
 
-Every account's state is one line: `ready`, `needs_sign_in` or `error`. An account that needs a new sign-in names the
-server to choose in `/connect`.
+Every account's state is one line: `ready`, `needs_sign_in` or `error`. For an account that reads
+`needs_sign_in`, open `/mcps` and choose its server, `metaview` or `metaview-<alias>`.
 
 ## Next
 

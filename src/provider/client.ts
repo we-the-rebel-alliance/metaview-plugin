@@ -13,7 +13,7 @@
 import { createHash, randomUUID } from "node:crypto"
 import type { Plugin } from "@opencode/plugin"
 import { toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
-import { accountLabel, accountName, redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountName, redactReason } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { decodeBoundCursor, encodeBoundCursor } from "@we-the-rebel-alliance/plugin-contract/cursor"
 import {
   eventsListResult,
@@ -173,7 +173,8 @@ function refuse(code: string, what: string, next: string): never {
 }
 
 function signInNext(alias: string): string {
-  return `Run /connect and choose ${accountLabel("Metaview", alias)} to sign in, then try again.`
+  const server = accountName("metaview", alias)
+  return `Open /mcps, choose ${server} and sign in, or run: opencode mcp auth ${server}`
 }
 
 /** Why a tool is missing: its server's state, as a contract refusal. */
@@ -189,8 +190,8 @@ async function missingTool(host: ProviderHost, alias: string, tool: string): Pro
     // An unreadable server list is unknown: the refusal below names the missing tool, not a guessed state.
   }
   if (state === "needs_auth") return new SourceError({ code: "NEEDS_SIGN_IN", what: `The ${server} server needs a sign-in`, next: signInNext(alias) })
-  if (state === "pending") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is still connecting`, next: "Try again in a few seconds." })
-  if (state === "disabled") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is disabled`, next: `Enable ${accountLabel("Metaview", alias)} in /mcps, then try again.` })
+  if (state === "pending") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is still connecting`, next: "Ask again in a few seconds." })
+  if (state === "disabled") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is disabled`, next: `Enable ${server} in /mcps, then try again.` })
   const detail = reason === undefined ? "" : `: ${reasonOf(reason)}`
   return new SourceError({ code: "UNAVAILABLE", what: `Metaview's ${tool} is not available on the ${server} server${detail}`, next: `Check the ${server} server in /mcps, then try again.` })
 }

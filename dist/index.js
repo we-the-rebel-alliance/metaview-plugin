@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/metaview-plugin 0.0.0-beta.1. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/metaview-plugin 0.0.0-beta.2. Built by scripts/build.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -28483,7 +28483,8 @@ function refuse3(code, what, next) {
   throw new SourceError({ code, what, next });
 }
 function signInNext(alias) {
-  return `Run /connect and choose ${accountLabel("Metaview", alias)} to sign in, then try again.`;
+  const server = accountName("metaview", alias);
+  return `Open /mcps, choose ${server} and sign in, or run: opencode mcp auth ${server}`;
 }
 async function missingTool(host2, alias, tool) {
   const server = accountName("metaview", alias);
@@ -28496,8 +28497,8 @@ async function missingTool(host2, alias, tool) {
   } catch {
   }
   if (state === "needs_auth") return new SourceError({ code: "NEEDS_SIGN_IN", what: `The ${server} server needs a sign-in`, next: signInNext(alias) });
-  if (state === "pending") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is still connecting`, next: "Try again in a few seconds." });
-  if (state === "disabled") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is disabled`, next: `Enable ${accountLabel("Metaview", alias)} in /mcps, then try again.` });
+  if (state === "pending") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is still connecting`, next: "Ask again in a few seconds." });
+  if (state === "disabled") return new SourceError({ code: "UNAVAILABLE", what: `The ${server} server is disabled`, next: `Enable ${server} in /mcps, then try again.` });
   const detail2 = reason === void 0 ? "" : `: ${reasonOf3(reason)}`;
   return new SourceError({ code: "UNAVAILABLE", what: `Metaview's ${tool} is not available on the ${server} server${detail2}`, next: `Check the ${server} server in /mcps, then try again.` });
 }
@@ -30444,25 +30445,39 @@ function statusHandler(runtime) {
     output: STATUS_SCHEMA,
     async run(_input, call) {
       const signals = {};
+      const pending = /* @__PURE__ */ new Set();
       for (const account of runtime.accounts) {
         try {
           const identity = await runtime.provider.identity(account.alias, call);
           signals[account.alias] = { state: "ready", owner: identity.owner };
         } catch (error2) {
-          signals[account.alias] = codeOf(error2) === "NEEDS_SIGN_IN" ? { state: "needs_sign_in" } : { state: "error", reason: reasonOf4(error2) };
+          if (codeOf(error2) === "NEEDS_SIGN_IN") {
+            signals[account.alias] = { state: "needs_sign_in" };
+          } else {
+            const raw = error2 instanceof Error ? error2.message : String(error2);
+            if (/is still connecting/i.test(raw)) {
+              pending.add(account.alias);
+              signals[account.alias] = { state: "error", reason: "the server is still connecting" };
+            } else {
+              signals[account.alias] = { state: "error", reason: reasonOf4(error2) };
+            }
+          }
         }
       }
       const statuses = accountStatuses(runtime.accounts, signals);
-      accountEvents.record(statuses, {
-        traceparent: call.traceparent,
-        ...call.tracestate === void 0 ? {} : { tracestate: call.tracestate }
-      });
+      accountEvents.record(
+        statuses.filter((status) => !pending.has(status.alias)),
+        {
+          traceparent: call.traceparent,
+          ...call.tracestate === void 0 ? {} : { tracestate: call.tracestate }
+        }
+      );
       return statusAnswer({
         manifest,
         version: runtime.version,
         hostVersion: runtime.hostVersion,
         accounts: statuses,
-        problems: [...runtime.problems],
+        problems: [...runtime.problems, ...[...pending].map((alias) => `${alias}: the server is still connecting. Ask again in a few seconds.`)],
         unguardedAgents: await call.unguardedAgents()
       });
     }
