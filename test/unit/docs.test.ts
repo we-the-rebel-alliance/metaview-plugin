@@ -31,13 +31,13 @@ function installSpecs(text: string): (string | undefined)[] {
   return [...text.matchAll(/github:we-the-rebel-alliance\/metaview-plugin(#[A-Za-z0-9.<>_-]+)?/g)].map((match) => match[1])
 }
 
-test("every install line names exactly the v0.0.0-beta.7 tag", () => {
+test("every install line names exactly the v0.0.9 tag", () => {
   let installs = 0
   for (const file of guides) {
     for (const ref of installSpecs(read(file))) {
       installs++
       assert.ok(ref !== undefined, `${file}: an install spec is untagged`)
-      assert.equal(ref, "#v0.0.0-beta.7", `${file}: ${ref} is not #v0.0.0-beta.7`)
+      assert.equal(ref, "#v0.0.9", `${file}: ${ref} is not #v0.0.9`)
     }
   }
   assert.ok(installs > 0, "no guide names an install spec")
@@ -73,34 +73,34 @@ test("no file names an untested OpenCode release as the host this repository tes
   assert.deepEqual(stale, [])
 })
 
-test("the changelog carries the v2 beta work, and the package version is 0.0.0-beta.7", () => {
+test("the changelog carries the v2 beta work, and the package version is 0.0.9", () => {
   const changelog = read("CHANGELOG.md")
   assert.match(changelog, /^## 0\.0\.0-beta\.7 \(2026-12-28\)$/m)
   assert.match(changelog, /v0\.0\.0-beta\.7/)
-  assert.equal(version, "0.0.0-beta.7")
+  assert.equal(version, "0.0.9")
 })
 
 test("the contract pin is one tag and one commit wherever the repository names it", () => {
   const pkg = JSON.parse(read("package.json")) as { readonly devDependencies: Readonly<Record<string, string>> }
   const spec = pkg.devDependencies["@we-the-rebel-alliance/plugin-contract"] ?? ""
   const tag = /#([^#]+)$/.exec(spec)?.[1]
-  assert.equal(tag, "v0.0.0-beta.7")
+  assert.equal(tag, "v0.8.1")
 
   const lock = JSON.parse(read("package-lock.json")) as {
     readonly packages: Readonly<Record<string, { readonly version?: string; readonly resolved?: string }>>
   }
   const entry = lock.packages["node_modules/@we-the-rebel-alliance/plugin-contract"]
-  assert.equal(entry?.version, "0.0.0-beta.7")
+  assert.equal(entry?.version, "0.8.1")
   const resolved = entry?.resolved ?? ""
   assert.match(resolved, /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/)
   const commit = /#([0-9a-f]{40})$/.exec(resolved)?.[1]
-  assert.equal(commit, "3a916c63e9f3696ad9be5793f2ce54d6eda71444")
+  assert.equal(commit, "ac7885054679c116c4df5633dfd6a258063fd324")
 
   for (const path of ["README.md", "docs/reference/contract.md", "docs/development/testing.md", "CHANGELOG.md"]) {
     assert.ok(read(path).includes(`${tag}`), `${path} names the tag`)
     assert.ok(read(path).includes(`${commit}`), `${path} names the commit`)
   }
-  assert.match(read("NOTICE"), /^## @we-the-rebel-alliance\/plugin-contract 0\.0\.0-beta\.7 \(MIT\)$/m)
+  assert.match(read("NOTICE"), /^## @we-the-rebel-alliance\/plugin-contract 0\.8\.1 \(MIT\)$/m)
 })
 
 test("a guide does not link a repository path on the main branch", () => {
