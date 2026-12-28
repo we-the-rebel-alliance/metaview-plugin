@@ -32,6 +32,7 @@ import {
 } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { Scope } from "@we-the-rebel-alliance/plugin-contract/cursor"
 import type { Owner } from "@we-the-rebel-alliance/plugin-contract/manifest"
+import type { OwnerCapture } from "../owner-cache.ts"
 import type { McpActionAllowance } from "@we-the-rebel-alliance/plugin-contract/register"
 
 /** Metaview's MCP server. The one endpoint string: everything else in this repository names no URL. */
@@ -748,12 +749,23 @@ function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
 /** The provider for `plugin`, whose id binds every cursor. `package` names the page's plugin and `maxBytes` its limit. */
 export function createProvider(
   host: ProviderHost,
-  options: { readonly plugin: string; readonly package: string; readonly maxBytes?: number; readonly listMaxBytes?: number; readonly mcpAllowance?: McpActionAllowance },
+  options: {
+    readonly plugin: string
+    readonly package: string
+    readonly maxBytes?: number
+    readonly listMaxBytes?: number
+    readonly mcpAllowance?: McpActionAllowance
+    readonly onOwner?: (alias: string, owner: Owner, captured?: OwnerCapture) => void
+    readonly captureOwner?: (alias: string) => Promise<OwnerCapture | undefined>
+  },
 ): Provider {
   return {
     async identity(account, call) {
+      const captured = await options.captureOwner?.(account)
       const data = await runTool(host, options.plugin, account, CONTEXT_TOOL, { rationale: RATIONALE }, call, options.mcpAllowance)
-      return { owner: ownerOf(data, options.plugin, account) }
+      const owner = ownerOf(data, options.plugin, account)
+      options.onOwner?.(account, owner, captured)
+      return { owner }
     },
 
     async probe(account, call, source = SOURCE) {

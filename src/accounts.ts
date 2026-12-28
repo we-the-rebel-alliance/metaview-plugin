@@ -120,6 +120,9 @@ export function resolveOAuthConfig(options: Readonly<Record<string, unknown>>): 
     : (openCodeOAuthConfig(checked.value) as unknown as Readonly<Record<string, unknown>>)
 }
 
+/** Hard execution deadline in milliseconds for each vendor MCP tool call. */
+const EXECUTION_TIMEOUT_MS = 120_000
+
 /** Register one MCP server per static or dynamic alias, wire revoke cleanup and return the live manager. */
 export async function registerMcpAccounts(
   context: AccountsContext,
@@ -131,7 +134,7 @@ export async function registerMcpAccounts(
   const manager = createDynamicAccountsManager(context, {
     manifest,
     options,
-    server: (_account, _name) => ({ type: "remote", url: MCP_URL, oauth }),
+    server: (_account, _name) => ({ type: "remote", url: MCP_URL, oauth, timeout: { execution: EXECUTION_TIMEOUT_MS } }),
   })
   const registration = await manager.sync()
 

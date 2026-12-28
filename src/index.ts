@@ -7,12 +7,13 @@
  */
 import { Plugin } from "@opencode/plugin"
 import { serverOf, toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
-import { accountsOf, createQuietSurface, hasConnectedAccount, type QuietSurface } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountsOf, createQuietSurface, hasConnectedAccount, redactReason, type AccountSignal, type QuietSurface } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { findSource, maxBytesOf } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import { assertHost, createMcpActionAllowance, register, type McpActionAllowance } from "@we-the-rebel-alliance/plugin-contract/register"
 import { accountDetailsFor, registerMcpAccounts } from "./accounts.ts"
 import { handlersFor } from "./handlers/index.ts"
 import { manifest, packageName, version } from "./manifest.ts"
+import { createPersistedOwners } from "./owner-cache.ts"
 import { createProvider, LIST_SOURCE_ID, SOURCE_ID } from "./provider/client.ts"
 import { classifyMcpCall, DISCLOSED_TOOLS, withPermissionDisclosure, type PermissionRequestLike } from "./mcp-classify.ts"
 import { readSkills, registerSkills } from "./skills.ts"
@@ -79,9 +80,15 @@ export default Plugin.define({
     }
 
     let skillSurface: QuietSurface | undefined
+    const persistedOwners = createPersistedOwners(
+      context.storage,
+      { mcp: context.mcp, integration: context.integration },
+      manifest.plugin.name,
+    )
 
     // The vendor's MCP server holds the credentials: one server per alias, named metaview or metaview-<alias>.
     const accounts = await registerMcpAccounts(context, manifest, options, {
+      onRevoke: (alias) => persistedOwners.clear(alias),
       onStatusChange: async (statuses) => {
         await skillSurface?.setConnected(hasConnectedAccount(statuses))
       },
@@ -112,9 +119,40 @@ export default Plugin.define({
         // provider is given both rather than the feed's, which would let a 64 KB table answer 256 KB.
         provider: createProvider(
           { tool: context.tool, mcp: context.mcp },
-          { plugin: manifest.plugin.name, package: packageName, maxBytes: maxBytesOf(conversations), listMaxBytes: maxBytesOf(conversationsList), mcpAllowance },
+          {
+            plugin: manifest.plugin.name,
+            package: packageName,
+            maxBytes: maxBytesOf(conversations),
+            listMaxBytes: maxBytesOf(conversationsList),
+            mcpAllowance,
+            onOwner: (alias, owner, captured) => {
+              void persistedOwners.remember(alias, owner, captured)
+            },
+            captureOwner: (alias) => persistedOwners.capture(alias),
+          },
         ),
         accountDetails: (alias) => accountDetailsFor(context, manifest.plugin.name, alias),
+        serverState: async (alias): Promise<AccountSignal> => {
+          const name = serverOf(manifest.plugin.name, alias, accounts.profiles().map((entry) => entry.alias))
+          if (!name.ok) return { state: "error", reason: name.problems.join("; ") }
+          const entry = (await context.mcp.list().catch(() => ({ data: [] }))).data.find((item) => item.name === name.value)
+          if (entry === undefined) return { state: "error", reason: `the ${name.value} server is not registered` }
+          switch (entry.status?.status) {
+            case "connected":
+              return { state: "ready" }
+            case "needs_auth":
+              return { state: "needs_sign_in" }
+            case "pending":
+              return { state: "error", reason: "the server is still connecting" }
+            case "disabled":
+              return { state: "error", reason: `the ${name.value} server is disabled` }
+            case "failed":
+              return { state: "error", reason: entry.status.error ? redactReason(entry.status.error) : `the ${name.value} server could not connect` }
+            default:
+              return { state: "error", reason: `the ${name.value} server reported an unknown state` }
+          }
+        },
+        readPersistedOwner: (alias) => persistedOwners.get(alias),
         clock: Date.now,
       })
 
