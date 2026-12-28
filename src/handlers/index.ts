@@ -4,7 +4,8 @@
  * A handler says what one method looks like and does the work; `register` adds the account selector, the doors, the
  * permission assertions and the answer checks. The provider is the only layer that talks to Metaview.
  */
-import type { AccountProfile, AccountStatus, DynamicAccountsManager } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import type { AccountProfile, AccountSignal, AccountStatus, DynamicAccountsManager } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import type { Owner } from "@we-the-rebel-alliance/plugin-contract/manifest"
 import type { HandlerTable } from "@we-the-rebel-alliance/plugin-contract/register"
 import type { AccountListEntry } from "../accounts.ts"
 import { accountsAddHandler, accountsHandler, accountsRemoveHandler } from "./accounts.ts"
@@ -51,6 +52,10 @@ export interface HandlerRuntime {
   readonly provider: Provider
   /** Optional non-secret connection details reader for `accounts_list`. */
   readonly accountDetails?: ((alias: string) => Promise<AccountListEntry>) | undefined
+  /** Optional host MCP server state reader used when a fenced `status` session blocks `get_user_context`. */
+  readonly serverState?: ((alias: string) => Promise<AccountSignal>) | undefined
+  /** Optional credential-bound persisted owner fallback for `status` right after restart or in a fenced session. */
+  readonly readPersistedOwner?: ((alias: string) => Promise<Owner | undefined>) | undefined
   /** The clock a page's `asOf` is stamped with; tests pass a fixed one. */
   readonly clock: () => number
 }

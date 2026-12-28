@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.0.0-beta.7 (2026-12-28)
+
+- **Contract:** updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.7`, commit `3a916c63e9f3696ad9be5793f2ce54d6eda71444`, and rebuilds `dist/index.js`.
+- **Execution timeout:** sets a 120-second `timeout.execution` limit (`EXECUTION_TIMEOUT_MS = 120_000`) on every registered Metaview MCP server.
+- **Status owner and host state:** caches each account's verified owner in plugin storage alongside the host's active credential identifier (cleared on sign-out or account change). When a restricted session cannot call `get_user_context`, `status` reports the host's live MCP server state and returns the persisted owner only when the active credential matches.
+
 ## 0.0.0-beta.6 (2026-12-27)
 
 - **Contract:** updates `@we-the-rebel-alliance/plugin-contract` to `v0.0.0-beta.5`, commit `3081bcae078bbaa07cdee097e6dc96427004bce5`, and rebuilds `dist/index.js`.

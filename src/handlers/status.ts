@@ -44,6 +44,17 @@ export function statusHandler(runtime: HandlerRuntime): MethodHandler {
         } catch (error) {
           if (codeOf(error) === "NEEDS_SIGN_IN") {
             signals[account.alias] = { state: "needs_sign_in" }
+          } else if (codeOf(error) === "PERMISSION_DENIED" && runtime.serverState !== undefined) {
+            const live = await runtime.serverState(account.alias)
+            if (live.state === "ready") {
+              const owner = await runtime.readPersistedOwner?.(account.alias)
+              signals[account.alias] = owner === undefined ? { state: "ready" } : { state: "ready", owner }
+            } else if (live.state === "error" && live.reason === "the server is still connecting") {
+              pending.add(account.alias)
+              signals[account.alias] = live
+            } else {
+              signals[account.alias] = live
+            }
           } else {
             const raw = error instanceof Error ? error.message : String(error)
             if (/is still connecting/i.test(raw)) {

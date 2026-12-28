@@ -20,7 +20,7 @@ function codeOf(action: () => Promise<unknown>): Promise<string | undefined> {
 test("status names the plugin, its host, both accounts and no next step", async () => {
   const answer = (await run(runtime, "status", {})) as Record<string, unknown>
   assert.equal(answer["name"], "metaview")
-  assert.equal(answer["version"], "0.0.0-beta.6")
+  assert.equal(answer["version"], "0.0.0-beta.7")
   assert.equal(answer["state"], "ready")
   assert.equal(answer["nextStep"], null)
   assert.deepEqual(answer["host"], {
@@ -52,6 +52,28 @@ test("a server that needs a sign-in makes every account needs_sign_in", async ()
   const accounts = answer["accounts"] as Record<string, unknown>[]
   assert.ok(accounts.every((account) => account["state"] === "needs_sign_in"))
   assert.equal(answer["nextStep"], "Open /mcps, choose metaview-work and sign in, or run: opencode mcp auth metaview-work")
+})
+
+test("status falls back to live server state and persisted owner when get_user_context returns PERMISSION_DENIED", async () => {
+  const persisted = { id: "metaview:8d1f5c7e-0000-4000-8000-000000000101", label: "Northwind Recruiting (work)" }
+  const denied = runtimeFor(undefined, undefined, {
+    provider: {
+      ...runtime.provider,
+      identity: async () => {
+        throw new SourceError({ code: "PERMISSION_DENIED", what: "Metaview's get_user_context is not permitted for work", next: "check permissions" })
+      },
+    },
+    serverState: async (alias) => (alias === "work" ? { state: "ready" } : { state: "error", reason: "the server is still connecting" }),
+    readPersistedOwner: async (alias) => (alias === "work" ? persisted : undefined),
+  })
+  const answer = (await run(denied, "status", {})) as Record<string, unknown>
+  assert.equal(answer["state"], "error")
+  const accounts = answer["accounts"] as Record<string, unknown>[]
+  assert.deepEqual(accounts, [
+    { alias: "work", state: "ready", owner: persisted },
+    { alias: "personal", state: "error", reason: "the server is still connecting" },
+  ])
+  assert.match(String(answer["nextStep"]), /still connecting/i)
 })
 
 test("an account problem makes status an error and its next step is redacted", async () => {

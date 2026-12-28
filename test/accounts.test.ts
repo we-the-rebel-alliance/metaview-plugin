@@ -46,8 +46,8 @@ test("the mcp mechanism registers one Metaview server per alias, named for the a
   const registration = await registerMcpAccounts(fake, manifest, { accounts: { work: {}, personal: {} } })
   assert.equal(registration.mechanism, "mcp")
   assert.deepEqual(registration.accounts.map((account) => account.name), ["metaview-work", "metaview-personal"])
-  assert.deepEqual(servers.get("metaview-work"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {} })
-  assert.deepEqual(servers.get("metaview-personal"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {} })
+  assert.deepEqual(servers.get("metaview-work"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {}, timeout: { execution: 120_000 } })
+  assert.deepEqual(servers.get("metaview-personal"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {}, timeout: { execution: 120_000 } })
   assert.deepEqual(registration.problems, [])
   await registration.dispose()
 })
@@ -65,6 +65,7 @@ test("options.oauth validates clientId and redirectUri, forwards both when prese
       client_id: "https://app.example.test/oauth/client.json",
       redirect_uri: "https://app.example.test/connected",
     },
+    timeout: { execution: 120_000 },
   })
   await both.dispose()
 
@@ -76,6 +77,7 @@ test("options.oauth validates clientId and redirectUri, forwards both when prese
     type: "remote",
     url: "https://mcp.metaview.ai/mcp",
     oauth: { redirect_uri: "https://app.example.test/connected" },
+    timeout: { execution: 120_000 },
   })
   await dcr.dispose()
 
@@ -86,6 +88,7 @@ test("options.oauth validates clientId and redirectUri, forwards both when prese
     type: "remote",
     url: "https://mcp.metaview.ai/mcp",
     oauth: {},
+    timeout: { execution: 120_000 },
   })
   await absent.dispose()
 
@@ -144,7 +147,7 @@ test("with no accounts option the plugin has one default server", async () => {
   const { fake, servers } = context()
   const registration = await registerMcpAccounts(fake, manifest, {})
   assert.deepEqual(registration.accounts.map((account) => account.name), ["metaview"])
-  assert.deepEqual(servers.get("metaview"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {} })
+  assert.deepEqual(servers.get("metaview"), { type: "remote", url: "https://mcp.metaview.ai/mcp", oauth: {}, timeout: { execution: 120_000 } })
   await registration.dispose()
 })
 
