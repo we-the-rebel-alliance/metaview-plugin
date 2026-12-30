@@ -183,6 +183,143 @@ const MULTI_REPORT: readonly Conversation[] = [
 
 const CONVERSATIONS: Readonly<Record<string, readonly Conversation[]>> = { work: WORK, personal: PERSONAL }
 
+const SCREENS: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
+  work: [
+    {
+      id: "scr-1",
+      job_title: "Platform Engineer",
+      location: "Amsterdam",
+      ats_job_post_ids: ["job-1"],
+      active_version: {
+        version: 2,
+        lifecycle_state: "ACTIVE",
+        is_draft: false,
+        changelog: "Synthetic change",
+        created_at: "2026-11-01T10:00:00.000Z",
+        activated_at: "2026-11-02T10:00:00.000Z",
+        activated_by: { name: "Synthetic Owner" },
+      },
+      has_pending_changes: false,
+      candidates: { pending: 1, pre_screen: 2, screened: 3, progressed: 4, rejected: 5 },
+      created_at: "2026-11-01T09:00:00.000Z",
+      updated_at: "2026-11-20T09:00:00.000Z",
+    },
+    {
+      id: "scr-2",
+      job_title: "Product Designer",
+      location: "Remote",
+      ats_job_post_ids: [],
+      has_pending_changes: true,
+      candidates: { pending: 0, pre_screen: 0, screened: 1, progressed: 0, rejected: 0 },
+      created_at: "2026-11-05T09:00:00.000Z",
+      updated_at: "2026-11-21T09:00:00.000Z",
+    },
+  ],
+  personal: [
+    {
+      id: "scr-9",
+      job_title: "Data Analyst",
+      location: "London",
+      ats_job_post_ids: [],
+      has_pending_changes: false,
+      candidates: { pending: 0, pre_screen: 1, screened: 0, progressed: 0, rejected: 0 },
+      created_at: "2026-11-03T09:00:00.000Z",
+      updated_at: "2026-11-19T09:00:00.000Z",
+    },
+  ],
+}
+
+const APPLICATION_REVIEWS: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
+  work: [
+    {
+      id: "rev-1",
+      job_title: "Platform Engineer",
+      ats_job_ids: ["job-1"],
+      run_state: "complete",
+      active_version: { version: 2, lifecycle_state: "ACTIVE", activated_at: "2026-11-02T10:00:00.000Z" },
+      has_pending_draft: false,
+      rerank_in_flight: false,
+      admitted_count: 12,
+      pending_count: 3,
+      created_at: "2026-11-01T09:00:00.000Z",
+      updated_at: "2026-11-20T09:00:00.000Z",
+    },
+    {
+      id: "rev-2",
+      job_title: "Product Designer",
+      ats_job_ids: [],
+      run_state: "draft",
+      has_pending_draft: true,
+      rerank_in_flight: true,
+      admitted_count: 0,
+      pending_count: 5,
+      applicant_source: "UPLOAD",
+      created_at: "2026-11-05T09:00:00.000Z",
+      updated_at: "2026-11-21T09:00:00.000Z",
+    },
+  ],
+  personal: [
+    {
+      id: "rev-9",
+      job_title: "Data Analyst",
+      ats_job_ids: [],
+      run_state: "complete",
+      has_pending_draft: false,
+      rerank_in_flight: false,
+      admitted_count: 4,
+      pending_count: 0,
+      created_at: "2026-11-03T09:00:00.000Z",
+      updated_at: "2026-11-19T09:00:00.000Z",
+    },
+  ],
+}
+
+const REPORTS: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
+  work: [
+    {
+      id: "rpt-research",
+      name: "Technical debriefs",
+      url: "https://app.metaview.ai/reports/rpt-research",
+      description: "Synthetic saved report.",
+      is_default: false,
+      created_by: { name: "Synthetic Owner" },
+      created_at: "2026-11-01T09:00:00.000Z",
+      updated_at: "2026-11-20T09:00:00.000Z",
+    },
+    {
+      id: "rpt-pipeline",
+      name: "Pipeline review",
+      url: "https://app.metaview.ai/reports/rpt-pipeline",
+      description: "Another synthetic saved report.",
+      is_default: true,
+      created_by: { name: "Synthetic Owner" },
+      created_at: "2026-11-02T09:00:00.000Z",
+      updated_at: "2026-11-21T09:00:00.000Z",
+    },
+  ],
+  personal: [
+    {
+      id: "rpt-personal",
+      name: "My interviews",
+      url: "https://app.metaview.ai/reports/rpt-personal",
+      description: "Synthetic personal report.",
+      is_default: false,
+      created_by: { name: "Synthetic Owner" },
+      created_at: "2026-11-03T09:00:00.000Z",
+      updated_at: "2026-11-19T09:00:00.000Z",
+    },
+  ],
+}
+
+/** One paged list answer for the snapshot listing tools. */
+function listPage(key: "screens" | "reviews" | "reports", rows: readonly Record<string, unknown>[], input: Record<string, unknown>): unknown {
+  const limit = typeof input["limit"] === "number" ? input["limit"] : 20
+  const offset = typeof input["offset"] === "number" ? input["offset"] : 0
+  const page = rows.slice(offset, offset + limit)
+  if (key === "reports") return { reports: page, count: rows.length, has_more: offset + page.length < rows.length }
+  return { [key]: page, total_count: rows.length, has_more: offset + page.length < rows.length }
+}
+
 const row = (conversation: Conversation): Record<string, unknown> => ({
   id: conversation.id,
   url: conversation.url ?? null,
@@ -281,7 +418,10 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
               return search(dataset, input)
             }),
           ]),
-      // The seven write tools the plugin's actions commit, each answering what Metaview documents.
+      tool("list_screens", (input) => listPage("screens", SCREENS[account] ?? [], input)),
+      tool("list_application_reviews", (input) => listPage("reviews", APPLICATION_REVIEWS[account] ?? [], input)),
+      tool("search_reports", (input) => listPage("reports", REPORTS[account] ?? [], input)),
+      // The nine write tools the plugin's actions commit, each answering what Metaview documents.
       tool("generate_notes", () => ({ status: "generation_queued" })),
       tool("create_snippet", (input) => {
         const id = typeof input["conversation_id"] === "number" ? input["conversation_id"] : 0
@@ -297,6 +437,13 @@ export function fakeHost(options: FakeOptions = {}): ProviderHost {
       tool("send_sourcing_message", () => ({ search_id: "search-created", status: "queued" })),
       tool("resolve_job_post_suggestion", () => ({ resolved: true })),
       tool("update_screen_plan", () => ({ updated: true })),
+      tool("update_screen_outreach", (input) => ({ screen_id: input["screen_id"], status: "updated", version: 3 })),
+      tool("give_application_review_candidate_feedback", (input) => ({
+        application_review_id: input["application_review_id"],
+        decision: input["decision"],
+        candidate_count: Array.isArray(input["candidate_ids"]) ? input["candidate_ids"].length : 0,
+        updated_candidate_ids: input["candidate_ids"],
+      })),
     ]
   }) : []
 

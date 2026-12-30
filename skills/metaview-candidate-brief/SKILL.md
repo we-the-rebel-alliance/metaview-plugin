@@ -89,11 +89,13 @@ saved to Metaview or the ATS. No comments on personality, accent, age or appeara
 - Sending the brief to a document, chat or email: the user names the exact destination; confirm the destination, the
   content and what is left out before anything leaves Metaview. Never choose a destination or public link yourself.
 - A Metaview candidate pack or debrief note is a change: load `metaview-write` and preview with `plan_notes`. The
-  notes action spends unpriced plan or credits with no finite bound or measured usage, so `commit_notes` asks freshly
-  with an unknown price before dispatch; the vendor's own `generate_notes` asks every time (the action shows more before
-  you decide), and `manage_notes_sources`
-  asks freshly every time through the per-call classifier because it regenerates notes; use Metaview's app to change
-  notes sources when the host refuses or the person declines.
+  notes action spends unpriced plan or credits with no finite bound or measured usage, so its preview shows the unknown
+  price and `commit_notes` runs after the permission rule allows it (under `ask-changes` the host asks freshly with an
+  unknown price; under `all` a user ask rule decides). The vendor's own `generate_notes` declares `effect: "ask"` (the
+  action shows more before you decide), and `manage_notes_sources` is classified sensitive because it regenerates
+  notes; use Metaview's app to change notes sources when the host refuses or the person declines.
+- A screening outreach update or an Application Review decision is also a change: load `metaview-write` and preview with
+  `plan_screen_outreach` or `plan_application_review_decision`; never infer a decision from a fit band or score.
 - Reading content through Metaview's tools can generate summaries or evaluate AI fields with unknown cost; where
   `notes_on_platform_credits` shows, reads may draw shared credits. Say the cost is unknown and ask before bulk or AI
   field reads; credits are never converted to dollars.

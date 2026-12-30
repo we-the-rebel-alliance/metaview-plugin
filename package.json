@@ -1,6 +1,6 @@
 {
   "name": "@we-the-rebel-alliance/metaview-plugin",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "private": true,
   "description": "Metaview recruiting interviews, transcripts, notes, candidates and reports, with Metaview's own MCP tools passed through",
   "keywords": [
@@ -44,7 +44,7 @@
     "plugin": {
       "name": "metaview",
       "title": "Metaview",
-      "summary": "Metaview: interviews, transcripts, AI notes, candidates, reports, sourcing, screening and job posts. Load metaview-write before a change; paid writes ask freshly with an unknown price. Never guess traits or rank people. Raw mutations work by class; spending calls ask every time.",
+      "summary": "Metaview: interviews, transcripts, AI notes, candidates, reports, sourcing, screening and job posts. Load metaview-write before a change; paid writes show an unknown price. Never guess traits or rank people. Raw mutations work by class; ask-changes asks before changes.",
       "vendor": {
         "id": "metaview",
         "name": "Metaview",
@@ -169,6 +169,30 @@
           "search_conversations"
         ]
       },
+      "screens_list": {
+        "class": "read",
+        "accounts": "optional",
+        "operations": [
+          "get_user_context",
+          "list_screens"
+        ]
+      },
+      "application_reviews_list": {
+        "class": "read",
+        "accounts": "optional",
+        "operations": [
+          "get_user_context",
+          "list_application_reviews"
+        ]
+      },
+      "reports_list": {
+        "class": "read",
+        "accounts": "optional",
+        "operations": [
+          "get_user_context",
+          "search_reports"
+        ]
+      },
       "plan_notes": {
         "class": "read",
         "accounts": "optional",
@@ -286,6 +310,40 @@
         "effect": "ask",
         "operations": [
           "update_screen_plan"
+        ]
+      },
+      "plan_screen_outreach": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "update_screen_outreach"
+        ]
+      },
+      "commit_screen_outreach": {
+        "class": "send",
+        "accounts": "none",
+        "commits": "plan_screen_outreach",
+        "effect": "ask",
+        "operations": [
+          "update_screen_outreach"
+        ]
+      },
+      "plan_application_review_decision": {
+        "class": "read",
+        "accounts": "optional",
+        "plans": true,
+        "operations": [
+          "give_application_review_candidate_feedback"
+        ]
+      },
+      "commit_application_review_decision": {
+        "class": "send",
+        "accounts": "none",
+        "commits": "plan_application_review_decision",
+        "effect": "ask",
+        "operations": [
+          "give_application_review_candidate_feedback"
         ]
       },
       "mcp:fetch_candidates": {
@@ -888,6 +946,84 @@
         "urlHosts": [
           "app.metaview.ai"
         ]
+      },
+      {
+        "id": "metaview.screens",
+        "kind": "snapshot",
+        "category": "work",
+        "output": "table",
+        "method": "screens_list",
+        "input": {
+          "source": "screens"
+        },
+        "service": {
+          "id": "metaview.screens",
+          "label": "Screens"
+        },
+        "identityService": "metaview",
+        "operations": [
+          "get_user_context",
+          "list_screens"
+        ],
+        "signals": [
+          "bus"
+        ],
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 65536
+      },
+      {
+        "id": "metaview.application-reviews",
+        "kind": "snapshot",
+        "category": "work",
+        "output": "table",
+        "method": "application_reviews_list",
+        "input": {
+          "source": "application-reviews"
+        },
+        "service": {
+          "id": "metaview.application-reviews",
+          "label": "Application Reviews"
+        },
+        "identityService": "metaview",
+        "operations": [
+          "get_user_context",
+          "list_application_reviews"
+        ],
+        "signals": [
+          "bus"
+        ],
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 65536
+      },
+      {
+        "id": "metaview.reports",
+        "kind": "snapshot",
+        "category": "work",
+        "output": "list",
+        "method": "reports_list",
+        "input": {
+          "source": "reports"
+        },
+        "service": {
+          "id": "metaview.reports",
+          "label": "Reports"
+        },
+        "identityService": "metaview",
+        "operations": [
+          "get_user_context",
+          "search_reports"
+        ],
+        "private": true,
+        "cost": {
+          "class": "free"
+        },
+        "maxBytes": 65536
       }
     ],
     "actions": [
@@ -1792,6 +1928,348 @@
           ],
           "additionalProperties": false
         }
+      },
+      {
+        "id": "metaview.screen-outreach",
+        "title": "Update a screening outreach",
+        "description": "Draft a partial update to one screening screen's invitation email and schedule, then apply it when the person confirms.",
+        "reversible": false,
+        "appliesTo": {
+          "sources": [
+            "metaview.screens"
+          ]
+        },
+        "effects": [
+          "notify",
+          "irreversible"
+        ],
+        "preview": "plan_screen_outreach",
+        "commit": "commit_screen_outreach",
+        "input": {
+          "type": "object",
+          "title": "A screening outreach update",
+          "description": "A partial update to one screening screen's invitation email and schedule, against the version the reader saw.",
+          "properties": {
+            "screenId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Screen",
+              "description": "The screen to update, by the id list_screens gives."
+            },
+            "baseVersion": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Base version",
+              "description": "The active version from get_screen_details, or nothing when no candidate is invited yet. A stale version is refused."
+            },
+            "subject": {
+              "type": "string",
+              "maxLength": 500,
+              "title": "Invitation subject",
+              "description": "Replacement invitation subject, plain text; template variables are allowed. Pass an empty string to revert to the default subject."
+            },
+            "bodyHtml": {
+              "type": "string",
+              "maxLength": 20000,
+              "title": "Invitation body",
+              "description": "Replacement invitation body as HTML (p, ul, li, strong tags); template variables are allowed. Pass an empty string to revert to the default body."
+            },
+            "cc": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title": "CC",
+              "description": "Replacement cc list for the invitation, up to ten addresses. It replaces the list wholesale; pass [] to clear."
+            },
+            "bcc": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title": "BCC",
+              "description": "Replacement bcc list for the invitation, up to ten addresses. It replaces the list wholesale; pass [] to clear."
+            },
+            "deadlineAfterDays": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 90,
+              "title": "Deadline after days",
+              "description": "The candidate's completion deadline, days after admission, greater than 0 and at most 90. Cannot be combined with clearDeadline."
+            },
+            "deadlineDayKind": {
+              "type": "string",
+              "enum": [
+                "calendar",
+                "business"
+              ],
+              "title": "Deadline day kind",
+              "description": "How deadlineAfterDays are counted: calendar every day, or business weekdays only."
+            },
+            "clearDeadline": {
+              "type": "boolean",
+              "title": "Clear deadline",
+              "description": "True removes the completion deadline entirely: candidates can complete any time, no reminders are sent, and any saved rejectAtDeadline is turned off."
+            },
+            "rejectAtDeadline": {
+              "type": "boolean",
+              "title": "Reject at deadline",
+              "description": "True rejects undecided candidates automatically once their deadline passes, synced to the ATS; false makes the deadline purely candidate-facing urgency."
+            },
+            "includeOptOutLink": {
+              "type": "boolean",
+              "title": "Include opt-out link",
+              "description": "Whether outreach emails carry an opt-out link."
+            }
+          },
+          "required": [
+            "screenId",
+            "baseVersion"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "screenId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Screen"
+            },
+            "baseVersion": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "title": "Base version"
+            },
+            "subject": {
+              "type": "string",
+              "maxLength": 500,
+              "title": "Invitation subject"
+            },
+            "bodyHtml": {
+              "type": "string",
+              "maxLength": 20000,
+              "title": "Invitation body"
+            },
+            "cc": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title": "CC"
+            },
+            "bcc": {
+              "type": "array",
+              "maxItems": 10,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 500
+              },
+              "title": "BCC"
+            },
+            "deadlineAfterDays": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 90,
+              "title": "Deadline after days"
+            },
+            "deadlineDayKind": {
+              "type": "string",
+              "enum": [
+                "calendar",
+                "business"
+              ],
+              "title": "Deadline day kind"
+            },
+            "clearDeadline": {
+              "type": "boolean",
+              "title": "Clear deadline"
+            },
+            "rejectAtDeadline": {
+              "type": "boolean",
+              "title": "Reject at deadline"
+            },
+            "includeOptOutLink": {
+              "type": "boolean",
+              "title": "Include opt-out link"
+            },
+            "updated": {
+              "type": "boolean",
+              "title": "Updated"
+            },
+            "status": {
+              "type": "string",
+              "title": "Metaview status"
+            }
+          },
+          "required": [
+            "account",
+            "screenId",
+            "baseVersion",
+            "updated"
+          ],
+          "additionalProperties": false
+        }
+      },
+      {
+        "id": "metaview.application-review-decide",
+        "title": "Record an Application Review decision",
+        "description": "Draft one user-stated REJECT or PROGRESS decision for explicit candidates in an Application Review, then record it when the person confirms.",
+        "reversible": false,
+        "appliesTo": {
+          "sources": [
+            "metaview.application-reviews"
+          ]
+        },
+        "effects": [
+          "notify",
+          "irreversible"
+        ],
+        "preview": "plan_application_review_decision",
+        "commit": "commit_application_review_decision",
+        "input": {
+          "type": "object",
+          "title": "One Application Review decision",
+          "description": "Record one user-stated REJECT or PROGRESS decision for explicit candidates in one Application Review.",
+          "properties": {
+            "applicationReviewId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Application review",
+              "description": "The review containing the candidates, by the id list_application_reviews gives."
+            },
+            "candidateIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "title": "Candidates",
+              "description": "Candidate ids to record the decision for, from list_application_review_candidates. Pass each id explicitly; every candidate gets the same decision. Never derive a decision from a fit band or score."
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "REJECT",
+                "PROGRESS"
+              ],
+              "title": "Decision",
+              "description": "REJECT or PROGRESS, exactly as the person stated it. Never infer it from a fit band, score or AI field."
+            },
+            "feedbackText": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "title": "Feedback",
+              "description": "Optional free-text feedback recorded with the decision, visible to the hiring team and used to calibrate the review agent."
+            },
+            "rejectionReasonId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Rejection reason",
+              "description": "ATS rejection reason id, for REJECT only. Check list_application_review_rejection_options for whether the ATS requires it and the valid ids."
+            },
+            "rejectionEmailTemplateId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "title": "Rejection email template",
+              "description": "ATS rejection email template id, for REJECT only. Check list_application_review_rejection_options for the valid ids."
+            }
+          },
+          "required": [
+            "applicationReviewId",
+            "candidateIds",
+            "decision"
+          ],
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "properties": {
+            "account": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Account"
+            },
+            "applicationReviewId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Application review"
+            },
+            "candidateIds": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 100,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": "Candidates"
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "REJECT",
+                "PROGRESS"
+              ],
+              "title": "Decision"
+            },
+            "feedbackText": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000,
+              "title": "Feedback"
+            },
+            "rejectionReasonId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Rejection reason"
+            },
+            "rejectionEmailTemplateId": {
+              "type": "string",
+              "minLength": 1,
+              "title": "Rejection email template"
+            },
+            "recorded": {
+              "type": "boolean",
+              "title": "Recorded"
+            }
+          },
+          "required": [
+            "account",
+            "applicationReviewId",
+            "candidateIds",
+            "decision",
+            "recorded"
+          ],
+          "additionalProperties": false
+        }
       }
     ],
     "events": {
@@ -1813,7 +2291,7 @@
     "@opencode/plugin": "2.6.7",
     "@opencode/sdk": "2.6.7",
     "@types/node": "24.19.2",
-    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.1",
+    "@we-the-rebel-alliance/plugin-contract": "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
     "yaml": "2.9.1"

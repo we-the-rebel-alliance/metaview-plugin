@@ -35,10 +35,11 @@ const fixture = JSON.parse(readFileSync(new URL("../fixtures/conformance.json", 
 const runtime = runtimeFor()
 const source = findSource(manifest, "metaview.conversations")
 const recorded = fixture.sources["metaview.conversations"]
-const listSource = findSource(manifest, "metaview.conversations.list")
-const recordedList = fixture.sources["metaview.conversations.list"]
 if (recorded === undefined) throw new Error("fixtures/conformance.json records no metaview.conversations source")
-if (recordedList === undefined) throw new Error("fixtures/conformance.json records no metaview.conversations.list source")
+const snapshotSources = manifest.sources.filter((entry) => entry.kind === "snapshot")
+for (const entry of snapshotSources) {
+  if (fixture.sources[entry.id] === undefined) throw new Error(`fixtures/conformance.json records no ${entry.id} source`)
+}
 
 /** The input a handler sees: register removes the account selector. */
 function withoutAccount(input: Readonly<Record<string, unknown>>): { readonly account: string; readonly input: Record<string, unknown> } {
@@ -52,7 +53,11 @@ test("the fixture is a generated synthetic double for this package and claims no
   assert.equal(fixture.accounts.real, false)
   assert.deepEqual(fixture.accounts.aliases, ["work", "personal"])
   assert.ok(source !== undefined)
-  assert.ok(listSource !== undefined)
+  assert.equal(snapshotSources.length, 4)
+  assert.deepEqual(
+    snapshotSources.map((entry) => entry.id),
+    ["metaview.conversations.list", "metaview.screens", "metaview.application-reviews", "metaview.reports"],
+  )
 })
 
 test("every recorded page is what the handlers answer today", async () => {
@@ -74,37 +79,42 @@ test("every recorded page is what the handlers answer today", async () => {
   }
 })
 
-test("the recorded snapshot is what the handler answers today, and the table it declares accepts", async () => {
-  const snapshot = recordedList.snapshot
-  assert.ok(snapshot !== undefined)
-  const { account, input } = withoutAccount(snapshot.input)
-  const answer = await run(runtime, "conversations_list", input, account)
-  assert.deepEqual(answer, snapshot.answer)
-  if (listSource === undefined) throw new Error("the manifest declares no metaview.conversations.list source")
-  const accepted = acceptAnswer(listSource, account, answer)
-  if (!accepted.ok) throw new Error(accepted.failure.message)
-  assert.equal(accepted.kind, "snapshot")
-})
-
-test("every recorded snapshot case is what the handler answers today, its refusal included", async () => {
-  for (const item of recordedList.cases) {
-    const { account, input } = withoutAccount(item.input)
-    if (item.refuses !== undefined) {
-      await assert.rejects(
-        () => run(runtime, "conversations_list", input, account),
-        (error: unknown) => error instanceof SourceError && error.message === item.refuses,
-        item.case,
-      )
-      continue
-    }
-    assert.deepEqual(await run(runtime, "conversations_list", input, account), item.answer, item.case)
+test("every recorded snapshot is what its handler answers today, and the output it declares accepts", async () => {
+  for (const entry of snapshotSources) {
+    const snapshot = fixture.sources[entry.id]?.snapshot
+    assert.ok(snapshot !== undefined, `${entry.id} records a snapshot`)
+    const { account, input } = withoutAccount(snapshot.input)
+    const answer = await run(runtime, entry.method as never, input, account)
+    assert.deepEqual(answer, snapshot.answer, entry.id)
+    const accepted = acceptAnswer(entry, account, answer)
+    if (!accepted.ok) throw new Error(`${entry.id}: ${accepted.failure.message}`)
+    assert.equal(accepted.kind, "snapshot")
   }
 })
 
-test("the recorded probe is what the handler answers today, for either source", async () => {
-  for (const entry of [recorded, recordedList]) {
+test("every recorded snapshot case is what its handler answers today, its refusal included", async () => {
+  for (const entry of snapshotSources) {
+    for (const item of fixture.sources[entry.id]?.cases ?? []) {
+      const { account, input } = withoutAccount(item.input)
+      if (item.refuses !== undefined) {
+        await assert.rejects(
+          () => run(runtime, entry.method as never, input, account),
+          (error: unknown) => error instanceof SourceError && error.message === item.refuses,
+          item.case,
+        )
+        continue
+      }
+      assert.deepEqual(await run(runtime, entry.method as never, input, account), item.answer, item.case)
+    }
+  }
+})
+
+test("the recorded probe is what the handler answers today, for every source", async () => {
+  for (const id of manifest.sources.map((entry) => entry.id)) {
+    const entry = fixture.sources[id]
+    assert.ok(entry?.probe !== undefined, `${id} records a probe`)
     const probe = withoutAccount(entry.probe.input)
-    assert.deepEqual(await run(runtime, "probe", probe.input, probe.account), entry.probe.answer)
+    assert.deepEqual(await run(runtime, "probe", probe.input, probe.account), entry.probe.answer, id)
   }
 })
 
@@ -161,11 +171,12 @@ test("every recorded action replays: its preview answer, then its commit's answe
 test("the fixture records the one bus event the plugin declares, and only the commits of a declared source emit it", () => {
   assert.deepEqual(fixture.events.emitted, ["changed"])
   assert.deepEqual(Object.keys(manifest.events), ["changed"])
-  // A write that changes a declared source nudges it; one that changes neither source (a sourcing search, a job post,
-  // a screening plan) nudges nothing, so a consumer is never told to re-read a source that did not change.
+  // A write that changes a declared source nudges it; one that changes no declared source (a Reports message, an AI
+  // field, a sourcing search, a job post suggestion, a screening plan) nudges nothing, so a consumer is never told to
+  // re-read a source that did not change.
   assert.deepEqual(
     manifest.actions.filter((action) => action.appliesTo !== undefined).map((action) => action.id),
-    ["metaview.notes", "metaview.snippet"],
+    ["metaview.notes", "metaview.snippet", "metaview.screen-outreach", "metaview.application-review-decide"],
   )
   for (const action of manifest.actions) {
     const recorded = fixture.actions.find((entry) => entry.id === action.id)

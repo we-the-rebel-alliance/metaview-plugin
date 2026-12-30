@@ -40,8 +40,9 @@ unknown rather than claiming scope verification.
 
 ## Picking an account
 
-Pass `account: "<alias>"` on `probe`, `events_list`, `conversations_list` and every `plan_*` write. `status` takes no
-account: it reports every alias, and `register` refuses an `account` field on it as `INPUT_INVALID`. Metaview's
+Pass `account: "<alias>"` on `probe`, `events_list`, `conversations_list`, `screens_list`, `application_reviews_list`,
+`reports_list` and every `plan_*` write. `status` takes no account: it reports every alias, and `register` refuses an
+`account` field on it as `INPUT_INVALID`. Metaview's
 pass-through tools are named per server, so the agent picks the alias by the server prefix (the metaview_ prefix for the first
 account, `metaview-work_` for `work`).
 
@@ -52,8 +53,8 @@ Cursors are bound to the account. A cursor issued for `work` and passed with `pe
 silent restart. A digest cursor whose boundary row was deleted or cannot be resolved is also `CURSOR_INVALID`, rather
 than skipping other conversations at that start. A plan belongs to the account its preview named: another alias's
 commit is refused with
-`PLAN_INVALID` or `ACCOUNT_MISMATCH` before any provider call. Both own reads refuse the other's source name with
-`SOURCE_UNKNOWN`.
+`PLAN_INVALID` or `ACCOUNT_MISMATCH` before any provider call. Each own read refuses another source name with
+`SOURCE_UNKNOWN`; `probe` accepts `conversations`, `conversations-list`, `screens`, `application-reviews` and `reports`.
 
 Disconnecting, revoking or replacing the credential behind one alias affects only that alias. Every other alias keeps
 its own session; an alias reused for a different workspace is checked again by `probe` before use.

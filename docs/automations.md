@@ -39,5 +39,5 @@ configured fields even when the scope sends `report_id`, so a scheduled read tri
 field evaluation. To read a
 transcript or a summary, the automation uses Metaview's own tools through the agent; the source never carries
 conversation content. Those content reads can draw plan or shared credits where `notes_on_platform_credits` appears,
-and the raw tools that can evaluate AI fields or generate summaries ask first; do not put them in an unasked
-automation.
+and the raw tools that can evaluate AI fields or generate summaries declare `effect: "ask"`; under `ask-changes` they
+ask first, and under `all` a user rule decides. Do not put them in an automation that may run without approval.

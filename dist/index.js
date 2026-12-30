@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
-// @we-the-rebel-alliance/metaview-plugin 0.0.9. Built by scripts/build.mjs; do not edit.
+// @we-the-rebel-alliance/metaview-plugin 0.0.10. Built by scripts/build.mjs; do not edit.
 var __create = Object.create;
 var __defProp = Object.defineProperty;
 var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
@@ -7370,7 +7370,7 @@ var require_dist = __commonJS({
 // src/index.ts
 import { Plugin } from "@opencode/plugin";
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-3GXA6EEI.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-DB4IE4PM.js
 import { randomBytes } from "node:crypto";
 var SUBJECT_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device"];
 var PSEUDONYM_KINDS = ["tenant", "acct", "org", "host", "agent", "session", "turn", "call", "routine", "device", "ip", "ref"];
@@ -7420,7 +7420,7 @@ function traceHeaders(trace) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-4MOQNNFW.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-MC5SX2TN.js
 var PRIVATE_KEY_BLOCK = /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----|$)/g;
 var SHAPED = /* @__PURE__ */ Object.freeze([
   // At a word start, with a key-like tail: 20 or more key characters, letters and digits.
@@ -7542,14 +7542,14 @@ function secretKinds(text5) {
   return [...new Set(secretFindings(text5).map((finding) => finding.kind))];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-KFRRSU5C.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-Z7FSSLSW.js
 var __defProp2 = Object.defineProperty;
 var __export = (target, all) => {
   for (var name in all)
     __defProp2(target, name, { get: all[name], enumerable: true });
 };
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-UOJDHX52.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WVKTZH6T.js
 var schemas_exports2 = {};
 __export(schemas_exports2, {
   ZodAny: () => ZodAny,
@@ -16174,7 +16174,7 @@ function preprocess(fn, schema) {
   });
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2ZM6CFJK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2BKPWRU4.js
 var iso_exports = {};
 __export(iso_exports, {
   ZodISODate: () => ZodISODate,
@@ -16930,7 +16930,7 @@ function fromJSONSchema(schema, params) {
   return convertSchema(normalized, ctx);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QOB3SVGX.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-CDDJRICI.js
 import { createHash } from "node:crypto";
 function canonicalJson(value) {
   return write(value, /* @__PURE__ */ new Set());
@@ -17542,7 +17542,7 @@ function validator(name, schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HE247U2X.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7PIB7SHP.js
 import { createHash as createHash2 } from "node:crypto";
 import { isIPv4, isIPv6 } from "node:net";
 import { randomUUID } from "node:crypto";
@@ -18966,7 +18966,7 @@ function createEventLog(options) {
 }
 var SUBJECT_SET = new Set(SUBJECT_KINDS);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-S2LSFEXC.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-A3SHAU65.js
 var plain = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function paramSchemaOf(spec) {
   if (!plain(spec)) return void 0;
@@ -18987,7 +18987,7 @@ function paramSchemaProblems(spec, what) {
   return [];
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-PDZJNHYP.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7FXZEOGH.js
 var MANIFEST_VERSION = 2;
 var OPENCODE_RANGE = "2.6.7";
 var TESTED_OPENCODE = OPENCODE_RANGE;
@@ -19034,7 +19034,7 @@ var SCOPE_KEY_KINDS = ["set", "scalar", "opaque"];
 var DETAIL_FIELDS = ["external_id", "kind", "occurred_at", "url", "thread", "actors", "labels", "hash"];
 var ACTION_EVENT_FIELDS = [...DETAIL_FIELDS, "source", "account", "reply_to", "audience", "domains"];
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YASOASEL.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-7DK4STNQ.js
 import { createHash as createHash3 } from "node:crypto";
 var MAX_CURSOR_LENGTH = 1024;
 var CURSOR_VERSION = 2;
@@ -19081,7 +19081,7 @@ function decodeBoundCursor(binding, cursor) {
   return { ok: true, state };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-6HHIMZVK.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LSTLP6V5.js
 import { createHash as createHash4 } from "node:crypto";
 var URL_SCHEME_PATTERN = /^[a-z][a-z0-9+.-]{0,31}$/;
 var URL_SCHEMES_MAX = 8;
@@ -19977,7 +19977,7 @@ function eventsListResult(identity, events2, cursor, more, extras = {}) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-5Z7WPNTT.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-U6X3T5CN.js
 var text2 = (max) => string2().max(max);
 var httpsUrl = string2().max(2048).refine((value) => {
   try {
@@ -20168,7 +20168,7 @@ function inlineOutputSchema(schema) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-JWQ44YFG.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-MPKKO6FE.js
 var CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 var ACCOUNT_ALIAS = /^[a-z][a-z0-9_]{0,31}$/;
 var KID = /^[A-Za-z0-9._:-]{1,64}$/;
@@ -20220,7 +20220,7 @@ function hashProblem(value, what) {
   return typeof value === "string" && HASH.test(value) ? void 0 : `${what} is not a sha256:<64 lowercase hex digits> hash`;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-O6WZOBU5.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZJGIC7FH.js
 var plain2 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var METHOD_NAME = /^[a-z][a-z0-9_]*$/;
 var MCP_METHOD_NAME = /^mcp:(?:[A-Za-z0-9][A-Za-z0-9_.-]{0,99}|\*)$/;
@@ -21163,7 +21163,7 @@ function maxBytesOf(source2) {
   return source2.maxBytes ?? MAX_BYTES_DEFAULT;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-UDMMPCPN.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-WGX4OAFP.js
 import { readFileSync as readFileSync2 } from "node:fs";
 import { homedir } from "node:os";
 import { resolve as resolve2 } from "node:path";
@@ -21206,6 +21206,23 @@ var MAX_ERROR_TEXT = 200;
 var CONNECTOR_KIND = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 var PROJECT_ID = /^prj_[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 var plain3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+var strictPlain = (value) => {
+  if (!plain3(value) || value instanceof Error) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+};
+function sameOriginBrokerToken(env, urlEnvKey, authEnvKey, targetUrl, explicitBrokerToken, isExplicitOverride) {
+  const direct = nonEmptyString(explicitBrokerToken);
+  if (direct !== void 0) return direct;
+  if (!isExplicitOverride) return nonEmptyString(env[authEnvKey]);
+  const envEndpoint = nonEmptyString(env[urlEnvKey]);
+  if (envEndpoint === void 0) return void 0;
+  try {
+    return new URL(envEndpoint).origin === targetUrl.origin ? nonEmptyString(env[authEnvKey]) : void 0;
+  } catch {
+    return void 0;
+  }
+}
 function fail(code, what, next) {
   const cleanWhat = what.replace(/[.\s]+$/u, "");
   return {
@@ -21764,12 +21781,29 @@ function readConnectorBridge(name) {
     return void 0;
   }
 }
+function endpointErrorDetail(body) {
+  if (plain3(body)) {
+    const err = safeDetail(body["error"]);
+    const msg = safeDetail(body["message"]);
+    if (err !== "" && msg !== "" && !msg.toLowerCase().includes(err.toLowerCase())) {
+      return safeDetail(`${err}: ${msg}`);
+    }
+    if (msg !== "") return msg;
+    if (err !== "") return err;
+    return safeDetail(body["what"]);
+  }
+  return safeDetail(body);
+}
 function classifyConnectorError(error2, kind, structuredDetail = "", structuredNext = "") {
   const status = plain3(error2) && typeof error2["status"] === "number" ? error2["status"] : void 0;
   const codeField = plain3(error2) && typeof error2["code"] === "string" ? error2["code"].trim() : void 0;
   const upperCode = codeField?.toUpperCase();
   const lowerCode = codeField?.toLowerCase();
-  const rawDetail = structuredDetail !== "" ? structuredDetail : safeDetail(error2);
+  const notConfiguredWhat = upperCode === "NOT_CONFIGURED" && strictPlain(error2) && structuredDetail === "" ? safeDetail(
+    nonEmptyString(error2["what"]) ?? nonEmptyString(error2["message"]) ?? nonEmptyString(error2["error"])
+  ) : "";
+  const effectiveStructured = structuredDetail !== "" ? structuredDetail : notConfiguredWhat;
+  const rawDetail = effectiveStructured !== "" ? effectiveStructured : safeDetail(error2);
   const lower = rawDetail.toLowerCase();
   const isDeniedCode = upperCode === "PERMISSION_DENIED" || lowerCode === "forbidden" || lowerCode === "access_denied" || lowerCode === "scope_not_allowed" || lowerCode === "principal_disabled";
   const isInputCode = upperCode === "INPUT_INVALID" || lowerCode === "invalid_request";
@@ -21780,7 +21814,7 @@ function classifyConnectorError(error2, kind, structuredDetail = "", structuredN
     // Consistent precedence with resourceToken and serviceTicket: denial > input > auth > unavailable > rate limit.
     isDeniedCode || status === 403 || status === 404 ? "PERMISSION_DENIED" : isInputCode || status === 400 || status === 422 ? "INPUT_INVALID" : isNeedsSignInCode || status === 401 ? "NEEDS_SIGN_IN" : isUnavailableCode || status !== void 0 && status >= 500 ? "UNAVAILABLE" : isRateLimitedCode || status === 429 ? "RATE_LIMITED" : status !== void 0 ? "NEEDS_SIGN_IN" : rawDetail.startsWith("PERMISSION_DENIED:") ? "PERMISSION_DENIED" : rawDetail.startsWith("INPUT_INVALID:") ? "INPUT_INVALID" : rawDetail.startsWith("NEEDS_SIGN_IN:") ? "NEEDS_SIGN_IN" : rawDetail.startsWith("UNAVAILABLE:") ? "UNAVAILABLE" : rawDetail.startsWith("RATE_LIMITED:") ? "RATE_LIMITED" : lower.includes("forbidden") || lower.includes("scope_not_allowed") || lower.includes("principal_disabled") || /(?:status|http)\s*[:=]?\s*403\b/.test(lower) ? "PERMISSION_DENIED" : lower.includes("unauthorized") || /(?:status|http)\s*[:=]?\s*401\b/.test(lower) ? "NEEDS_SIGN_IN" : lower.includes("invalid") || /(?:status|http)\s*[:=]?\s*400\b/.test(lower) ? "INPUT_INVALID" : lower.includes("unavailable") || lower.includes("timeout") || lower.includes("network") || lower.includes("econn") || /(?:status|http)\s*[:=]?\s*50[23]\b/.test(lower) ? "UNAVAILABLE" : lower.includes("rate_limited") || lower.includes("rate limit") || lower.includes("too many requests") || lower.includes("overloaded") || /(?:status|http)\s*[:=]?\s*429\b|\b429\s+too\s+many\s+requests\b/.test(lower) ? "RATE_LIMITED" : "NEEDS_SIGN_IN"
   );
-  const safeWhat = structuredDetail;
+  const safeWhat = effectiveStructured;
   switch (prefix) {
     case "RATE_LIMITED":
       return fail(
@@ -21814,7 +21848,7 @@ function classifyConnectorError(error2, kind, structuredDetail = "", structuredN
       );
   }
 }
-async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
+async function resolveConnectorFromEndpoint(endpoint, kind, account, options, isExplicitOverride = false) {
   let url2;
   try {
     url2 = new URL(endpoint);
@@ -21830,7 +21864,14 @@ async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
   const timer = setTimeout(() => timeoutController.abort(new Error("timeout")), timeoutMs);
   const signal = options.signal === void 0 ? timeoutController.signal : AbortSignal.any([options.signal, timeoutController.signal]);
   const env = options.env ?? process.env;
-  const brokerToken = options.brokerToken ?? nonEmptyString(env[CONNECTOR_TOKEN_AUTH_ENV]);
+  const brokerToken = sameOriginBrokerToken(
+    env,
+    CONNECTOR_TOKEN_URL_ENV,
+    CONNECTOR_TOKEN_AUTH_ENV,
+    url2,
+    options.brokerToken,
+    isExplicitOverride
+  );
   const headers = {
     "content-type": "application/json",
     accept: "application/json",
@@ -21844,6 +21885,7 @@ async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
       headers,
       body: JSON.stringify({
         kind,
+        account,
         ...options.orgId === void 0 ? {} : { orgId: options.orgId },
         ...scope2 === void 0 ? {} : { scope: scope2 },
         ...options.sessionID === void 0 ? {} : { sessionID: options.sessionID },
@@ -21862,10 +21904,20 @@ async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
       }
     }
     if (response.status === 401) {
+      if (plain3(body) && typeof body["code"] === "string" && body["code"].trim().toUpperCase() === "NOT_CONFIGURED") {
+        const detail2 = safeDetail(body["what"] ?? body["message"] ?? body["error"]);
+        if (detail2 !== "") {
+          return fail(
+            "NEEDS_SIGN_IN",
+            detail2,
+            safeDetail(body["next"]) || `Ask your workspace administrator to configure ${kind}, then try again.`
+          );
+        }
+      }
       return fail("NEEDS_SIGN_IN", `the host could not authenticate the connector request for ${kind}`, `Authorize ${kind} in your workspace connector settings, then try again.`);
     }
     if (response.status === 403) {
-      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      const detail2 = endpointErrorDetail(body);
       return fail(
         "PERMISSION_DENIED",
         detail2 === "" ? `the host denied a connector token for ${kind}` : `the host denied a connector token for ${kind}: ${detail2}`,
@@ -21873,7 +21925,7 @@ async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
       );
     }
     if (response.status === 400 || response.status === 422) {
-      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      const detail2 = endpointErrorDetail(body);
       return fail("INPUT_INVALID", detail2 === "" ? `the host rejected the connector token request for ${kind}` : detail2, "Check the connector kind and requested scopes.");
     }
     if (response.status === 429) {
@@ -21884,7 +21936,7 @@ async function resolveConnectorFromEndpoint(endpoint, kind, account, options) {
       );
     }
     if (response.status < 200 || response.status >= 300) {
-      const detail2 = safeDetail(plain3(body) ? body["message"] ?? body["error"] : body);
+      const detail2 = endpointErrorDetail(body);
       return fail(
         "UNAVAILABLE",
         detail2 === "" ? `the host connector token endpoint answered ${response.status}` : `the host connector token endpoint answered ${response.status}: ${detail2}`,
@@ -21964,9 +22016,10 @@ async function connectorToken(kind, options = {}) {
     );
   }
   const env = options.env ?? process.env;
-  const endpoint = nonEmptyString(options.endpoint) ?? connectorBrokerEndpoint(options.options, account) ?? nonEmptyString(env[CONNECTOR_TOKEN_URL_ENV]);
+  const explicitEndpoint = nonEmptyString(options.endpoint) ?? connectorBrokerEndpoint(options.options, account);
+  const endpoint = explicitEndpoint ?? nonEmptyString(env[CONNECTOR_TOKEN_URL_ENV]);
   if (endpoint !== void 0) {
-    return resolveConnectorFromEndpoint(endpoint, kind, account, options);
+    return resolveConnectorFromEndpoint(endpoint, kind, account, options, explicitEndpoint !== void 0);
   }
   const configuredSymbol = nonEmptyString(options.accessorSymbol) ?? optionValue(options.options, account, "connectorTokenAccessor");
   if (configuredSymbol !== void 0) {
@@ -22044,7 +22097,7 @@ function resolveCredential(profile, env = process.env) {
   return { ok: false, problems: [`options.accounts.${profile.alias}.credential.kind: must be "env" or "pasted"`] };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QXVJCGYA.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-FRTFM2XU.js
 import { hostname as hostname3, userInfo } from "node:os";
 import { homedir as homedir2 } from "node:os";
 import { join } from "node:path";
@@ -22079,6 +22132,10 @@ var CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 var URL_SCHEME_RE = /^[a-z][a-z0-9+.-]*:/i;
 var ENV_TEMPLATE_RE = /\{env:|\$\{/i;
 var IDENTIFIER_BAD_RE = /[/\\?#@\s]/;
+var BRACKETED_IPV6_RE = /^\[[0-9a-fA-F:.]+(?:%[A-Za-z0-9_.-]+)?\](?::\d{1,5})?$/;
+var BARE_IPV4_RE = /^(?:\d{1,3}\.){3}\d{1,3}(?::\d{1,5})?$/;
+var BARE_IPV6_RE = /^[0-9a-fA-F:.]*:[0-9a-fA-F:.]*:[0-9a-fA-F:.]*$/;
+var TRAILING_PORT_RE = /:\d{1,5}$/;
 var SCOPE_BAD_RE = /[/\\?#@\s]|^[a-z][a-z0-9+.-]*:\/\//i;
 var MAX_IDENTIFIER_LEN = 256;
 var MAX_SCOPE_LEN = 256;
@@ -22095,6 +22152,10 @@ function staticProfileSchemaOf(manifest2) {
   if (!isPlain(accounts)) return void 0;
   return accounts["additionalProperties"];
 }
+function profileSchemaOf(manifest2) {
+  if (manifest2.accounts?.dynamicProfile !== void 0) return manifest2.accounts.dynamicProfile;
+  return staticProfileSchemaOf(manifest2);
+}
 function schemaStringDefault(manifest2, key) {
   const staticSchema = staticProfileSchemaOf(manifest2);
   if (isPlain(staticSchema) && isPlain(staticSchema["properties"])) {
@@ -22108,13 +22169,59 @@ function schemaStringDefault(manifest2, key) {
   }
   return void 0;
 }
+function schemaStringArrayDefault(manifest2, key) {
+  const staticSchema = staticProfileSchemaOf(manifest2);
+  if (isPlain(staticSchema) && isPlain(staticSchema["properties"])) {
+    const field = staticSchema["properties"][key];
+    if (isPlain(field) && Array.isArray(field["default"]) && field["default"].every((item2) => typeof item2 === "string")) {
+      return [...field["default"]];
+    }
+  }
+  const topProps = manifest2.options["properties"];
+  if (isPlain(topProps)) {
+    const topField = topProps[key];
+    if (isPlain(topField) && Array.isArray(topField["default"]) && topField["default"].every((item2) => typeof item2 === "string")) {
+      return [...topField["default"]];
+    }
+  }
+  return void 0;
+}
+function schemaFeaturesDefault(manifest2) {
+  const pick3 = (field) => {
+    if (!isPlain(field)) return void 0;
+    const def = field["default"];
+    if (Array.isArray(def) && def.every((item2) => typeof item2 === "string")) return [...def];
+    if (isPlain(def)) {
+      const out = {};
+      for (const [k, v] of Object.entries(def)) {
+        if (RESERVED_KEYS.has(k)) continue;
+        if (typeof v === "boolean") out[k] = v;
+      }
+      return out;
+    }
+    return void 0;
+  };
+  const staticSchema = staticProfileSchemaOf(manifest2);
+  if (isPlain(staticSchema) && isPlain(staticSchema["properties"])) {
+    const fromStatic = pick3(staticSchema["properties"]["features"]);
+    if (fromStatic !== void 0) return fromStatic;
+  }
+  const topProps = manifest2.options["properties"];
+  if (isPlain(topProps)) {
+    return pick3(topProps["features"]);
+  }
+  return void 0;
+}
+function isAddressLiteral(value) {
+  return BRACKETED_IPV6_RE.test(value) || BARE_IPV4_RE.test(value) || BARE_IPV6_RE.test(value) || TRAILING_PORT_RE.test(value);
+}
 function identifierProblem(value, where) {
   if (typeof value !== "string") return `${where}: must be a string identifier`;
   if (value.trim().length === 0) return `${where}: must not be empty`;
   if (value.length > MAX_IDENTIFIER_LEN) return `${where}: must be at most ${MAX_IDENTIFIER_LEN} characters`;
   if (CONTROL_CHARS.test(value)) return `${where}: must not contain control characters`;
   if (ENV_TEMPLATE_RE.test(value)) return `${where}: must not reference an environment variable`;
-  if (URL_SCHEME_RE.test(value) || value.includes("://") || IDENTIFIER_BAD_RE.test(value)) {
+  if (URL_SCHEME_RE.test(value) || value.includes("://") || IDENTIFIER_BAD_RE.test(value) || isAddressLiteral(value)) {
     return `${where}: must be a plain identifier, not a URL, host, path or address`;
   }
   return void 0;
@@ -22124,7 +22231,7 @@ function enumValueProblem(value, where) {
   if (value.trim().length === 0) return `${where}: must not be empty`;
   if (CONTROL_CHARS.test(value)) return `${where}: must not contain control characters`;
   if (ENV_TEMPLATE_RE.test(value)) return `${where}: must not reference an environment variable`;
-  if (value.includes("://") || value.includes("/") || value.includes("\\")) {
+  if (URL_SCHEME_RE.test(value) || value.includes("://") || value.includes("/") || value.includes("\\")) {
     return `${where}: must be a fixed option name, not a URL or path`;
   }
   return void 0;
@@ -22138,9 +22245,38 @@ function scopeValueProblem(value, where) {
   if (SCOPE_BAD_RE.test(value)) return `${where}: must be a plain scope name, not a URL or path`;
   return void 0;
 }
-function baseEnabledFeatures(context) {
-  const raw = context?.baseAccount?.profile?.["features"] ?? context?.options?.["features"];
-  if (Array.isArray(raw) && raw.every((item2) => typeof item2 === "string")) {
+function effectiveBaseAccessValues(manifest2, context) {
+  const fromAccount = context?.baseAccount?.profile?.["access"];
+  const fromOptions = context?.options?.["access"];
+  const acctStr = typeof fromAccount === "string" ? fromAccount : void 0;
+  const optsStr = typeof fromOptions === "string" ? fromOptions : void 0;
+  if (acctStr !== void 0 && optsStr !== void 0) {
+    if (acctStr === optsStr) return { effective: acctStr, ceiling: [acctStr] };
+    const acctRank = ACCESS_RANK.get(acctStr);
+    const optsRank = ACCESS_RANK.get(optsStr);
+    if (acctRank !== void 0 && optsRank !== void 0) {
+      const stricter = acctRank <= optsRank ? acctStr : optsStr;
+      return { effective: stricter, ceiling: [stricter] };
+    }
+    if (optsRank !== void 0) return { effective: optsStr, ceiling: [acctStr, optsStr] };
+    if (acctRank !== void 0) return { effective: acctStr, ceiling: [acctStr, optsStr] };
+    return { effective: acctStr, ceiling: [acctStr, optsStr] };
+  }
+  const single = acctStr ?? optsStr ?? schemaStringDefault(manifest2, "access");
+  return { effective: single, ceiling: single === void 0 ? [] : [single] };
+}
+function baseRawFeatures(manifest2, context) {
+  const fromAccount = context?.baseAccount?.profile?.["features"];
+  if (fromAccount !== void 0) return fromAccount;
+  const fromOptions = context?.options?.["features"];
+  if (fromOptions !== void 0) return fromOptions;
+  return schemaFeaturesDefault(manifest2);
+}
+function baseEnabledFeatures(manifest2, context) {
+  const raw = baseRawFeatures(manifest2, context);
+  if (raw === void 0) return void 0;
+  if (Array.isArray(raw)) {
+    if (!raw.every((item2) => typeof item2 === "string")) return /* @__PURE__ */ new Set();
     return new Set(raw);
   }
   if (isPlain(raw)) {
@@ -22150,14 +22286,75 @@ function baseEnabledFeatures(context) {
     }
     return enabled;
   }
+  return /* @__PURE__ */ new Set();
+}
+function baseStringArray(manifest2, context, key) {
+  const fromAccount = context?.baseAccount?.profile?.[key];
+  if (fromAccount !== void 0) {
+    return Array.isArray(fromAccount) && fromAccount.every((item2) => typeof item2 === "string") ? fromAccount : [];
+  }
+  const fromOptions = context?.options?.[key];
+  if (fromOptions !== void 0) {
+    return Array.isArray(fromOptions) && fromOptions.every((item2) => typeof item2 === "string") ? fromOptions : [];
+  }
+  return schemaStringArrayDefault(manifest2, key);
+}
+function cloneFeaturesForSchema(raw, fieldSchema2) {
+  const wantType = isPlain(fieldSchema2) ? fieldSchema2["type"] : void 0;
+  if (Array.isArray(raw)) {
+    if (!raw.every((item2) => typeof item2 === "string")) return void 0;
+    const items = raw;
+    if (wantType === "object") {
+      const out = {};
+      for (const item2 of items) {
+        if (!RESERVED_KEYS.has(item2)) out[item2] = true;
+      }
+      return out;
+    }
+    return [...items];
+  }
+  if (isPlain(raw)) {
+    if (wantType === "array") {
+      return Object.entries(raw).filter(([k, v]) => !RESERVED_KEYS.has(k) && v === true).map(([k]) => k);
+    }
+    const out = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (RESERVED_KEYS.has(k)) continue;
+      if (typeof v === "boolean") out[k] = v;
+    }
+    return out;
+  }
   return void 0;
 }
-function baseStringArray(context, key) {
-  const fromAccount = context?.baseAccount?.profile?.[key];
-  if (Array.isArray(fromAccount) && fromAccount.every((item2) => typeof item2 === "string")) return fromAccount;
-  const fromOptions = context?.options?.[key];
-  if (Array.isArray(fromOptions) && fromOptions.every((item2) => typeof item2 === "string")) return fromOptions;
-  return void 0;
+function inheritDynamicAccountRights(manifest2, profile, context) {
+  const schema = profileSchemaOf(manifest2);
+  const props = isPlain(schema) && isPlain(schema["properties"]) ? schema["properties"] : void 0;
+  if (props === void 0) return profile;
+  const next = profile === void 0 ? {} : { ...profile };
+  let changed = false;
+  if (Object.hasOwn(props, "access") && (!Object.hasOwn(next, "access") || next["access"] === void 0)) {
+    const { effective } = effectiveBaseAccessValues(manifest2, context);
+    if (effective !== void 0) {
+      next["access"] = effective;
+      changed = true;
+    }
+  }
+  if (Object.hasOwn(props, "features") && (!Object.hasOwn(next, "features") || next["features"] === void 0)) {
+    const cloned = cloneFeaturesForSchema(baseRawFeatures(manifest2, context), props["features"]);
+    if (cloned !== void 0) {
+      next["features"] = cloned;
+      changed = true;
+    }
+  }
+  if (Object.hasOwn(props, "scopes") && (!Object.hasOwn(next, "scopes") || next["scopes"] === void 0)) {
+    const baseScopes = baseStringArray(manifest2, context, "scopes");
+    if (baseScopes !== void 0) {
+      next["scopes"] = [...baseScopes];
+      changed = true;
+    }
+  }
+  if (profile === void 0) return changed ? next : void 0;
+  return changed ? next : profile;
 }
 function dynamicAccountProfileProblems(manifest2, profile, prefix = "profile", context) {
   const problems = [];
@@ -22201,7 +22398,7 @@ function dynamicAccountProfileProblems(manifest2, profile, prefix = "profile", c
       continue;
     }
     if (key === "features") {
-      const allowedFeatures = baseEnabledFeatures(context);
+      const allowedFeatures = baseEnabledFeatures(manifest2, context);
       if (Array.isArray(value)) {
         if (value.length > MAX_LIST_ITEMS) {
           problems.push(`${prefix}.features: must contain at most ${MAX_LIST_ITEMS} items`);
@@ -22260,7 +22457,7 @@ function dynamicAccountProfileProblems(manifest2, profile, prefix = "profile", c
         const issue2 = scopeValueProblem(value[i], `${prefix}.scopes[${i}]`);
         if (issue2 !== void 0) problems.push(issue2);
       }
-      const baseScopes = baseStringArray(context, "scopes");
+      const baseScopes = baseStringArray(manifest2, context, "scopes");
       if (baseScopes !== void 0) {
         const allowed = new Set(baseScopes);
         for (const item2 of value) {
@@ -22273,18 +22470,18 @@ function dynamicAccountProfileProblems(manifest2, profile, prefix = "profile", c
   }
   const requestedAccess = profile["access"];
   if (typeof requestedAccess === "string") {
-    const fromAccount = context?.baseAccount?.profile?.["access"];
-    const fromOptions = context?.options?.["access"];
-    const baseAccess = typeof fromAccount === "string" ? fromAccount : typeof fromOptions === "string" ? fromOptions : schemaStringDefault(manifest2, "access");
-    if (baseAccess !== void 0) {
+    const { ceiling } = effectiveBaseAccessValues(manifest2, context);
+    for (const baseAccess of ceiling) {
       const requestedRank = ACCESS_RANK.get(requestedAccess);
       const baseRank = ACCESS_RANK.get(baseAccess);
       if (requestedRank !== void 0 && baseRank !== void 0) {
         if (requestedRank > baseRank) {
           problems.push(`${prefix}.access: "${requestedAccess}" exceeds the rights of the first account ("${baseAccess}")`);
+          break;
         }
       } else if (requestedAccess !== baseAccess) {
         problems.push(`${prefix}.access: "${requestedAccess}" exceeds the rights of the first account ("${baseAccess}")`);
+        break;
       }
     }
   }
@@ -22305,7 +22502,7 @@ var DYNAMIC_ACCOUNT_PROFILE_JSON_SCHEMA = {
     features: {
       oneOf: [
         { type: "array", maxItems: MAX_LIST_ITEMS, items: { type: "string", minLength: 1, maxLength: MAX_IDENTIFIER_LEN } },
-        { type: "object", additionalProperties: { type: "boolean" } }
+        { type: "object", maxProperties: MAX_LIST_ITEMS, additionalProperties: { type: "boolean" } }
       ]
     },
     scopes: { type: "array", maxItems: MAX_LIST_ITEMS, items: { type: "string", minLength: 1, maxLength: MAX_SCOPE_LEN } },
@@ -22720,6 +22917,10 @@ async function loadDynamicAccounts(storage, manifest2, options = {}) {
       }
       ownerId = entry["ownerId"];
     }
+    const policyContext = {
+      ...options.baseAccount === void 0 ? {} : { baseAccount: options.baseAccount },
+      ...options.options === void 0 ? {} : { options: options.options }
+    };
     let profile;
     if (Object.hasOwn(entry, "profile") && entry["profile"] !== void 0) {
       const rawProfile = entry["profile"];
@@ -22731,21 +22932,28 @@ async function loadDynamicAccounts(storage, manifest2, options = {}) {
         problems.push(`${where}.profile: contains a reserved prototype key`);
         continue;
       }
-      const policyContext = {
-        ...options.baseAccount === void 0 ? {} : { baseAccount: options.baseAccount },
-        ...options.options === void 0 ? {} : { options: options.options }
-      };
       const policyIssues = dynamicAccountProfileProblems(manifest2, rawProfile, `${where}.profile`, policyContext);
       if (policyIssues.length > 0) {
         problems.push(...policyIssues);
         continue;
       }
-      const profileIssues = validateAccountProfile(manifest2, rawProfile, alias, `${where}.profile`);
+      const inherited = inheritDynamicAccountRights(manifest2, rawProfile, policyContext) ?? rawProfile;
+      const profileIssues = validateAccountProfile(manifest2, inherited, alias, `${where}.profile`);
       if (profileIssues.length > 0) {
         problems.push(...profileIssues);
         continue;
       }
-      profile = clonePlainJson(rawProfile);
+      profile = clonePlainJson(inherited);
+    } else {
+      const inherited = inheritDynamicAccountRights(manifest2, void 0, policyContext);
+      if (inherited !== void 0) {
+        const profileIssues = validateAccountProfile(manifest2, inherited, alias, `${where}.profile`);
+        if (profileIssues.length > 0) {
+          problems.push(...profileIssues);
+          continue;
+        }
+        profile = clonePlainJson(inherited);
+      }
     }
     seen.add(alias);
     records.push({
@@ -22776,13 +22984,13 @@ function createDynamicAccountsManager(context, request) {
     );
     return next;
   };
-  const registerRequest = (records) => ({
+  const registerRequest = (records, removedSet = removed) => ({
     manifest: request.manifest,
     ...request.options === void 0 ? {} : { options: request.options },
     ...request.auth === void 0 ? {} : { auth: request.auth },
     ...request.server === void 0 ? {} : { server: request.server },
     dynamic: toProfiles(records),
-    ...removed.size === 0 ? {} : { removed: [...removed] }
+    ...removedSet.size === 0 ? {} : { removed: [...removedSet] }
   });
   const reloadHost = async (mechanism, problems) => {
     if (mechanism === "integration") {
@@ -22910,6 +23118,10 @@ function createDynamicAccountsManager(context, request) {
       }
       ownerId = raw["ownerId"];
     }
+    const policyContext = {
+      ...baseAccount === void 0 ? {} : { baseAccount },
+      ...request.options === void 0 ? {} : { options: request.options }
+    };
     let profile;
     if (Object.hasOwn(raw, "profile") && raw["profile"] !== void 0) {
       const rawProfile = raw["profile"];
@@ -22919,10 +23131,6 @@ function createDynamicAccountsManager(context, request) {
       if (hasForbiddenKey(rawProfile)) {
         return { ok: false, code: "ACCOUNT_INVALID", what: "profile contains a reserved prototype key", next: "Remove reserved keys and try again." };
       }
-      const policyContext = {
-        ...baseAccount === void 0 ? {} : { baseAccount },
-        ...request.options === void 0 ? {} : { options: request.options }
-      };
       const policyIssues = dynamicAccountProfileProblems(request.manifest, rawProfile, `accounts.${alias}.profile`, policyContext);
       if (policyIssues.length > 0) {
         return {
@@ -22932,11 +23140,21 @@ function createDynamicAccountsManager(context, request) {
           next: "Keep addresses, hosts, paths, commands and environment variables in host settings; pass only allowed profile fields."
         };
       }
-      const profileIssues = validateAccountProfile(request.manifest, rawProfile, alias, `accounts.${alias}.profile`);
+      const inherited = inheritDynamicAccountRights(request.manifest, rawProfile, policyContext) ?? rawProfile;
+      const profileIssues = validateAccountProfile(request.manifest, inherited, alias, `accounts.${alias}.profile`);
       if (profileIssues.length > 0) {
         return { ok: false, code: "ACCOUNT_INVALID", what: profileIssues.join("; "), next: "Fix the profile to match the manifest's profile schema." };
       }
-      profile = clonePlainJson(rawProfile);
+      profile = clonePlainJson(inherited);
+    } else {
+      const inherited = inheritDynamicAccountRights(request.manifest, void 0, policyContext);
+      if (inherited !== void 0) {
+        const profileIssues = validateAccountProfile(request.manifest, inherited, alias, `accounts.${alias}.profile`);
+        if (profileIssues.length > 0) {
+          return { ok: false, code: "ACCOUNT_INVALID", what: profileIssues.join("; "), next: "Fix the profile to match the manifest's profile schema." };
+        }
+        profile = clonePlainJson(inherited);
+      }
     }
     const addedAt = timestampOf(request.now);
     const record3 = {
@@ -22948,10 +23166,12 @@ function createDynamicAccountsManager(context, request) {
     };
     const nextRecords = [...loaded.records, record3];
     await context.storage.set(key, nextRecords);
+    const nextRemoved = new Set(removed);
+    nextRemoved.delete(alias);
+    const registration = await registerAccounts(context, registerRequest(nextRecords, nextRemoved));
     removed.delete(alias);
     activeDynamic.add(alias);
     liveProfiles = mergeProfiles(staticAccounts, nextRecords);
-    const registration = await registerAccounts(context, registerRequest(nextRecords));
     syncedOnce = true;
     const problems = [...loaded.problems, ...registration.problems];
     await reloadHost(mechanism, problems);
@@ -23047,10 +23267,12 @@ function createDynamicAccountsManager(context, request) {
     }
     const nextRecords = loaded.records.filter((record3) => record3.alias !== alias);
     await context.storage.set(key, nextRecords);
+    const nextRemoved = new Set(removed);
+    nextRemoved.add(alias);
+    const registration = await registerAccounts(context, registerRequest(nextRecords, nextRemoved));
     activeDynamic.delete(alias);
     removed.add(alias);
     liveProfiles = mergeProfiles(staticAccounts, nextRecords);
-    const registration = await registerAccounts(context, registerRequest(nextRecords));
     syncedOnce = true;
     const problems = [...loaded.problems, ...registration.problems];
     await reloadHost(mechanism, problems);
@@ -23082,6 +23304,14 @@ function createDynamicAccountsManager(context, request) {
       ...baseAccount === void 0 ? {} : { baseAccount },
       ...request.options === void 0 ? {} : { options: request.options }
     });
+    if ((loaded.unreadable === true || loaded.problems.length > 0) && (syncedOnce || activeDynamic.size > 0)) {
+      const preserved = liveProfiles.filter((account) => !staticAliases.has(account.alias)).map((account) => ({
+        source: "dynamic",
+        alias: account.alias,
+        name: accountName(plugin2, account.alias)
+      }));
+      return [...staticEntries, ...preserved];
+    }
     const dynamicEntries = loaded.records.map((record3) => ({
       source: "dynamic",
       alias: record3.alias,
@@ -23121,20 +23351,26 @@ function createDynamicAccountsManager(context, request) {
         problems: [...loaded.problems]
       };
     }
+    const nextActive = new Set(activeDynamic);
+    const nextRemoved = new Set(removed);
     if (loaded.unreadable !== true) {
       const currentDynamic = new Set(loaded.records.map((record3) => record3.alias));
-      for (const previous of activeDynamic) {
-        if (!currentDynamic.has(previous) && !staticAliases.has(previous)) removed.add(previous);
+      for (const previous of nextActive) {
+        if (!currentDynamic.has(previous) && !staticAliases.has(previous)) nextRemoved.add(previous);
       }
-      activeDynamic.clear();
+      nextActive.clear();
       for (const alias of currentDynamic) {
-        activeDynamic.add(alias);
-        removed.delete(alias);
+        nextActive.add(alias);
+        nextRemoved.delete(alias);
       }
     }
     const effectiveRecords = loaded.unreadable === true ? [] : loaded.records;
+    const registration = await registerAccounts(context, registerRequest(effectiveRecords, nextRemoved));
+    activeDynamic.clear();
+    for (const alias of nextActive) activeDynamic.add(alias);
+    removed.clear();
+    for (const alias of nextRemoved) removed.add(alias);
     liveProfiles = mergeProfiles(staticAccounts, effectiveRecords);
-    const registration = await registerAccounts(context, registerRequest(effectiveRecords));
     syncedOnce = true;
     const problems = [...loaded.problems, ...registration.problems];
     await reloadHost(registration.mechanism, problems);
@@ -23199,51 +23435,14 @@ function toolAction(server, tool) {
 function isMutatingMethod(method) {
   return method.class !== "read" || method.commits !== void 0;
 }
-var ASK_CLASSES = /* @__PURE__ */ new Set(["send", "share", "delete", "admin", "export"]);
-function methodRequiresAsk(manifest2, method, item2) {
-  if (item2.effect === "deny") return false;
-  if (ASK_CLASSES.has(item2.class)) return true;
-  return manifest2.actions.some((action2) => action2.commit === method && action2.effects.some((effect) => effect !== "local"));
-}
-function effectForItem(method, level, requireAsk) {
+function effectFor(method, level) {
   if (method.effect === "deny") return "deny";
-  const base = isMutatingMethod(method) ? level === "all" ? "allow" : level === "ask-changes" ? "ask" : "deny" : "allow";
-  return (method.effect === "ask" || requireAsk) && base === "allow" ? "ask" : base;
+  return isMutatingMethod(method) ? level === "all" ? "allow" : level === "ask-changes" ? "ask" : "deny" : "allow";
 }
-function spendingOperations(manifest2) {
-  const operations = /* @__PURE__ */ new Set();
-  const add = (operation) => operations.add(operation.startsWith("mcp:") ? operation.slice("mcp:".length) : operation);
-  for (const action2 of manifest2.actions) {
-    if (!action2.effects.includes("spend")) continue;
-    for (const operation of manifest2.methods[action2.commit]?.operations ?? []) add(operation);
-  }
-  for (const source2 of manifest2.sources) {
-    if (source2.cost.class !== "metered" && source2.cost.class !== "billed") continue;
-    for (const operation of source2.operations ?? []) add(String(operation));
-  }
-  return operations;
-}
-function isMcpSpending(manifest2, method, item2, operations = spendingOperations(manifest2)) {
-  if (!isMcpMethod(method)) return false;
-  const tool = method.slice("mcp:".length);
-  if (tool !== "*" && operations.has(tool)) return true;
-  return (item2.operations ?? []).some((operation) => operations.has(operation.startsWith("mcp:") ? operation.slice("mcp:".length) : operation));
-}
-function methodSpends(manifest2, method, item2, operations = spendingOperations(manifest2)) {
-  if (manifest2.actions.some((action2) => action2.commit === method && action2.effects.includes("spend"))) return true;
-  if (manifest2.sources.some((source2) => source2.method === method && (source2.cost.class === "metered" || source2.cost.class === "billed"))) return true;
-  return isMcpMethod(method) && isMcpSpending(manifest2, method, item2, operations);
-}
-function effectForMethod(manifest2, method, level, localMachineMcp = manifest2.plugin.localMachine === true) {
+function effectForMethod(manifest2, method, level, _localMachineMcp = manifest2.plugin.localMachine === true) {
   const item2 = manifest2.methods[method];
   if (item2 === void 0) return "deny";
-  if (item2.effect === "deny") return "deny";
-  if (localMachineMcp) {
-    const forced = item2.class === "send" || item2.class === "share" || item2.class === "delete" || item2.class === "admin" || methodSpends(manifest2, method, item2);
-    const base = isMutatingMethod(item2) ? level === "all" ? "allow" : level === "ask-changes" ? "ask" : "deny" : "allow";
-    return forced && base === "allow" ? "ask" : base;
-  }
-  return effectForItem(item2, level, methodRequiresAsk(manifest2, method, item2));
+  return effectFor(item2, level);
 }
 function serverOf(name, alias, aliases) {
   if (!isAlias(alias)) return { ok: false, problems: [`"${alias}" is not an account alias: lowercase letters and digits, starting with a letter`] };
@@ -23362,8 +23561,21 @@ function statusOwner(owner) {
     ...owner.orgs === void 0 ? {} : { orgs: owner.orgs.map((org) => ({ id: org.id, label: org.label })) }
   };
 }
+function statusDisabledSources(disabled) {
+  if (disabled === void 0 || disabled.length === 0) return void 0;
+  const seen = /* @__PURE__ */ new Set();
+  for (const item2 of disabled) {
+    if (typeof item2 !== "string") continue;
+    const trimmed = item2.trim();
+    if (trimmed.length === 0 || trimmed.length > IDENTITY_MAX) continue;
+    if (/[\u0000-\u001f\u007f]/.test(trimmed)) continue;
+    seen.add(trimmed);
+  }
+  return seen.size === 0 ? void 0 : [...seen];
+}
 function accountStatus(alias, signal) {
   if (signal === void 0) return { alias, state: "needs_sign_in", reason: "Not signed in yet." };
+  const disabledSources = statusDisabledSources(signal.disabledSources);
   return {
     alias,
     state: signal.state,
@@ -23380,7 +23592,8 @@ function accountStatus(alias, signal) {
     },
     ...signal.owner === void 0 ? {} : { owner: statusOwner(signal.owner) },
     ...signal.state === "ready" || signal.reason === void 0 ? {} : { reason: redactReason(signal.reason) },
-    ...signal.shortfalls === void 0 || signal.shortfalls.length === 0 ? {} : { shortfalls: signal.shortfalls.map(statusShortfall) }
+    ...signal.shortfalls === void 0 || signal.shortfalls.length === 0 ? {} : { shortfalls: signal.shortfalls.map(statusShortfall) },
+    ...disabledSources === void 0 ? {} : { disabledSources }
   };
 }
 function accountStatuses(accounts, signals = {}) {
@@ -23487,6 +23700,12 @@ var STATUS_SCHEMA = {
               required: ["what", "fix"],
               additionalProperties: false
             }
+          },
+          disabledSources: {
+            type: "array",
+            minItems: 1,
+            uniqueItems: true,
+            items: { type: "string", minLength: 1, maxLength: IDENTITY_MAX }
           }
         },
         required: ["alias", "state"],
@@ -23875,14 +24094,14 @@ async function applyAccess(context, request) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-VX3I2NKA.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-MVUUSDTF.js
 var SEGMENT = "[A-Za-z0-9_$-]+(?:\\[\\])?";
 var PICK_PATH = new RegExp(`^${SEGMENT}(?:\\.${SEGMENT})*$`);
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-F2SBTNYG.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-KESMNLIO.js
 var DAY_MINUTES = 24 * 60;
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-NXIQWORR.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QJNC7R2F.js
 var plain5 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function shortfallOf(value) {
   if (!plain5(value)) return void 0;
@@ -23903,7 +24122,7 @@ function failure2(code, what, next, retryAfterSec) {
   };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-HUXVJQED.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2NLTAWD6.js
 var plain6 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 function reject(code, what, next) {
   return { ok: false, code, what, next };
@@ -24065,7 +24284,7 @@ function parseHostCostCeiling(value) {
   return { ok: true, micros: value };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-QLZBQIOU.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-YLVFRWOM.js
 import { createHash as createHash5 } from "node:crypto";
 var GRANT_TYP = "plugin-contract-act+jwt";
 var GRANT_ALG = "Ed25519";
@@ -24206,7 +24425,7 @@ function canonicalScope2(scope2) {
   return out;
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-LTFPDQB2.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-L6WYZBNJ.js
 import { createPrivateKey, createPublicKey, sign } from "node:crypto";
 import { TextDecoder as TextDecoder2 } from "node:util";
 import { verify as verifySignature } from "node:crypto";
@@ -24637,7 +24856,8 @@ async function verify(request, requireStore) {
   return { ok: true, kid, claims: verified };
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-S6OLMKIR.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-6TK4NCG6.js
+import { execFileSync } from "node:child_process";
 import { createHash as createHash6, randomBytes as randomBytes3, randomUUID as randomUUID3 } from "node:crypto";
 import { chmodSync, existsSync as existsSync2, mkdirSync as mkdirSync2, readFileSync as readFileSync3 } from "node:fs";
 import { dirname as dirname2 } from "node:path";
@@ -24815,7 +25035,54 @@ var PLAN_TTL_MS = 15 * 6e4;
 var PLAN_ID_BYTES = 16;
 var PLAN_MAX_BYTES = MAX_BYTES_DEFAULT;
 var RESULT_MAX_BYTES = MAX_BYTES_DEFAULT;
+function parseDarwinBootTime(output) {
+  const sec = /\bsec\s*=\s*(\d+)/.exec(output)?.[1];
+  if (sec !== void 0) {
+    const usec = /\busec\s*=\s*(\d+)/.exec(output)?.[1] ?? "0";
+    return `${sec}.${usec}`;
+  }
+  const trimmed = output.trim().replace(/\s+/g, " ");
+  return trimmed === "" ? void 0 : trimmed;
+}
+function parseDarwinPsStart(output) {
+  const lines = output.split(/\r?\n/).map((line) => line.trim().replace(/\s+/g, " ")).filter((line) => line !== "");
+  if (lines.length === 0) return void 0;
+  return lines[lines.length - 1];
+}
+var cachedDarwinBoot;
+function darwinBootIdentity() {
+  if (cachedDarwinBoot !== void 0) return cachedDarwinBoot ?? void 0;
+  try {
+    const raw = execFileSync("sysctl", ["-n", "kern.boottime"], {
+      encoding: "utf8",
+      timeout: 2e3,
+      stdio: ["ignore", "pipe", "ignore"]
+    });
+    const parsed = parseDarwinBootTime(raw);
+    cachedDarwinBoot = parsed ?? null;
+    return parsed;
+  } catch {
+    cachedDarwinBoot = null;
+    return void 0;
+  }
+}
 function processStartIdentity(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return void 0;
+  if (process.platform === "darwin") {
+    try {
+      const raw = execFileSync("ps", ["-p", String(pid), "-o", "lstart="], {
+        encoding: "utf8",
+        timeout: 2e3,
+        stdio: ["ignore", "pipe", "ignore"]
+      });
+      const started = parseDarwinPsStart(raw);
+      if (started === void 0) return void 0;
+      const boot = darwinBootIdentity() ?? "darwin";
+      return `darwin:${boot}:${started}`;
+    } catch {
+      return void 0;
+    }
+  }
   try {
     const stat = readFileSync3(`/proc/${pid}/stat`, "utf8");
     const close = stat.lastIndexOf(")");
@@ -24830,13 +25097,14 @@ function processStartIdentity(pid) {
   }
 }
 var CURRENT_PROCESS_START = processStartIdentity(process.pid) ?? "";
-function processIsAlive(pid, start) {
+function processIsAlive(pid, start, readStart = processStartIdentity) {
   if (!Number.isInteger(pid) || pid <= 0) return false;
   if (pid === process.pid) {
-    if (start !== null && start !== "" && CURRENT_PROCESS_START !== "" && start !== CURRENT_PROCESS_START) return false;
+    const current = readStart === processStartIdentity ? CURRENT_PROCESS_START : readStart(pid) ?? "";
+    if (start !== null && start !== "" && current !== "" && start !== current) return false;
     return true;
   }
-  const actual = processStartIdentity(pid);
+  const actual = readStart(pid);
   if (actual !== void 0) {
     if (start !== null && start !== "" && actual !== start) return false;
     return true;
@@ -26582,7 +26850,7 @@ async function authorizeHostExecution(provider, request) {
   return validateHostExecutionGrant(grant);
 }
 
-// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-ZETLDRVU.js
+// node_modules/@we-the-rebel-alliance/plugin-contract/dist/chunks/chunk-2WML7MCQ.js
 var BUS_EVENTS2 = ["changed", "status", "account"];
 var BUS_STATES = ["ready", "needs_sign_in", "error"];
 var REASON_MAX2 = 160;
@@ -26997,7 +27265,8 @@ async function gate(context, name, entry, call, account, options) {
   const signal = call.signal;
   if (signal?.aborted) throw cancelled();
   const forced = options.forced === true;
-  const metadata = forced ? { ...safeMetadata(options.metadata), required: true, input: options.input ?? {} } : options.metadata === void 0 ? void 0 : safeMetadata(options.metadata);
+  const baseMetadata = safeMetadata(options.metadata);
+  const metadata = forced ? { ...baseMetadata, required: true, input: options.input ?? {} } : options.input !== void 0 ? { ...baseMetadata, input: options.input } : options.metadata === void 0 ? void 0 : baseMetadata;
   const pending = context.permission.assert({
     sessionID: call.sessionID,
     ...call.agent === void 0 ? {} : { agent: call.agent },
@@ -28369,7 +28638,7 @@ async function execute(environment, entry, prepared, call, bus, hostPrincipal, a
           refusal(
             "UNAVAILABLE",
             `${environment.name}.${entry.name} returned a preview secret, but the installed execution journal does not support in-memory preview secrets`,
-            "Upgrade the host's plugin-contract to v0.0.0-beta.2 or remove secret from the preview answer."
+            "Upgrade the host's plugin-contract to v0.8.3 or remove secret from the preview answer."
           )
         );
       }
@@ -29235,73 +29504,46 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
       door: "rpc"
     };
     const mutating = isMutatingMethod(entry.item);
-    const effectAsk = entry.item.effect === "ask";
     const kind = entry.item.commits !== void 0 ? "a commit" : `a ${entry.item.class}`;
     const actionCommit = environment.manifest.actions.some((action2) => action2.commit === entry.name);
-    const rule = confirmationRule(environment.manifest, entry.name);
-    const sensitiveRead = !mutating && (actionCommit || rule === "required" || requiresExplicitConfirmation(environment, entry));
-    const needsConfirmation = mutating || sensitiveRead || raw["grant"] !== void 0 || actionCommit;
-    let gated = false;
     let fresh = false;
     let granted = false;
     let grantClaims;
-    let readAllowedBy = "rule";
     let policyEffect;
-    if (needsConfirmation) {
-      if (mutating && level === "read-only") {
-        throw new RegisterError(declined(`${environment.name}.${entry.name} is ${kind} and the plugin's access is read-only`));
+    if (mutating && level === "read-only") {
+      throw new RegisterError(declined(`${environment.name}.${entry.name} is ${kind} and the plugin's access is read-only`));
+    }
+    if (raw["grant"] !== void 0) {
+      if (wiring === void 0) throw new RegisterError(refusal("GRANT_INVALID", "this plugin has no grant verifier, so it cannot accept a grant", "Use a permission ask in a session, or configure the plugin's grant verifier."));
+      prepared = await prepareCall(environment, entry, input, authorization, true);
+      trace.account = prepared.account;
+      if (prepared.intent !== void 0) trace.intent = prepared.intent;
+      const checked2 = await verify2(environment, wiring, raw, entry, prepared.account, authorization.consumer);
+      if (!checked2.ok) {
+        const failure4 = entry.item.commits !== void 0 && checked2.code === "GRANT_ACCOUNT_MISMATCH" ? refusal("ACCOUNT_MISMATCH", "the grant names another account than the plan", "Issue the grant for the account the plan was made for.") : checked2.refusal;
+        throw new RegisterError(failure4);
       }
-      if (raw["grant"] !== void 0) {
-        if (wiring === void 0) throw new RegisterError(refusal("GRANT_INVALID", "this plugin has no grant verifier, so it cannot accept a grant", "Use a permission ask in a session, or configure the plugin's grant verifier."));
-        prepared = await prepareCall(environment, entry, input, authorization, true);
-        trace.account = prepared.account;
-        if (prepared.intent !== void 0) trace.intent = prepared.intent;
-        const checked2 = await verify2(environment, wiring, raw, entry, prepared.account, authorization.consumer);
-        if (!checked2.ok) {
-          const failure4 = entry.item.commits !== void 0 && checked2.code === "GRANT_ACCOUNT_MISMATCH" ? refusal("ACCOUNT_MISMATCH", "the grant names another account than the plan", "Issue the grant for the account the plan was made for.") : checked2.refusal;
-          throw new RegisterError(failure4);
-        }
-        grantClaims = checked2.claims;
-        if (callEffect(environment.name, entry, prepared.account, resolved.rules) === "deny") {
-          throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
-        }
-        trace.allowedBy = "grant";
-        granted = true;
-      } else {
-        prepared = await prepareCall(environment, entry, input, authorization);
-        trace.account = prepared.account;
-        if (prepared.intent !== void 0) trace.intent = prepared.intent;
-        const effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
-        policyEffect = effect;
-        if (effect === "deny") throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
-        fresh = mutating || sensitiveRead || effect === "ask" || effectAsk;
+      grantClaims = checked2.claims;
+      if (callEffect(environment.name, entry, prepared.account, resolved.rules) === "deny") {
+        throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
       }
+      trace.allowedBy = "grant";
+      granted = true;
     } else {
       prepared = await prepareCall(environment, entry, input, authorization);
       trace.account = prepared.account;
       if (prepared.intent !== void 0) trace.intent = prepared.intent;
       const effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
       policyEffect = effect;
-      readAllowedBy = effect === "ask" || effectAsk ? "ask" : "rule";
-      fresh = effectAsk;
+      if (effect === "deny") throw new RegisterError(declined(`${environment.name}.${entry.name} is denied for this session's agent`));
+      fresh = level === "ask-changes" && mutating;
     }
     if (prepared === void 0) throw new RegisterError(refusal("UNAVAILABLE", "the RPC call prepared no input", "Try again; if it keeps failing, check the plugin's status."));
     let fencedSourceOperations;
     if (!mutating && !actionCommit && entry.item.commits === void 0 && entry.item.plans !== true && raw["grant"] === void 0) {
       const matchedSource = matchSourceForCall(environment.manifest, entry.name, prepared.input);
       if (matchedSource !== void 0 && isFencedSourceSession(environment, matchedSource, prepared.account, resolved.sessionRules)) {
-        if (matchedSource.cost.class === "free") {
-          fresh = false;
-          readAllowedBy = policyEffect === "ask" ? "ask" : "rule";
-        } else if (matchedSource.dailyLimit === void 0) {
-          throw new RegisterError(
-            refusal(
-              "PERMISSION_DENIED",
-              `Background read refused because ${matchedSource.id} costs money and declares no daily limit.`,
-              "Declare a dailyLimit beside cost on this source before enabling background reads."
-            )
-          );
-        } else if ("required" in matchedSource.dailyLimit && matchedSource.dailyLimit.required === true) {
+        if (matchedSource.cost.class !== "free" && matchedSource.dailyLimit !== void 0 && "required" in matchedSource.dailyLimit && matchedSource.dailyLimit.required === true) {
           if (matchedSource.dailyLimit.fields === void 0 || matchedSource.dailyLimit.fields.length === 0) {
             throw new RegisterError(
               refusal(
@@ -29321,44 +29563,37 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
               )
             );
           }
-          fresh = false;
-          fencedSourceOperations = (matchedSource.operations ?? []).map(String);
-          readAllowedBy = policyEffect === "ask" ? "ask" : "rule";
-        } else {
-          fresh = false;
-          fencedSourceOperations = (matchedSource.operations ?? []).map(String);
-          readAllowedBy = policyEffect === "ask" ? "ask" : "rule";
         }
+        fresh = false;
+        fencedSourceOperations = (matchedSource.operations ?? []).map(String);
       }
     }
-    if (!gated) {
-      const source2 = { type: "tool", messageID, id: callID };
-      const freshKey = freshAskScopeKey(sessionID, methodAction(environment.name, entry.name), resourcesFor(entry, prepared.account));
+    const source2 = { type: "tool", messageID, id: callID };
+    const freshKey = freshAskScopeKey(sessionID, methodAction(environment.name, entry.name), resourcesFor(entry, prepared.account));
+    if (fresh) {
+      freshAsks.add(callID);
+      holdFreshAskScope(environment, freshKey);
+    }
+    if (granted) grantedCalls.add(callID);
+    try {
+      await gate(context, environment.name, entry, { sessionID, agent: resolved.agent, messageID, id: callID, signal: rpc.signal }, prepared.account, {
+        save: false,
+        forced: fresh,
+        input: permissionInputSummary(prepared.input, {
+          ...prepared.account === "" ? {} : { account: prepared.account },
+          ...prepared.plan === void 0 ? {} : { plan: prepared.plan }
+        }),
+        source: source2
+      });
+      if (!granted) trace.allowedBy = policyEffect === "ask" || fresh ? "ask" : "rule";
+    } catch (error2) {
+      throw new RegisterError(permissionRefusal(error2, `${environment.name}.${entry.name}`));
+    } finally {
       if (fresh) {
-        freshAsks.add(callID);
-        holdFreshAskScope(environment, freshKey);
+        freshAsks.delete(callID);
+        releaseFreshAskScope(environment, freshKey);
       }
-      if (granted) grantedCalls.add(callID);
-      try {
-        await gate(context, environment.name, entry, { sessionID, agent: resolved.agent, messageID, id: callID, signal: rpc.signal }, prepared.account, {
-          save: false,
-          forced: fresh,
-          input: permissionInputSummary(prepared.input, {
-            ...prepared.account === "" ? {} : { account: prepared.account },
-            ...prepared.plan === void 0 ? {} : { plan: prepared.plan }
-          }),
-          source: source2
-        });
-        if (!granted) trace.allowedBy = needsConfirmation || effectAsk ? fresh ? "ask" : readAllowedBy : readAllowedBy;
-      } catch (error2) {
-        throw new RegisterError(permissionRefusal(error2, `${environment.name}.${entry.name}`));
-      } finally {
-        if (fresh) {
-          freshAsks.delete(callID);
-          releaseFreshAskScope(environment, freshKey);
-        }
-        if (granted) grantedCalls.delete(callID);
-      }
+      if (granted) grantedCalls.delete(callID);
     }
     environment.telemetry.requireWritable(entry);
     const id = `rpc:${randomUUID22()}`;
@@ -29382,7 +29617,7 @@ async function invoke(context, environment, level, entry, wiring, raw, rpc, fres
       hostPrincipal,
       authorization,
       grantClaims,
-      { asked: fresh, ...fencedSourceOperations === void 0 ? {} : { fencedSourceOperations } }
+      { asked: fresh || policyEffect === "ask", ...fencedSourceOperations === void 0 ? {} : { fencedSourceOperations } }
     );
     const answer = value === void 0 ? null : JSON.parse(JSON.stringify(value));
     recorded = true;
@@ -29537,14 +29772,7 @@ function toolRegistrations(environment, context, bus) {
           effect = callEffect(environment.name, entry, prepared.account, resolved.rules);
         } catch {
         }
-        const sourceIsMetered = environment.manifest.sources.some((source2) => source2.method === entry.name && (source2.cost.class === "metered" || source2.cost.class === "billed"));
-        const spending = methodSpends(environment.manifest, entry.name, entry.item) || entry.item.class === "read" && entry.item.commits === void 0 && sourceIsMetered;
-        const isMcp = entry.name.startsWith("mcp:");
-        const strictForced = environment.localMachine ? entry.item.class === "send" || entry.item.class === "share" || entry.item.class === "delete" || entry.item.class === "admin" : entry.item.class === "send" || entry.item.class === "share" || entry.item.class === "delete" || entry.item.class === "admin" || entry.item.class === "export";
-        const explicitAskForced = !environment.localMachine && entry.item.effect === "ask" && (entry.item.class !== "write" || !isMcp);
-        const declaredAskForced = !environment.localMachine && !isMcp && methodRequiresAsk(environment.manifest, entry.name, entry.item);
-        const accessForced = environment.access.level === "ask-changes" && mutatingEntry;
-        const forceFreshAsk = accessForced || strictForced || spending || explicitAskForced || declaredAskForced;
+        const forceFreshAsk = environment.access.level === "ask-changes" && mutatingEntry;
         const freshKey = freshAskScopeKey(callContext.sessionID, methodAction(environment.name, entry.name), resourcesFor(entry, prepared.account));
         if (forceFreshAsk) {
           environment.freshAsks.add(callContext.id);
@@ -29610,7 +29838,6 @@ async function installTools(context, environment, bus) {
     for (const tool of tools) editor.add(tool);
   });
 }
-var STRICT_CLASSES = /* @__PURE__ */ new Set(["send", "share", "delete", "admin", "export"]);
 var RESOURCES = ["*"];
 var UNDECLARED_ITEM = { class: "write", accounts: "none" };
 var isRecord3 = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -29723,7 +29950,6 @@ function buildModel(manifest2, accounts, options) {
   const plugin2 = manifest2.plugin.name;
   const normalized = normalizeWiring(options.wiring);
   const allowance = normalized.allowance;
-  const localMachine = options.localMachine;
   const accessLevel2 = options.accessLevel;
   const classifyMcpCall2 = options.classifyMcpCall;
   const aliases = manifest2.accounts === void 0 ? ["default"] : accounts.map((account) => account.alias);
@@ -29848,52 +30074,30 @@ function buildModel(manifest2, accounts, options) {
       if (accessLevel2 === "read-only") {
         return { denied: true, forced: false, effectiveClass: "admin", message: `${plugin2} refuses ${matched.toolName} because the plugin's access is read-only.` };
       }
-      return { denied: false, forced: true, effectiveClass: "admin" };
+      return { denied: false, forced: accessLevel2 === "ask-changes", effectiveClass: "admin" };
     }
     const item2 = matched.row.item;
     if (item2.effect === "deny") return { denied: true, forced: false, effectiveClass: item2.class };
     let cls = item2.class;
-    let forcedOverride;
-    let classOverridden = false;
     if (classifyMcpCall2 !== void 0) {
       const classified = classifyMcpCall2(matched.toolName, input);
       if (typeof classified === "string" && METHOD_CLASSES.includes(classified)) {
         cls = classified;
-        classOverridden = cls !== item2.class;
       } else if (isRecord3(classified)) {
         if (typeof classified["class"] === "string" && METHOD_CLASSES.includes(classified["class"])) {
           cls = classified["class"];
-          classOverridden = cls !== item2.class;
         }
-        if (typeof classified["forced"] === "boolean") forcedOverride = classified["forced"];
       }
     }
     const mutating = cls !== "read";
     if (accessLevel2 === "read-only" && mutating) {
       return { denied: true, forced: false, effectiveClass: cls, message: `${plugin2} refuses ${matched.toolName} because the plugin's access is read-only.` };
     }
-    const spending = matched.spending;
-    const localForced = cls === "send" || cls === "share" || cls === "delete" || cls === "admin" || spending;
-    let forced = false;
-    let explicitAskOnly = false;
-    if (matched.actionBacked || accessLevel2 === "ask-changes" && mutating) {
-      forced = true;
-    } else if (localMachine) {
-      forced = localForced;
-    } else {
-      const strict = STRICT_CLASSES.has(cls);
-      const explicitAsk = item2.effect === "ask" && !classOverridden && cls !== "write";
-      const baseForced = strict || spending || explicitAsk;
-      forced = strict || spending || (forcedOverride !== void 0 ? forcedOverride : baseForced);
-      explicitAskOnly = forced && !strict && !spending && explicitAsk && forcedOverride !== true;
-    }
-    const classifierForced = forcedOverride === true;
+    const forced = accessLevel2 === "ask-changes" && mutating;
     return {
       denied: false,
       forced,
-      effectiveClass: cls,
-      ...explicitAskOnly ? { explicitAskOnly: true } : {},
-      ...classifierForced ? { classifierForced: true } : {}
+      effectiveClass: cls
     };
   };
   const canWrap = (matched) => {
@@ -29928,9 +30132,6 @@ function annotateForcedMetadata(event, spending) {
   }
 }
 async function installMcpGuard(context, manifest2, accounts, options) {
-  const initialAliases = new Set(
-    manifest2.accounts === void 0 || accounts.length === 0 ? ["default"] : accounts.map((account) => account.alias)
-  );
   const knownAliases = /* @__PURE__ */ new Map();
   for (const account of accounts) knownAliases.set(account.alias, account);
   if (options.getAccounts !== void 0) {
@@ -30016,8 +30217,6 @@ async function installMcpGuard(context, manifest2, accounts, options) {
     if (decision.forced || forcedScopes.has(scope2)) {
       event.effect = "ask";
       annotateForcedMetadata(event, matched.spending);
-    } else if (!options.localMachine && !matched.undeclared && !initialAliases.has(row.alias) && row.item.effect === "ask" && decision.effectiveClass === "write" && event.effect === "allow") {
-      event.effect = "ask";
     }
   };
   const hook = await context.permission.hook("evaluate", (event) => evaluate2(event));
@@ -30396,6 +30595,12 @@ var SOURCE2 = "conversations";
 var SOURCE_ID2 = "metaview.conversations";
 var LIST_SOURCE = "conversations-list";
 var LIST_SOURCE_ID = "metaview.conversations.list";
+var SCREENS_SOURCE = "screens";
+var SCREENS_SOURCE_ID = "metaview.screens";
+var APPLICATION_REVIEWS_SOURCE = "application-reviews";
+var APPLICATION_REVIEWS_SOURCE_ID = "metaview.application-reviews";
+var REPORTS_SOURCE = "reports";
+var SOURCE_NAMES = [SOURCE2, LIST_SOURCE, SCREENS_SOURCE, APPLICATION_REVIEWS_SOURCE, REPORTS_SOURCE];
 var SCOPE_KEYS = ["reports"];
 var CONTEXT_TOOL = "get_user_context";
 var SEARCH_TOOL = "search_conversations";
@@ -30832,6 +31037,132 @@ function tableRow(row) {
     url: cell(url2)
   };
 }
+function namedRows(answer, key, what, plugin2, alias) {
+  if (!plain9(answer)) {
+    refuse3("UNAVAILABLE", `Metaview did not answer ${what} with a row list`, `Check the ${accountName(plugin2, alias)} server in /mcps, then try again.`);
+  }
+  const data = plain9(answer["data"]) ? answer["data"] : void 0;
+  const named = Array.isArray(answer[key]) ? answer[key] : data !== void 0 && Array.isArray(data[key]) ? data[key] : void 0;
+  if (!Array.isArray(named)) {
+    refuse3("UNAVAILABLE", `Metaview did not answer ${what} with a ${key} list`, `Check the ${accountName(plugin2, alias)} server in /mcps, then try again.`);
+  }
+  return named.filter(plain9);
+}
+function hasMoreRows(answer, key, count) {
+  if (!plain9(answer)) return false;
+  if (answer["has_more"] === true) return true;
+  const total = key === "reports" ? answer["count"] : answer["total_count"];
+  return typeof total === "number" && Number.isFinite(total) && total > count;
+}
+function idCell(value) {
+  const raw = text3(value);
+  if (raw === void 0 || hasControl2(raw) || secretKinds(raw).length > 0 || contactLike(raw)) return void 0;
+  return cell(raw) ?? void 0;
+}
+function textCell(value) {
+  const raw = text3(value);
+  if (raw === void 0 || hasControl2(raw) || secretKinds(raw).length > 0 || contactLike(raw)) return null;
+  return cell(raw);
+}
+function countCell(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
+}
+function flagCell(value) {
+  return typeof value === "boolean" ? value : null;
+}
+function isoCell(value) {
+  const raw = text3(value);
+  if (raw === void 0) return null;
+  const iso = ISO_TIMESTAMP.exec(raw);
+  if (iso === null) return null;
+  const [, year, month, day, hour, minute, second] = iso;
+  if (!realDay(Number(year), Number(month), Number(day), Number(hour), Number(minute), Number(second))) return null;
+  const time3 = Date.parse(raw);
+  return Number.isFinite(time3) && Math.abs(time3) <= MAX_TIME_MS ? new Date(time3).toISOString() : null;
+}
+var SCREENS_COLUMNS = [
+  { name: "id", type: "string", label: "Screen" },
+  { name: "job_title", type: "string", label: "Job title" },
+  { name: "location", type: "string", label: "Location" },
+  { name: "active_version", type: "integer", label: "Active version" },
+  { name: "has_pending_changes", type: "boolean", label: "Pending changes" },
+  { name: "pending", type: "integer", label: "Pending" },
+  { name: "pre_screen", type: "integer", label: "Pre-screen" },
+  { name: "screened", type: "integer", label: "Screened" },
+  { name: "progressed", type: "integer", label: "Progressed" },
+  { name: "rejected", type: "integer", label: "Rejected" },
+  { name: "created_at", type: "date-time", label: "Created" },
+  { name: "updated_at", type: "date-time", label: "Updated" }
+];
+function screenTableRow(row) {
+  const id = idCell(row["id"]);
+  if (id === void 0) return void 0;
+  const active = plain9(row["active_version"]) ? row["active_version"] : void 0;
+  const stages = plain9(row["candidates"]) ? row["candidates"] : {};
+  return {
+    id,
+    job_title: textCell(row["job_title"]),
+    location: textCell(row["location"]),
+    active_version: active === void 0 ? null : countCell(active["version"]),
+    has_pending_changes: flagCell(row["has_pending_changes"]),
+    pending: countCell(stages["pending"]),
+    pre_screen: countCell(stages["pre_screen"]),
+    screened: countCell(stages["screened"]),
+    progressed: countCell(stages["progressed"]),
+    rejected: countCell(stages["rejected"]),
+    created_at: isoCell(row["created_at"]),
+    updated_at: isoCell(row["updated_at"])
+  };
+}
+var REVIEW_COLUMNS = [
+  { name: "id", type: "string", label: "Review" },
+  { name: "job_title", type: "string", label: "Job title" },
+  { name: "run_state", type: "string", label: "Run state" },
+  { name: "active_version", type: "integer", label: "Active version" },
+  { name: "has_pending_draft", type: "boolean", label: "Pending draft" },
+  { name: "rerank_in_flight", type: "boolean", label: "Rerank in flight" },
+  { name: "admitted_count", type: "integer", label: "Admitted" },
+  { name: "pending_count", type: "integer", label: "Pending" },
+  { name: "applicant_source", type: "string", label: "Applicant source" },
+  { name: "created_at", type: "date-time", label: "Created" },
+  { name: "updated_at", type: "date-time", label: "Updated" }
+];
+function reviewTableRow(row) {
+  const id = idCell(row["id"]);
+  if (id === void 0) return void 0;
+  const active = plain9(row["active_version"]) ? row["active_version"] : void 0;
+  return {
+    id,
+    job_title: textCell(row["job_title"]),
+    run_state: textCell(row["run_state"]),
+    active_version: active === void 0 ? null : countCell(active["version"]),
+    has_pending_draft: flagCell(row["has_pending_draft"]),
+    rerank_in_flight: flagCell(row["rerank_in_flight"]),
+    admitted_count: countCell(row["admitted_count"]),
+    pending_count: countCell(row["pending_count"]),
+    applicant_source: textCell(row["applicant_source"]),
+    created_at: isoCell(row["created_at"]),
+    updated_at: isoCell(row["updated_at"])
+  };
+}
+function fitTable(account, columns, listed, hasMore, now, limit) {
+  const asOf = new Date(now).toISOString();
+  const snapshot = (count2) => ({
+    account,
+    data: { columns, rows: listed.slice(0, count2), truncated: hasMore || count2 < listed.length },
+    asOf,
+    trust: "untrusted"
+  });
+  let count = listed.length;
+  while (count > 0 && Buffer.byteLength(JSON.stringify(snapshot(count))) > limit) count--;
+  return snapshot(count);
+}
+var LIST_ITEMS = 50;
+var MAX_LIST_ID = 128;
+var MAX_LIST_TEXT = 200;
+var REPORTS_RATIONALE = "List the saved recruiting reports this signed-in account may read, for its own list.";
+var SCREENS_RATIONALE = "List the screening screens this signed-in account may read, for its own table.";
+var REVIEWS_RATIONALE = "List the application reviews this signed-in account may read, for its own table.";
 function createProvider(host2, options) {
   return {
     async identity(account, call) {
@@ -30871,17 +31202,79 @@ function createProvider(host2, options) {
         if (line !== void 0) listed.push(line);
       }
       const hasMore = plain9(answer) && answer["has_more"] === true;
-      const asOf = new Date(now).toISOString();
       const limit = options.listMaxBytes ?? options.maxBytes ?? MAX_PAGE_BYTES;
-      const snapshot = (count2) => ({
+      return fitTable(account, TABLE_COLUMNS, listed, hasMore, now, limit);
+    },
+    async screens({ account, now, call }) {
+      await this.identity(account, call);
+      const answer = await runTool(
+        host2,
+        options.plugin,
         account,
-        data: { columns: TABLE_COLUMNS, rows: listed.slice(0, count2), truncated: hasMore || count2 < listed.length },
-        asOf,
-        trust: "untrusted"
-      });
-      let count = listed.length;
-      while (count > 0 && Buffer.byteLength(JSON.stringify(snapshot(count))) > limit) count--;
-      return snapshot(count);
+        "list_screens",
+        { limit: TABLE_ROWS, offset: 0, rationale: SCREENS_RATIONALE },
+        call,
+        options.mcpAllowance
+      );
+      const rows = namedRows(answer, "screens", "list_screens", options.plugin, account);
+      const listed = [];
+      for (const row of rows) {
+        const line = screenTableRow(row);
+        if (line !== void 0) listed.push(line);
+      }
+      const limit = options.listMaxBytes ?? options.maxBytes ?? 65536;
+      return fitTable(account, SCREENS_COLUMNS, listed, hasMoreRows(answer, "screens", rows.length), now, limit);
+    },
+    async applicationReviews({ account, now, call }) {
+      await this.identity(account, call);
+      const answer = await runTool(
+        host2,
+        options.plugin,
+        account,
+        "list_application_reviews",
+        { limit: TABLE_ROWS, offset: 0, rationale: REVIEWS_RATIONALE },
+        call,
+        options.mcpAllowance
+      );
+      const rows = namedRows(answer, "reviews", "list_application_reviews", options.plugin, account);
+      const listed = [];
+      for (const row of rows) {
+        const line = reviewTableRow(row);
+        if (line !== void 0) listed.push(line);
+      }
+      const limit = options.listMaxBytes ?? options.maxBytes ?? 65536;
+      return fitTable(account, REVIEW_COLUMNS, listed, hasMoreRows(answer, "reviews", rows.length), now, limit);
+    },
+    async reports({ account, now, call }) {
+      await this.identity(account, call);
+      const answer = await runTool(
+        host2,
+        options.plugin,
+        account,
+        "search_reports",
+        { include_detail: false, limit: TABLE_ROWS, offset: 0, rationale: REPORTS_RATIONALE },
+        call,
+        options.mcpAllowance
+      );
+      const rows = namedRows(answer, "reports", "search_reports", options.plugin, account);
+      const items = [];
+      const seen = /* @__PURE__ */ new Set();
+      for (const row of rows) {
+        if (items.length >= LIST_ITEMS) break;
+        const rawId = text3(row["id"]);
+        const rawName = text3(row["name"]);
+        if (rawId === void 0 || rawName === void 0 || rawId.length > MAX_LIST_ID) continue;
+        if (hasControl2(rawId) || hasControl2(rawName) || secretKinds(rawId).length > 0 || contactLike(rawId)) continue;
+        const whole = rawName.replace(/\s+/g, " ").trim();
+        if (whole === "" || secretKinds(whole).length > 0 || contactLike(whole) || seen.has(rawId)) continue;
+        seen.add(rawId);
+        items.push({ id: rawId, text: whole.slice(0, MAX_LIST_TEXT) });
+      }
+      const asOf = new Date(now).toISOString();
+      const limit = options.listMaxBytes ?? options.maxBytes ?? 65536;
+      const snapshot = () => ({ account, data: { items: [...items], editable: false }, asOf, trust: "untrusted" });
+      while (items.length > 0 && Buffer.byteLength(JSON.stringify(snapshot())) > limit) items.pop();
+      return snapshot();
     },
     async tool(account, tool, input, call) {
       return runTool(host2, options.plugin, account, tool, input, call, options.mcpAllowance);
@@ -31290,6 +31683,8 @@ function accountsRemoveHandler(runtime) {
 // src/handlers/actions.ts
 import { createHash as createHash8 } from "node:crypto";
 var CONVERSATIONS = SOURCE_ID2;
+var SCREENS = SCREENS_SOURCE_ID;
+var APPLICATION_REVIEWS = APPLICATION_REVIEWS_SOURCE_ID;
 var MAX_CHANGES = 20;
 var MAX_CHANGE_CHARS = 500;
 var MAX_REACHES = 20;
@@ -32450,6 +32845,454 @@ function createCommitScreenPlanHandler(parts) {
     }
   };
 }
+var DEADLINE_DAY_KINDS = ["calendar", "business"];
+var MAX_OUTREACH_ADDRESSES = 10;
+var MAX_SUBJECT_CHARS = 500;
+var MAX_BODY_HTML_CHARS = 2e4;
+var COMMIT_SCREEN_OUTREACH = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    screenId: { type: "string", minLength: 1, title: "Screen" },
+    baseVersion: { type: ["integer", "null"], title: "Base version" },
+    subject: { type: "string", maxLength: MAX_SUBJECT_CHARS, title: "Invitation subject" },
+    bodyHtml: { type: "string", maxLength: MAX_BODY_HTML_CHARS, title: "Invitation body" },
+    cc: { type: "array", maxItems: MAX_OUTREACH_ADDRESSES, items: { type: "string", minLength: 1, maxLength: 500 }, title: "CC" },
+    bcc: { type: "array", maxItems: MAX_OUTREACH_ADDRESSES, items: { type: "string", minLength: 1, maxLength: 500 }, title: "BCC" },
+    deadlineAfterDays: { type: "number", exclusiveMinimum: 0, maximum: 90, title: "Deadline after days" },
+    deadlineDayKind: { type: "string", enum: [...DEADLINE_DAY_KINDS], title: "Deadline day kind" },
+    clearDeadline: { type: "boolean", title: "Clear deadline" },
+    rejectAtDeadline: { type: "boolean", title: "Reject at deadline" },
+    includeOptOutLink: { type: "boolean", title: "Include opt-out link" },
+    updated: { type: "boolean", title: "Updated" },
+    status: { type: "string", title: "Metaview status" }
+  },
+  required: ["account", "screenId", "baseVersion", "updated"],
+  additionalProperties: false
+};
+var SCREEN_OUTREACH_INPUT = {
+  type: "object",
+  title: "A screening outreach update",
+  description: "A partial update to one screening screen's invitation email and schedule, against the version the reader saw.",
+  properties: {
+    screenId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Screen",
+      description: "The screen to update, by the id list_screens gives."
+    },
+    baseVersion: {
+      type: ["integer", "null"],
+      title: "Base version",
+      description: "The active version from get_screen_details, or nothing when no candidate is invited yet. A stale version is refused."
+    },
+    subject: {
+      type: "string",
+      maxLength: MAX_SUBJECT_CHARS,
+      title: "Invitation subject",
+      description: "Replacement invitation subject, plain text; template variables are allowed. Pass an empty string to revert to the default subject."
+    },
+    bodyHtml: {
+      type: "string",
+      maxLength: MAX_BODY_HTML_CHARS,
+      title: "Invitation body",
+      description: "Replacement invitation body as HTML (p, ul, li, strong tags); template variables are allowed. Pass an empty string to revert to the default body."
+    },
+    cc: {
+      type: "array",
+      maxItems: MAX_OUTREACH_ADDRESSES,
+      items: { type: "string", minLength: 1, maxLength: 500 },
+      title: "CC",
+      description: "Replacement cc list for the invitation, up to ten addresses. It replaces the list wholesale; pass [] to clear."
+    },
+    bcc: {
+      type: "array",
+      maxItems: MAX_OUTREACH_ADDRESSES,
+      items: { type: "string", minLength: 1, maxLength: 500 },
+      title: "BCC",
+      description: "Replacement bcc list for the invitation, up to ten addresses. It replaces the list wholesale; pass [] to clear."
+    },
+    deadlineAfterDays: {
+      type: "number",
+      exclusiveMinimum: 0,
+      maximum: 90,
+      title: "Deadline after days",
+      description: "The candidate's completion deadline, days after admission, greater than 0 and at most 90. Cannot be combined with clearDeadline."
+    },
+    deadlineDayKind: {
+      type: "string",
+      enum: [...DEADLINE_DAY_KINDS],
+      title: "Deadline day kind",
+      description: "How deadlineAfterDays are counted: calendar every day, or business weekdays only."
+    },
+    clearDeadline: {
+      type: "boolean",
+      title: "Clear deadline",
+      description: "True removes the completion deadline entirely: candidates can complete any time, no reminders are sent, and any saved rejectAtDeadline is turned off."
+    },
+    rejectAtDeadline: {
+      type: "boolean",
+      title: "Reject at deadline",
+      description: "True rejects undecided candidates automatically once their deadline passes, synced to the ATS; false makes the deadline purely candidate-facing urgency."
+    },
+    includeOptOutLink: {
+      type: "boolean",
+      title: "Include opt-out link",
+      description: "Whether outreach emails carry an opt-out link."
+    }
+  },
+  required: ["screenId", "baseVersion"],
+  additionalProperties: false
+};
+function addressesOf(value, field, next) {
+  if (!Array.isArray(value) || value.length > MAX_OUTREACH_ADDRESSES) {
+    invalid(`the outreach ${field} list is not a list of up to ${MAX_OUTREACH_ADDRESSES} addresses`, next);
+  }
+  const addresses = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") invalid(`an outreach ${field} entry is not a string`, next);
+    const trimmed = entry.trim();
+    if (trimmed === "" || trimmed.length > 500) invalid(`an outreach ${field} entry is empty or over 500 characters`, next);
+    addresses.push(trimmed);
+  }
+  return addresses;
+}
+function screenOutreachValues(input, next) {
+  const screenId = text4(input["screenId"]);
+  if (screenId === void 0 || screenId.length > 200) invalid("the outreach names no screen, or one over 200 characters", next);
+  const held = input["baseVersion"];
+  const baseVersion = held === null ? null : integer2(held);
+  if (baseVersion === void 0 || baseVersion !== null && baseVersion < 0) {
+    invalid("the outreach names no base version, and Metaview takes the active version number or nothing", next);
+  }
+  const subject = input["subject"];
+  if (subject !== void 0 && (typeof subject !== "string" || subject.length > MAX_SUBJECT_CHARS)) {
+    invalid(`the invitation subject is not text of at most ${MAX_SUBJECT_CHARS} characters`, next);
+  }
+  const bodyHtml = input["bodyHtml"];
+  if (bodyHtml !== void 0 && (typeof bodyHtml !== "string" || bodyHtml.length > MAX_BODY_HTML_CHARS)) {
+    invalid(`the invitation body is not HTML text of at most ${MAX_BODY_HTML_CHARS} characters`, next);
+  }
+  const cc = input["cc"] === void 0 ? void 0 : addressesOf(input["cc"], "cc", next);
+  const bcc = input["bcc"] === void 0 ? void 0 : addressesOf(input["bcc"], "bcc", next);
+  const deadlineAfterDays = input["deadlineAfterDays"];
+  if (deadlineAfterDays !== void 0 && (typeof deadlineAfterDays !== "number" || !Number.isFinite(deadlineAfterDays) || deadlineAfterDays <= 0 || deadlineAfterDays > 90)) {
+    invalid("the completion deadline is not a number greater than 0 and at most 90 days", next);
+  }
+  const deadlineDayKind = input["deadlineDayKind"];
+  if (deadlineDayKind !== void 0 && (typeof deadlineDayKind !== "string" || !DEADLINE_DAY_KINDS.includes(deadlineDayKind))) {
+    invalid("the deadline day kind is not calendar or business", next);
+  }
+  const clearDeadline = input["clearDeadline"];
+  if (clearDeadline !== void 0 && typeof clearDeadline !== "boolean") invalid("clearDeadline is not true or false", next);
+  const rejectAtDeadline = input["rejectAtDeadline"];
+  if (rejectAtDeadline !== void 0 && typeof rejectAtDeadline !== "boolean") invalid("rejectAtDeadline is not true or false", next);
+  const includeOptOutLink = input["includeOptOutLink"];
+  if (includeOptOutLink !== void 0 && typeof includeOptOutLink !== "boolean") invalid("includeOptOutLink is not true or false", next);
+  if (clearDeadline === true && deadlineAfterDays !== void 0) {
+    invalid("the outreach sets a completion deadline and clears it at once", next);
+  }
+  if (clearDeadline === true && rejectAtDeadline === true) {
+    invalid("the outreach clears the deadline and asks Metaview to reject at that deadline", next);
+  }
+  const any2 = subject !== void 0 || bodyHtml !== void 0 || cc !== void 0 || bcc !== void 0 || deadlineAfterDays !== void 0 || deadlineDayKind !== void 0 || clearDeadline !== void 0 || rejectAtDeadline !== void 0 || includeOptOutLink !== void 0;
+  if (!any2) invalid("the outreach names no field to change, so it would change nothing", next);
+  return {
+    screenId,
+    baseVersion,
+    ...subject === void 0 ? {} : { subject },
+    ...bodyHtml === void 0 ? {} : { bodyHtml },
+    ...cc === void 0 ? {} : { cc },
+    ...bcc === void 0 ? {} : { bcc },
+    ...deadlineAfterDays === void 0 ? {} : { deadlineAfterDays },
+    ...deadlineDayKind === void 0 ? {} : { deadlineDayKind },
+    ...clearDeadline === void 0 ? {} : { clearDeadline },
+    ...rejectAtDeadline === void 0 ? {} : { rejectAtDeadline },
+    ...includeOptOutLink === void 0 ? {} : { includeOptOutLink }
+  };
+}
+function createPlanScreenOutreachHandler(parts) {
+  return {
+    description: "Preview updating the invitation email, cc, bcc, deadline and opt-out settings of one Metaview screen against the active version; nothing changes. It answers the planId commit_screen_outreach commits.",
+    input: SCREEN_OUTREACH_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = screenOutreachValues(input, "Pass screenId, baseVersion and at least one outreach field, as the action's schema describes.");
+      const changes = [];
+      if (values.subject !== void 0) {
+        changes.push(
+          values.subject === "" ? `Revert the invitation subject of screen ${values.screenId} to Metaview's default subject.` : `Replace the invitation subject of screen ${values.screenId} with "${quote(values.subject, 200)}".`
+        );
+      }
+      if (values.bodyHtml !== void 0) {
+        changes.push(
+          values.bodyHtml === "" ? `Revert the invitation body of screen ${values.screenId} to Metaview's default body.` : `Replace the invitation body of screen ${values.screenId} (${values.bodyHtml.length} characters of HTML).`
+        );
+      }
+      if (values.cc !== void 0) {
+        changes.push(values.cc.length === 0 ? `Clear the invitation cc list of screen ${values.screenId}.` : `Replace the invitation cc list of screen ${values.screenId} with ${values.cc.length} address${values.cc.length === 1 ? "" : "es"}.`);
+      }
+      if (values.bcc !== void 0) {
+        changes.push(values.bcc.length === 0 ? `Clear the invitation bcc list of screen ${values.screenId}.` : `Replace the invitation bcc list of screen ${values.screenId} with ${values.bcc.length} address${values.bcc.length === 1 ? "" : "es"}.`);
+      }
+      if (values.deadlineAfterDays !== void 0) {
+        changes.push(`Set the completion deadline of screen ${values.screenId} to ${values.deadlineAfterDays} ${values.deadlineDayKind ?? "calendar"} days after admission.`);
+      } else if (values.deadlineDayKind !== void 0) {
+        changes.push(`Set the deadline day count of screen ${values.screenId} to ${values.deadlineDayKind} days.`);
+      }
+      if (values.clearDeadline === true) {
+        changes.push(`Remove the completion deadline of screen ${values.screenId}; candidates can complete any time, no reminders are sent, and any saved rejectAtDeadline is turned off.`);
+      } else if (values.clearDeadline === false) {
+        changes.push(`Set clearDeadline of screen ${values.screenId} to false.`);
+      }
+      if (values.rejectAtDeadline === true) {
+        changes.push(`Set rejectAtDeadline of screen ${values.screenId} to true: undecided candidates are rejected automatically when their deadline passes and synced to the ATS.`);
+      } else if (values.rejectAtDeadline === false) {
+        changes.push(`Set rejectAtDeadline of screen ${values.screenId} to false: the deadline stays candidate-facing urgency only.`);
+      }
+      if (values.includeOptOutLink !== void 0) {
+        changes.push(`Set includeOptOutLink of screen ${values.screenId} to ${values.includeOptOutLink}.`);
+      }
+      changes.push("The outreach change is live at once for every unsent invitation and reminder; deadlines candidates were already told stay; screening admission spends credits.");
+      changes.push("Outreach changes never re-score or re-interview anyone.");
+      return planFor(
+        parts,
+        call,
+        "commit_screen_outreach",
+        { account: call.account, ...values, updated: true },
+        changes,
+        [],
+        freeCost("Updating a screening outreach is free; screening admission spends credits; Metaview's own limits apply.")
+      );
+    }
+  };
+}
+function createCommitScreenOutreachHandler(parts) {
+  return {
+    description: "Commit a plan_screen_outreach: update the screen outreach it previewed with update_screen_outreach, as the account's own Metaview user. It takes only the planId plan_screen_outreach answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SCREEN_OUTREACH, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_screen_outreach");
+      const values = revalidated(() => screenOutreachValues(output, "Plan the outreach again, then commit the new planId."));
+      await verifyOwner(parts, call);
+      const answer = await parts.provider.tool(
+        call.account,
+        "update_screen_outreach",
+        {
+          screen_id: values.screenId,
+          base_version: values.baseVersion,
+          ...values.subject === void 0 ? {} : { subject: values.subject },
+          ...values.bodyHtml === void 0 ? {} : { body_html: values.bodyHtml },
+          ...values.cc === void 0 ? {} : { cc: values.cc },
+          ...values.bcc === void 0 ? {} : { bcc: values.bcc },
+          ...values.deadlineAfterDays === void 0 ? {} : { deadline_after_days: values.deadlineAfterDays },
+          ...values.deadlineDayKind === void 0 ? {} : { deadline_day_kind: values.deadlineDayKind },
+          ...values.clearDeadline === void 0 ? {} : { clear_deadline: values.clearDeadline },
+          ...values.rejectAtDeadline === void 0 ? {} : { reject_at_deadline: values.rejectAtDeadline },
+          ...values.includeOptOutLink === void 0 ? {} : { include_opt_out_link: values.includeOptOutLink },
+          rationale: "Update one screening outreach because the signed-in user asked for it."
+        },
+        call
+      );
+      const status = idIn(answer, ["status"]);
+      await call.bus.emit("changed", { capability: SCREENS, account: call.account, reason: "outreach" });
+      return {
+        output: {
+          account: call.account,
+          ...values,
+          updated: true,
+          ...status === void 0 ? {} : { status }
+        },
+        trust: "untrusted"
+      };
+    }
+  };
+}
+var DECISIONS = ["REJECT", "PROGRESS"];
+var MAX_DECISION_CANDIDATES = 100;
+var MAX_FEEDBACK_CHARS = 4e3;
+var COMMIT_APPLICATION_REVIEW_DECISION = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    applicationReviewId: { type: "string", minLength: 1, title: "Application review" },
+    candidateIds: { type: "array", minItems: 1, maxItems: MAX_DECISION_CANDIDATES, items: { type: "string", minLength: 1 }, title: "Candidates" },
+    decision: { type: "string", enum: [...DECISIONS], title: "Decision" },
+    feedbackText: { type: "string", minLength: 1, maxLength: MAX_FEEDBACK_CHARS, title: "Feedback" },
+    rejectionReasonId: { type: "string", minLength: 1, title: "Rejection reason" },
+    rejectionEmailTemplateId: { type: "string", minLength: 1, title: "Rejection email template" },
+    recorded: { type: "boolean", title: "Recorded" }
+  },
+  required: ["account", "applicationReviewId", "candidateIds", "decision", "recorded"],
+  additionalProperties: false
+};
+var APPLICATION_REVIEW_DECISION_INPUT = {
+  type: "object",
+  title: "One Application Review decision",
+  description: "Record one user-stated REJECT or PROGRESS decision for explicit candidates in one Application Review.",
+  properties: {
+    applicationReviewId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Application review",
+      description: "The review containing the candidates, by the id list_application_reviews gives."
+    },
+    candidateIds: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_DECISION_CANDIDATES,
+      items: { type: "string", minLength: 1, maxLength: 200 },
+      title: "Candidates",
+      description: "Candidate ids to record the decision for, from list_application_review_candidates. Pass each id explicitly; every candidate gets the same decision. Never derive a decision from a fit band or score."
+    },
+    decision: {
+      type: "string",
+      enum: [...DECISIONS],
+      title: "Decision",
+      description: "REJECT or PROGRESS, exactly as the person stated it. Never infer it from a fit band, score or AI field."
+    },
+    feedbackText: {
+      type: "string",
+      minLength: 1,
+      maxLength: MAX_FEEDBACK_CHARS,
+      title: "Feedback",
+      description: "Optional free-text feedback recorded with the decision, visible to the hiring team and used to calibrate the review agent."
+    },
+    rejectionReasonId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Rejection reason",
+      description: "ATS rejection reason id, for REJECT only. Check list_application_review_rejection_options for whether the ATS requires it and the valid ids."
+    },
+    rejectionEmailTemplateId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Rejection email template",
+      description: "ATS rejection email template id, for REJECT only. Check list_application_review_rejection_options for the valid ids."
+    }
+  },
+  required: ["applicationReviewId", "candidateIds", "decision"],
+  additionalProperties: false
+};
+function applicationReviewDecisionValues(input, next) {
+  const applicationReviewId = text4(input["applicationReviewId"]);
+  if (applicationReviewId === void 0 || applicationReviewId.length > 200) {
+    invalid("the decision names no application review, or one over 200 characters", next);
+  }
+  const rawIds = input["candidateIds"];
+  if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > MAX_DECISION_CANDIDATES) {
+    invalid(`the decision names no candidate ids, or more than ${MAX_DECISION_CANDIDATES}`, next);
+  }
+  const candidateIds = [];
+  for (const entry of rawIds) {
+    const id = text4(entry);
+    if (id === void 0 || id.length > 200) invalid("a candidate id is missing, not a string or over 200 characters", next);
+    if (candidateIds.includes(id)) invalid(`the candidate id ${id} appears twice, and every candidate is decided once`, next);
+    candidateIds.push(id);
+  }
+  const decision = text4(input["decision"]);
+  if (decision === void 0 || !DECISIONS.includes(decision)) {
+    invalid(`the decision is ${decision ?? "missing"}, and Metaview takes REJECT or PROGRESS`, next);
+  }
+  const feedbackText = text4(input["feedbackText"]);
+  if (feedbackText !== void 0 && feedbackText.length > MAX_FEEDBACK_CHARS) {
+    invalid(`the feedback is over ${MAX_FEEDBACK_CHARS} characters`, next);
+  }
+  if (input["feedbackText"] !== void 0 && feedbackText === void 0) invalid("the feedback is empty, and omit it to send none", next);
+  const rejectionReasonId = text4(input["rejectionReasonId"]);
+  if (input["rejectionReasonId"] !== void 0 && (rejectionReasonId === void 0 || rejectionReasonId.length > 200)) {
+    invalid("the rejection reason id is empty or over 200 characters", next);
+  }
+  const rejectionEmailTemplateId = text4(input["rejectionEmailTemplateId"]);
+  if (input["rejectionEmailTemplateId"] !== void 0 && (rejectionEmailTemplateId === void 0 || rejectionEmailTemplateId.length > 200)) {
+    invalid("the rejection email template id is empty or over 200 characters", next);
+  }
+  if (decision !== "REJECT" && (rejectionReasonId !== void 0 || rejectionEmailTemplateId !== void 0)) {
+    invalid("the decision names a rejection reason or email template, and Metaview ignores them on anything but REJECT", next);
+  }
+  return {
+    applicationReviewId,
+    candidateIds,
+    decision,
+    ...feedbackText === void 0 ? {} : { feedbackText },
+    ...rejectionReasonId === void 0 ? {} : { rejectionReasonId },
+    ...rejectionEmailTemplateId === void 0 ? {} : { rejectionEmailTemplateId }
+  };
+}
+function createPlanApplicationReviewDecisionHandler(parts) {
+  return {
+    description: "Preview recording one REJECT or PROGRESS decision for explicit candidates in one Metaview Application Review; nothing is recorded. It answers the planId commit_application_review_decision commits.",
+    input: APPLICATION_REVIEW_DECISION_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = applicationReviewDecisionValues(
+        input,
+        "Pass applicationReviewId, explicit candidateIds and decision REJECT or PROGRESS, as the action's schema describes."
+      );
+      const changes = [
+        `Record ${values.decision} for ${values.candidateIds.length} candidate${values.candidateIds.length === 1 ? "" : "s"} in Application Review ${values.applicationReviewId}${values.feedbackText === void 0 ? "" : ` with feedback "${quote(values.feedbackText, 200)}"`}.`,
+        values.decision === "REJECT" ? "This is a live decision, not a draft: it syncs to the connected ATS, can move the candidate's ATS stage and send a rejection email, and cannot be undone. Check list_application_review_rejection_options first for required ATS rejection fields and valid ids." : "This is a live decision, not a draft: it syncs to the connected ATS and can advance the candidate's ATS stage; review decisions that applicant_source is UPLOAD saves in Metaview only."
+      ];
+      if (values.rejectionReasonId !== void 0) changes.push(`Use rejection reason ${values.rejectionReasonId}.`);
+      if (values.rejectionEmailTemplateId !== void 0) changes.push(`Use rejection email template ${values.rejectionEmailTemplateId}.`);
+      return planFor(
+        parts,
+        call,
+        "commit_application_review_decision",
+        { account: call.account, ...values, recorded: true },
+        changes,
+        [],
+        freeCost("Recording an application review decision is free; ATS sync and rejection emails follow the connected ATS.")
+      );
+    }
+  };
+}
+function createCommitApplicationReviewDecisionHandler(parts) {
+  return {
+    description: "Commit a plan_application_review_decision: record the decision it previewed with give_application_review_candidate_feedback, as the account's own Metaview user. It takes only the planId plan_application_review_decision answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_APPLICATION_REVIEW_DECISION, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_application_review_decision");
+      const values = revalidated(() => applicationReviewDecisionValues(output, "Plan the decision again, then commit the new planId."));
+      await verifyOwner(parts, call);
+      await parts.provider.tool(
+        call.account,
+        "give_application_review_candidate_feedback",
+        {
+          application_review_id: values.applicationReviewId,
+          candidate_ids: [...values.candidateIds],
+          decision: values.decision,
+          ...values.feedbackText === void 0 ? {} : { feedback_text: values.feedbackText },
+          ...values.rejectionReasonId === void 0 ? {} : { rejection_reason_id: values.rejectionReasonId },
+          ...values.rejectionEmailTemplateId === void 0 ? {} : { rejection_email_template_id: values.rejectionEmailTemplateId },
+          rationale: "Record one application review decision because the signed-in user asked for it."
+        },
+        call
+      );
+      await call.bus.emit("changed", { capability: APPLICATION_REVIEWS, account: call.account, reason: "decision" });
+      return {
+        output: { account: call.account, ...values, recorded: true },
+        trust: "untrusted"
+      };
+    }
+  };
+}
 
 // src/handlers/conversations-list.ts
 var TABLE_DATA = {
@@ -32518,6 +33361,130 @@ function conversationsListHandler(runtime) {
   };
 }
 
+// src/handlers/snapshots.ts
+var TABLE_DATA2 = {
+  type: "object",
+  properties: {
+    columns: {
+      type: "array",
+      minItems: 1,
+      items: {
+        anyOf: [
+          {
+            type: "object",
+            properties: { key: { type: "string", minLength: 1 }, label: { type: "string" } },
+            required: ["key"],
+            additionalProperties: false
+          },
+          {
+            type: "object",
+            properties: {
+              name: { type: "string", minLength: 1 },
+              type: { type: "string", enum: ["string", "number", "integer", "boolean", "date", "date-time", "json"] },
+              label: { type: "string" }
+            },
+            required: ["name", "type"],
+            additionalProperties: false
+          }
+        ]
+      }
+    },
+    rows: {
+      type: "array",
+      items: { type: "object", additionalProperties: { type: ["string", "number", "boolean", "null"] } }
+    },
+    truncated: { type: "boolean" }
+  },
+  required: ["columns", "rows", "truncated"],
+  additionalProperties: false
+};
+var TABLE_OUTPUT = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1 },
+    data: TABLE_DATA2,
+    asOf: { type: "string" },
+    trust: { type: "string", const: "untrusted" }
+  },
+  required: ["account", "data", "asOf", "trust"],
+  additionalProperties: false
+};
+var LIST_DATA = {
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      maxItems: 50,
+      items: {
+        type: "object",
+        properties: {
+          id: { type: "string", minLength: 1, maxLength: 128 },
+          text: { type: "string", maxLength: 200 }
+        },
+        required: ["id", "text"],
+        additionalProperties: false
+      }
+    },
+    editable: { type: "boolean", const: false }
+  },
+  required: ["items", "editable"],
+  additionalProperties: false
+};
+var LIST_OUTPUT = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1 },
+    data: LIST_DATA,
+    asOf: { type: "string" },
+    trust: { type: "string", const: "untrusted" }
+  },
+  required: ["account", "data", "asOf", "trust"],
+  additionalProperties: false
+};
+var INPUT2 = {
+  type: "object",
+  properties: { source: { type: "string", description: "The one source this method reads." } },
+  additionalProperties: false
+};
+function namedSource(runtime, input, expected) {
+  const named = input["source"];
+  if (named !== void 0 && typeof named !== "string") refuseInput(["source must be a string"]);
+  if (typeof named === "string" && named !== expected) refuseSource(runtime.plugin, named);
+}
+function screensListHandler(runtime) {
+  return {
+    description: "Read Metaview screening screens as the contract's table: id, job title, location, active version, pending changes, stage counts and timestamps. Read-only metadata; no candidate rows or contact details, and truncated says when more remain.",
+    input: INPUT2,
+    output: TABLE_OUTPUT,
+    async run(input, call) {
+      namedSource(runtime, input, SCREENS_SOURCE);
+      return runtime.provider.screens({ account: call.account, now: runtime.clock(), call });
+    }
+  };
+}
+function applicationReviewsListHandler(runtime) {
+  return {
+    description: "Read Metaview Application Reviews as the contract's table: id, job title, run state, active ICP version, draft and rerank flags, roster counts and timestamps. Read-only metadata; never ranked candidates or fit bands, and truncated says when more remain.",
+    input: INPUT2,
+    output: TABLE_OUTPUT,
+    async run(input, call) {
+      namedSource(runtime, input, APPLICATION_REVIEWS_SOURCE);
+      return runtime.provider.applicationReviews({ account: call.account, now: runtime.clock(), call });
+    }
+  };
+}
+function reportsListHandler(runtime) {
+  return {
+    description: "Read Metaview saved Reports as the contract's list snapshot: report id and name, up to fifty items, marked not editable. Read-only metadata; it carries no report configuration, conversation data or contact details.",
+    input: INPUT2,
+    output: LIST_OUTPUT,
+    async run(input, call) {
+      namedSource(runtime, input, REPORTS_SOURCE);
+      return runtime.provider.reports({ account: call.account, now: runtime.clock(), call });
+    }
+  };
+}
+
 // src/handlers/events-list.ts
 function emptyScopeProblems(scope2) {
   if (typeof scope2 !== "object" || scope2 === null || Array.isArray(scope2)) return [];
@@ -32558,10 +33525,10 @@ function eventsListHandler(runtime) {
 // src/handlers/probe.ts
 function probeHandler(runtime) {
   return {
-    description: "Read the signed-in Metaview owner for one account. Use it to tell accounts apart; it reads no conversation. Name conversations for the feed or conversations-list for the table.",
+    description: "Read the signed-in Metaview owner for one account. Use it to tell accounts apart; it reads no conversation. Name a declared source or omit the source.",
     input: {
       type: "object",
-      properties: { source: { type: "string", description: "The source to probe: conversations or conversations-list." } },
+      properties: { source: { type: "string", description: "The source to probe, such as conversations, conversations-list, screens, application-reviews or reports." } },
       additionalProperties: false
     },
     output: PROBE_SCHEMA,
@@ -32569,7 +33536,7 @@ function probeHandler(runtime) {
       const parsed = parseProbeInput(input);
       if (!parsed.ok) refuseInput(parsed.problems);
       const source2 = parsed.value.source ?? SOURCE2;
-      if (source2 !== SOURCE2 && source2 !== LIST_SOURCE) refuseSource(runtime.plugin, source2);
+      if (!SOURCE_NAMES.includes(source2)) refuseSource(runtime.plugin, source2);
       return runtime.provider.probe(call.account, call, source2);
     }
   };
@@ -32668,6 +33635,9 @@ function handlersFor(runtime) {
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
     conversations_list: conversationsListHandler(runtime),
+    screens_list: screensListHandler(runtime),
+    application_reviews_list: applicationReviewsListHandler(runtime),
+    reports_list: reportsListHandler(runtime),
     plan_notes: createPlanNotesHandler(parts),
     commit_notes: createCommitNotesHandler(parts),
     plan_snippet: createPlanSnippetHandler(parts),
@@ -32681,7 +33651,11 @@ function handlersFor(runtime) {
     plan_job_post_suggestion: createPlanJobPostSuggestionHandler(parts),
     commit_job_post_suggestion: createCommitJobPostSuggestionHandler(parts),
     plan_screen_plan: createPlanScreenPlanHandler(parts),
-    commit_screen_plan: createCommitScreenPlanHandler(parts)
+    commit_screen_plan: createCommitScreenPlanHandler(parts),
+    plan_screen_outreach: createPlanScreenOutreachHandler(parts),
+    commit_screen_outreach: createCommitScreenOutreachHandler(parts),
+    plan_application_review_decision: createPlanApplicationReviewDecisionHandler(parts),
+    commit_application_review_decision: createCommitApplicationReviewDecisionHandler(parts)
   };
 }
 
@@ -32947,7 +33921,9 @@ var ACTION_ROUTES = {
   update_screen_plan: "metaview.screen-plan",
   generate_notes: "metaview.notes",
   send_reports_message: "metaview.report-message",
-  send_sourcing_message: "metaview.sourcing-search"
+  send_sourcing_message: "metaview.sourcing-search",
+  update_screen_outreach: "metaview.screen-outreach",
+  give_application_review_candidate_feedback: "metaview.application-review-decide"
 };
 function liveMcpAllowance(getAliases) {
   let cachedKey = "";

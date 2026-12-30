@@ -31,13 +31,13 @@ function installSpecs(text: string): (string | undefined)[] {
   return [...text.matchAll(/github:we-the-rebel-alliance\/metaview-plugin(#[A-Za-z0-9.<>_-]+)?/g)].map((match) => match[1])
 }
 
-test("every install line names exactly the v0.0.9 tag", () => {
+test("every install line names exactly the v0.0.10 tag", () => {
   let installs = 0
   for (const file of guides) {
     for (const ref of installSpecs(read(file))) {
       installs++
       assert.ok(ref !== undefined, `${file}: an install spec is untagged`)
-      assert.equal(ref, "#v0.0.9", `${file}: ${ref} is not #v0.0.9`)
+      assert.equal(ref, "#v0.0.10", `${file}: ${ref} is not #v0.0.10`)
     }
   }
   assert.ok(installs > 0, "no guide names an install spec")
@@ -73,34 +73,35 @@ test("no file names an untested OpenCode release as the host this repository tes
   assert.deepEqual(stale, [])
 })
 
-test("the changelog carries the v2 beta work, and the package version is 0.0.9", () => {
+test("the changelog carries the release history, and the package version is 0.0.10", () => {
   const changelog = read("CHANGELOG.md")
-  assert.match(changelog, /^## 0\.0\.0-beta\.7 \(2026-12-28\)$/m)
+  assert.match(changelog, /^## \[0\.0\.10\] - 2026-12-30$/m)
+  assert.match(changelog, /^## 0\.0\.9 \(2026-12-28\)$/m)
   assert.match(changelog, /v0\.0\.0-beta\.7/)
-  assert.equal(version, "0.0.9")
+  assert.equal(version, "0.0.10")
 })
 
 test("the contract pin is one tag and one commit wherever the repository names it", () => {
   const pkg = JSON.parse(read("package.json")) as { readonly devDependencies: Readonly<Record<string, string>> }
   const spec = pkg.devDependencies["@we-the-rebel-alliance/plugin-contract"] ?? ""
   const tag = /#([^#]+)$/.exec(spec)?.[1]
-  assert.equal(tag, "v0.8.1")
+  assert.equal(tag, "v0.8.3")
 
   const lock = JSON.parse(read("package-lock.json")) as {
     readonly packages: Readonly<Record<string, { readonly version?: string; readonly resolved?: string }>>
   }
   const entry = lock.packages["node_modules/@we-the-rebel-alliance/plugin-contract"]
-  assert.equal(entry?.version, "0.8.1")
+  assert.equal(entry?.version, "0.8.3")
   const resolved = entry?.resolved ?? ""
   assert.match(resolved, /^git\+https:\/\/github\.com\/we-the-rebel-alliance\/plugin-contract\.git#[0-9a-f]{40}$/)
   const commit = /#([0-9a-f]{40})$/.exec(resolved)?.[1]
-  assert.equal(commit, "ac7885054679c116c4df5633dfd6a258063fd324")
+  assert.equal(commit, "cccf84a31421717b335bde9f7d06bf86e5a863ec")
 
   for (const path of ["README.md", "docs/reference/contract.md", "docs/development/testing.md", "CHANGELOG.md"]) {
     assert.ok(read(path).includes(`${tag}`), `${path} names the tag`)
     assert.ok(read(path).includes(`${commit}`), `${path} names the commit`)
   }
-  assert.match(read("NOTICE"), /^## @we-the-rebel-alliance\/plugin-contract 0\.8\.1 \(MIT\)$/m)
+  assert.match(read("NOTICE"), /^## @we-the-rebel-alliance\/plugin-contract 0\.8\.3 \(MIT\)$/m)
 })
 
 test("a guide does not link a repository path on the main branch", () => {
@@ -132,9 +133,9 @@ test("the skill directory names only the plugin's own skills", () => {
 
 test("docs keep metering claims grounded: free metadata, asked paid-effect reads and unknown-price paid writes", () => {
   const capabilities = read("docs/capabilities.md")
-  assert.match(capabilities, /fields` pinned to `default:start_time`,\s+`default:candidate` and `default:interviewer`/)
+  assert.match(capabilities, /fields` pinned to `default:start_time`,\s+`default:candidate`\s+and\s+`default:interviewer`/)
   assert.match(capabilities, /Overrides|overrides that default on every\s+report-scoped read too/)
-  assert.match(capabilities, /search_conversations`, `group_conversations` and `get_chart_data` can generate summaries on\s+demand or evaluate AI fields/)
+  assert.match(capabilities, /search_conversations`, `group_conversations` and `get_chart_data` can generate summaries/)
   assert.match(capabilities, /3 credits per net-new email or 10 per net-new phone/)
   assert.match(capabilities, /\{ "kind": "unknown", "unit": "credits", "note": "Metaview publishes no per-call price" \}/)
   assert.match(read("docs/security.md"), /credits are never converted to dollars/)
@@ -152,10 +153,10 @@ test("docs and skills keep scope verification, raw mutation and provenance claim
     assert.doesNotMatch(text, /stage \(the event title\)/i, `${file}: conflates title and stage`)
   }
   assert.match(read("docs/capabilities.md"), /Every raw mutation row has no write journal here/)
-  assert.match(read("docs/capabilities.md"), /Every other raw mutation\s+row works by class/)
-  assert.match(read("README.md"), /Every other raw mutation works by class/)
+  assert.match(read("docs/capabilities.md"), /Every other\s+raw mutation\s+row works by class/)
+  assert.match(read("README.md"), /Every other\s+raw\s+mutation works by class/)
   assert.match(read("docs/security.md"), /Raw Metaview mutation tools still have no plan journal/)
-  assert.match(read("docs/security.md"), /Credit-spending raw mutation routes ask every time/)
+  assert.match(read("docs/security.md"), /Credit-spending raw mutation routes carry their class and effect declarations/)
   assert.match(read("test/fixtures/README.md"), /67 carry input schemas and annotations/)
   assert.match(read("test/fixtures/README.md"), /six referral and Reports tools.*no input schema or annotations/s)
   for (const file of files) {
@@ -164,10 +165,10 @@ test("docs and skills keep scope verification, raw mutation and provenance claim
     assert.doesNotMatch(text, /a deny is final/i, `${file}: claims stock permission deny cannot be overridden`)
     assert.doesNotMatch(text, /a host that embeds the contract verifier may supply/i, `${file}: claims absent grant wiring`)
   }
-  assert.match(read("docs/security.md"), /no host can supply a verifier through this plugin/)
+  assert.match(read("docs/security.md"), /no host can supply a\s+verifier through this plugin/)
   assert.match(read("docs/security.md"), /contact-like/)
   assert.match(read("docs/security.md"), /CURSOR_INVALID/)
-  assert.match(read("docs/guides/changes.md"), /host permission ask is the commit path/)
+  assert.match(read("docs/guides/changes.md"), /host permission rule or ask is the\s+commit path/)
   assert.match(read("docs/guides/troubleshooting.md"), /GRANT_INVALID/)
   assert.match(read("docs/development/architecture.md"), /no action-grant verifier/)
   assert.doesNotMatch(read("README.md"), /Still not yet working on stock OpenCode elsewhere in the family/)

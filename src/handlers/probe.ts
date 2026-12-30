@@ -1,7 +1,7 @@
 /** `probe`: whose an account is. It reads the account, never any conversation. */
 import { parseProbeInput, PROBE_SCHEMA } from "@we-the-rebel-alliance/plugin-contract/events"
 import type { MethodHandler } from "@we-the-rebel-alliance/plugin-contract/register"
-import { LIST_SOURCE, SOURCE } from "../provider/client.ts"
+import { SOURCE, SOURCE_NAMES } from "../provider/client.ts"
 import { refuseInput, refuseSource } from "./shared.ts"
 import type { HandlerRuntime } from "./index.ts"
 
@@ -9,10 +9,10 @@ import type { HandlerRuntime } from "./index.ts"
 export function probeHandler(runtime: HandlerRuntime): MethodHandler {
   return {
     description:
-      "Read the signed-in Metaview owner for one account. Use it to tell accounts apart; it reads no conversation. Name conversations for the feed or conversations-list for the table.",
+      "Read the signed-in Metaview owner for one account. Use it to tell accounts apart; it reads no conversation. Name a declared source or omit the source.",
     input: {
       type: "object",
-      properties: { source: { type: "string", description: "The source to probe: conversations or conversations-list." } },
+      properties: { source: { type: "string", description: "The source to probe, such as conversations, conversations-list, screens, application-reviews or reports." } },
       additionalProperties: false,
     },
     output: PROBE_SCHEMA,
@@ -20,7 +20,7 @@ export function probeHandler(runtime: HandlerRuntime): MethodHandler {
       const parsed = parseProbeInput(input)
       if (!parsed.ok) refuseInput(parsed.problems)
       const source = parsed.value.source ?? SOURCE
-      if (source !== SOURCE && source !== LIST_SOURCE) refuseSource(runtime.plugin, source)
+      if (!(SOURCE_NAMES as readonly string[]).includes(source)) refuseSource(runtime.plugin, source)
       return runtime.provider.probe(call.account, call, source)
     },
   }

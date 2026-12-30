@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.10] - 2026-12-30
+
+- **Contract:** updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.3` (commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`) and rebuilds `dist/index.js`.
+- **Permissions:** adopts allow-by-default permissions under `options.access: "all"`. `ask-changes` asks for mutating methods, `read-only` denies them, and manifest `effect: "deny"` and user OpenCode rules still apply. The manifest keeps its `effect: "ask"` declarations on sensitive tools, paid-effect reads, action commits and account writes; `methodRequiresAsk` is no longer used.
+- **Sources audit:** adds `metaview.screens` (snapshot `table` via `list_screens`), `metaview.application-reviews` (snapshot `table` via `list_application_reviews`) and `metaview.reports` (snapshot `list` via `search_reports`), beside `metaview.conversations` and `metaview.conversations.list`. All are private, free metadata reads with secret and contact-like screening; screens and Application Reviews declare the `bus` signal because their commits emit `changed`. No `metaview.candidates` source is added because Metaview has no candidate-list tool: `fetch_candidates` requires identifiers per lookup and candidate lists are context-scoped.
+- **Actions audit:** adds `metaview.screen-outreach` (`plan_screen_outreach` then `commit_screen_outreach` via `update_screen_outreach`) and `metaview.application-review-decide` (`plan_application_review_decision` then `commit_application_review_decision` via `give_application_review_candidate_feedback`). Both preview, validate strictly, confirm the signed-in owner and emit `changed` for their declared source; the decision action accepts only the user-stated REJECT or PROGRESS for explicit candidates and never ranks or infers traits. The remaining raw mutations keep their classes and declarations; no action is invented for unsupported tools.
+- **Release:** plain `0.0.10` version and `v0.0.10` tag; documentation, skills, conformance fixture, bundle and licence notices updated for the release.
+
 ## 0.0.9 (2026-12-28)
 
 - **Contract:** updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.1` (commit `ac7885054679c116c4df5633dfd6a258063fd324`) and rebuilds `dist/index.js`.

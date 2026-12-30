@@ -46,6 +46,21 @@ export const SOURCE_ID = "metaview.conversations"
 export const LIST_SOURCE = "conversations-list"
 export const LIST_SOURCE_ID = "metaview.conversations.list"
 
+/** The screening screens snapshot: every screen the account can access, as a table. */
+export const SCREENS_SOURCE = "screens"
+export const SCREENS_SOURCE_ID = "metaview.screens"
+
+/** The Application Review snapshot: every review the account can access, as a table. */
+export const APPLICATION_REVIEWS_SOURCE = "application-reviews"
+export const APPLICATION_REVIEWS_SOURCE_ID = "metaview.application-reviews"
+
+/** The saved Reports snapshot: every report the account can access, as a list. */
+export const REPORTS_SOURCE = "reports"
+export const REPORTS_SOURCE_ID = "metaview.reports"
+
+/** Every declared `input.source` value, for probe validation. */
+export const SOURCE_NAMES = [SOURCE, LIST_SOURCE, SCREENS_SOURCE, APPLICATION_REVIEWS_SOURCE, REPORTS_SOURCE] as const
+
 /** The scope keys the events source reads: the saved reports whose conversations a person confirms. */
 export const SCOPE_KEYS = ["reports"] as const
 
@@ -102,20 +117,38 @@ interface ListRequest {
   readonly call: ProviderCall
 }
 
-/** A snapshot's `data`: the table's columns, its rows and whether more conversations exist. */
-export interface ConversationTable {
+/** A snapshot's `data`: the table's columns, its rows and whether more rows exist. */
+export interface SnapshotTable {
   readonly columns: readonly { readonly name: string; readonly type: string; readonly label: string }[]
   readonly rows: readonly Readonly<Record<string, string | number | boolean | null>>[]
   readonly truncated: boolean
 }
 
-/** A snapshot's whole answer: the account, the table, the read's clock and the trust mark. */
-export interface ConversationSnapshot {
+/** A snapshot table's whole answer: the account, the table, the read's clock and the trust mark. */
+export interface Snapshot {
   readonly account: string
-  readonly data: ConversationTable
+  readonly data: SnapshotTable
   readonly asOf: string
   readonly trust: "untrusted"
 }
+
+/** A list snapshot's `data`: up to fifty items and whether the list is editable. */
+export interface ListTable {
+  readonly items: readonly { readonly id: string; readonly text: string }[]
+  readonly editable: false
+}
+
+/** A list snapshot's whole answer. */
+export interface ListSnapshot {
+  readonly account: string
+  readonly data: ListTable
+  readonly asOf: string
+  readonly trust: "untrusted"
+}
+
+/** Older names kept internal to this module's tests and handlers. */
+export type ConversationTable = SnapshotTable
+export type ConversationSnapshot = Snapshot
 
 /** What the plugin asks its provider for. */
 export interface Provider {
@@ -126,7 +159,13 @@ export interface Provider {
   /** One account's conversations as contract events, oldest first, with a cursor bound to the account and scope. */
   page(input: PageRequest): Promise<EventsListResult>
   /** One account's latest conversations as a table, newest first, inside the source's byte limit. */
-  list(input: ListRequest): Promise<ConversationSnapshot>
+  list(input: ListRequest): Promise<Snapshot>
+  /** One account's accessible screening screens as a metadata table. */
+  screens(input: ListRequest): Promise<Snapshot>
+  /** One account's accessible Application Reviews as a metadata table. */
+  applicationReviews(input: ListRequest): Promise<Snapshot>
+  /** One account's accessible saved Reports as a list snapshot of id and name. */
+  reports(input: ListRequest): Promise<ListSnapshot>
   /** One Metaview write tool, with exactly the inputs a commit validated. */
   tool(account: string, tool: string, input: Row, call: ProviderCall): Promise<unknown>
 }
@@ -746,6 +785,160 @@ function tableRow(row: Row): ConversationTable["rows"][number] | undefined {
   }
 }
 
+/** One named row list from a vendor answer, or a refusal when the answer holds no list at all. */
+function namedRows(answer: unknown, key: string, what: string, plugin: string, alias: string): Row[] {
+  if (!plain(answer)) {
+    refuse("UNAVAILABLE", `Metaview did not answer ${what} with a row list`, `Check the ${accountName(plugin, alias)} server in /mcps, then try again.`)
+  }
+  const data = plain(answer["data"]) ? (answer["data"] as Row) : undefined
+  const named = Array.isArray(answer[key]) ? answer[key] : data !== undefined && Array.isArray(data[key]) ? data[key] : undefined
+  if (!Array.isArray(named)) {
+    refuse("UNAVAILABLE", `Metaview did not answer ${what} with a ${key} list`, `Check the ${accountName(plugin, alias)} server in /mcps, then try again.`)
+  }
+  return named.filter(plain)
+}
+
+/** True when a vendor list answer says more rows follow than the rows read. */
+function hasMoreRows(answer: unknown, key: "screens" | "reviews" | "reports", count: number): boolean {
+  if (!plain(answer)) return false
+  if (answer["has_more"] === true) return true
+  const total = key === "reports" ? answer["count"] : answer["total_count"]
+  return typeof total === "number" && Number.isFinite(total) && total > count
+}
+
+/** An exact provider id for a table row: screened for secrets and contact-like text before any cut. */
+function idCell(value: unknown): string | undefined {
+  const raw = text(value)
+  if (raw === undefined || hasControl(raw) || secretKinds(raw).length > 0 || contactLike(raw)) return undefined
+  return cell(raw) ?? undefined
+}
+
+/** A readable text cell: screened before its cut so a hidden credential tail never slips past the screen. */
+function textCell(value: unknown): string | null {
+  const raw = text(value)
+  if (raw === undefined || hasControl(raw) || secretKinds(raw).length > 0 || contactLike(raw)) return null
+  return cell(raw)
+}
+
+/** A non-negative whole number cell, or null when absent or malformed. */
+function countCell(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null
+}
+
+/** A boolean cell, or null when absent or malformed. */
+function flagCell(value: unknown): boolean | null {
+  return typeof value === "boolean" ? value : null
+}
+
+/** A full ISO date-time cell with a zone and a real calendar day, or null. */
+function isoCell(value: unknown): string | null {
+  const raw = text(value)
+  if (raw === undefined) return null
+  const iso = ISO_TIMESTAMP.exec(raw)
+  if (iso === null) return null
+  const [, year, month, day, hour, minute, second] = iso
+  if (!realDay(Number(year), Number(month), Number(day), Number(hour), Number(minute), Number(second))) return null
+  const time = Date.parse(raw)
+  return Number.isFinite(time) && Math.abs(time) <= MAX_TIME_MS ? new Date(time).toISOString() : null
+}
+
+/** The columns a Screens snapshot table lists: screen metadata and roster counts, never candidate rows. */
+const SCREENS_COLUMNS = [
+  { name: "id", type: "string", label: "Screen" },
+  { name: "job_title", type: "string", label: "Job title" },
+  { name: "location", type: "string", label: "Location" },
+  { name: "active_version", type: "integer", label: "Active version" },
+  { name: "has_pending_changes", type: "boolean", label: "Pending changes" },
+  { name: "pending", type: "integer", label: "Pending" },
+  { name: "pre_screen", type: "integer", label: "Pre-screen" },
+  { name: "screened", type: "integer", label: "Screened" },
+  { name: "progressed", type: "integer", label: "Progressed" },
+  { name: "rejected", type: "integer", label: "Rejected" },
+  { name: "created_at", type: "date-time", label: "Created" },
+  { name: "updated_at", type: "date-time", label: "Updated" },
+] as const
+
+/** One screen as a table row: its id, job metadata, active plan version, counts by stage and timestamps. */
+function screenTableRow(row: Row): SnapshotTable["rows"][number] | undefined {
+  const id = idCell(row["id"])
+  if (id === undefined) return undefined
+  const active = plain(row["active_version"]) ? row["active_version"] : undefined
+  const stages = plain(row["candidates"]) ? row["candidates"] : {}
+  return {
+    id,
+    job_title: textCell(row["job_title"]),
+    location: textCell(row["location"]),
+    active_version: active === undefined ? null : countCell(active["version"]),
+    has_pending_changes: flagCell(row["has_pending_changes"]),
+    pending: countCell(stages["pending"]),
+    pre_screen: countCell(stages["pre_screen"]),
+    screened: countCell(stages["screened"]),
+    progressed: countCell(stages["progressed"]),
+    rejected: countCell(stages["rejected"]),
+    created_at: isoCell(row["created_at"]),
+    updated_at: isoCell(row["updated_at"]),
+  }
+}
+
+/** The columns an Application Reviews snapshot table lists: review state and counts, never ranked candidate rows. */
+const REVIEW_COLUMNS = [
+  { name: "id", type: "string", label: "Review" },
+  { name: "job_title", type: "string", label: "Job title" },
+  { name: "run_state", type: "string", label: "Run state" },
+  { name: "active_version", type: "integer", label: "Active version" },
+  { name: "has_pending_draft", type: "boolean", label: "Pending draft" },
+  { name: "rerank_in_flight", type: "boolean", label: "Rerank in flight" },
+  { name: "admitted_count", type: "integer", label: "Admitted" },
+  { name: "pending_count", type: "integer", label: "Pending" },
+  { name: "applicant_source", type: "string", label: "Applicant source" },
+  { name: "created_at", type: "date-time", label: "Created" },
+  { name: "updated_at", type: "date-time", label: "Updated" },
+] as const
+
+/** One Application Review as a table row: run state, ICP version, roster counts and timestamps. */
+function reviewTableRow(row: Row): SnapshotTable["rows"][number] | undefined {
+  const id = idCell(row["id"])
+  if (id === undefined) return undefined
+  const active = plain(row["active_version"]) ? row["active_version"] : undefined
+  return {
+    id,
+    job_title: textCell(row["job_title"]),
+    run_state: textCell(row["run_state"]),
+    active_version: active === undefined ? null : countCell(active["version"]),
+    has_pending_draft: flagCell(row["has_pending_draft"]),
+    rerank_in_flight: flagCell(row["rerank_in_flight"]),
+    admitted_count: countCell(row["admitted_count"]),
+    pending_count: countCell(row["pending_count"]),
+    applicant_source: textCell(row["applicant_source"]),
+    created_at: isoCell(row["created_at"]),
+    updated_at: isoCell(row["updated_at"]),
+  }
+}
+
+/** Fit a table snapshot inside its source's byte limit by cutting rows from the end. */
+function fitTable(account: string, columns: SnapshotTable["columns"], listed: readonly SnapshotTable["rows"][number][], hasMore: boolean, now: number, limit: number): Snapshot {
+  const asOf = new Date(now).toISOString()
+  const snapshot = (count: number): Snapshot => ({
+    account,
+    data: { columns, rows: listed.slice(0, count), truncated: hasMore || count < listed.length },
+    asOf,
+    trust: "untrusted",
+  })
+  let count = listed.length
+  while (count > 0 && Buffer.byteLength(JSON.stringify(snapshot(count))) > limit) count--
+  return snapshot(count)
+}
+
+/** The most list items one Reports snapshot carries: the registry's own cap. */
+const LIST_ITEMS = 50
+/** The longest item id and text a list snapshot can carry. */
+const MAX_LIST_ID = 128
+const MAX_LIST_TEXT = 200
+/** The reports listing: metadata only, never report configuration or conversation data. */
+const REPORTS_RATIONALE = "List the saved recruiting reports this signed-in account may read, for its own list."
+const SCREENS_RATIONALE = "List the screening screens this signed-in account may read, for its own table."
+const REVIEWS_RATIONALE = "List the application reviews this signed-in account may read, for its own table."
+
 /** The provider for `plugin`, whose id binds every cursor. `package` names the page's plugin and `maxBytes` its limit. */
 export function createProvider(
   host: ProviderHost,
@@ -793,24 +986,89 @@ export function createProvider(
         options.mcpAllowance,
       )
       const rows = conversationRows(answer, options.plugin, account)
-      const listed: ConversationTable["rows"][number][] = []
+      const listed: SnapshotTable["rows"][number][] = []
       for (const row of rows) {
         const line = tableRow(row)
         if (line !== undefined) listed.push(line)
       }
       const hasMore = plain(answer) && answer["has_more"] === true
       // One answer stays inside its own source's maxBytes: the longest table that fits, cut at a row boundary, says more.
-      const asOf = new Date(now).toISOString()
       const limit = options.listMaxBytes ?? options.maxBytes ?? MAX_PAGE_BYTES
-      const snapshot = (count: number): ConversationSnapshot => ({
+      return fitTable(account, TABLE_COLUMNS, listed, hasMore, now, limit)
+    },
+
+    async screens({ account, now, call }) {
+      await this.identity(account, call)
+      const answer = await runTool(
+        host,
+        options.plugin,
         account,
-        data: { columns: TABLE_COLUMNS, rows: listed.slice(0, count), truncated: hasMore || count < listed.length },
-        asOf,
-        trust: "untrusted",
-      })
-      let count = listed.length
-      while (count > 0 && Buffer.byteLength(JSON.stringify(snapshot(count))) > limit) count--
-      return snapshot(count)
+        "list_screens",
+        { limit: TABLE_ROWS, offset: 0, rationale: SCREENS_RATIONALE },
+        call,
+        options.mcpAllowance,
+      )
+      const rows = namedRows(answer, "screens", "list_screens", options.plugin, account)
+      const listed: SnapshotTable["rows"][number][] = []
+      for (const row of rows) {
+        const line = screenTableRow(row)
+        if (line !== undefined) listed.push(line)
+      }
+      const limit = options.listMaxBytes ?? options.maxBytes ?? 65_536
+      return fitTable(account, SCREENS_COLUMNS, listed, hasMoreRows(answer, "screens", rows.length), now, limit)
+    },
+
+    async applicationReviews({ account, now, call }) {
+      await this.identity(account, call)
+      const answer = await runTool(
+        host,
+        options.plugin,
+        account,
+        "list_application_reviews",
+        { limit: TABLE_ROWS, offset: 0, rationale: REVIEWS_RATIONALE },
+        call,
+        options.mcpAllowance,
+      )
+      const rows = namedRows(answer, "reviews", "list_application_reviews", options.plugin, account)
+      const listed: SnapshotTable["rows"][number][] = []
+      for (const row of rows) {
+        const line = reviewTableRow(row)
+        if (line !== undefined) listed.push(line)
+      }
+      const limit = options.listMaxBytes ?? options.maxBytes ?? 65_536
+      return fitTable(account, REVIEW_COLUMNS, listed, hasMoreRows(answer, "reviews", rows.length), now, limit)
+    },
+
+    async reports({ account, now, call }) {
+      await this.identity(account, call)
+      const answer = await runTool(
+        host,
+        options.plugin,
+        account,
+        "search_reports",
+        { include_detail: false, limit: TABLE_ROWS, offset: 0, rationale: REPORTS_RATIONALE },
+        call,
+        options.mcpAllowance,
+      )
+      const rows = namedRows(answer, "reports", "search_reports", options.plugin, account)
+      const items: { readonly id: string; readonly text: string }[] = []
+      const seen = new Set<string>()
+      for (const row of rows) {
+        if (items.length >= LIST_ITEMS) break
+        const rawId = text(row["id"])
+        const rawName = text(row["name"])
+        if (rawId === undefined || rawName === undefined || rawId.length > MAX_LIST_ID) continue
+        if (hasControl(rawId) || hasControl(rawName) || secretKinds(rawId).length > 0 || contactLike(rawId)) continue
+        const whole = rawName.replace(/\s+/g, " ").trim()
+        if (whole === "" || secretKinds(whole).length > 0 || contactLike(whole) || seen.has(rawId)) continue
+        seen.add(rawId)
+        items.push({ id: rawId, text: whole.slice(0, MAX_LIST_TEXT) })
+      }
+      const asOf = new Date(now).toISOString()
+      const limit = options.listMaxBytes ?? options.maxBytes ?? 65_536
+      const snapshot = (): ListSnapshot => ({ account, data: { items: [...items], editable: false }, asOf, trust: "untrusted" })
+      while (items.length > 0 && Buffer.byteLength(JSON.stringify(snapshot())) > limit) items.pop()
+      return snapshot()
     },
 
     async tool(account, tool, input, call) {

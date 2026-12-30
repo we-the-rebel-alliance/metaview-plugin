@@ -31,10 +31,12 @@
  */
 import { createHash } from "node:crypto"
 import { COMMIT_INPUT, type MethodCall, type MethodHandler, PLAN_MAX_BYTES, PLAN_OUTPUT, refusal, RegisterError } from "@we-the-rebel-alliance/plugin-contract/register"
-import { ownerDigest, SOURCE_ID, type Provider } from "../provider/client.ts"
+import { APPLICATION_REVIEWS_SOURCE_ID, ownerDigest, SCREENS_SOURCE_ID, SOURCE_ID, type Provider } from "../provider/client.ts"
 
-/** The one capability a write may nudge: the conversations feed. */
+/** The capabilities a write may nudge: the conversations feed, the screens table and the Application Reviews table. */
 const CONVERSATIONS = SOURCE_ID
+const SCREENS = SCREENS_SOURCE_ID
+const APPLICATION_REVIEWS = APPLICATION_REVIEWS_SOURCE_ID
 
 /** The contract's own bounds, kept explicit: each is a check this file makes before a plan is stored. */
 const MAX_CHANGES = 20
@@ -1434,6 +1436,526 @@ export function createCommitScreenPlanHandler(parts: ActionParts): MethodHandler
           ...(values.companyContext === undefined ? {} : { companyContext: values.companyContext }),
           updated: true,
         },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Candidate outreach for one screening screen
+// ---------------------------------------------------------------------------------------------------------------
+
+const DEADLINE_DAY_KINDS = ["calendar", "business"] as const
+const MAX_OUTREACH_ADDRESSES = 10
+const MAX_SUBJECT_CHARS = 500
+const MAX_BODY_HTML_CHARS = 20_000
+
+const COMMIT_SCREEN_OUTREACH = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    screenId: { type: "string", minLength: 1, title: "Screen" },
+    baseVersion: { type: ["integer", "null"], title: "Base version" },
+    subject: { type: "string", maxLength: MAX_SUBJECT_CHARS, title: "Invitation subject" },
+    bodyHtml: { type: "string", maxLength: MAX_BODY_HTML_CHARS, title: "Invitation body" },
+    cc: { type: "array", maxItems: MAX_OUTREACH_ADDRESSES, items: { type: "string", minLength: 1, maxLength: 500 }, title: "CC" },
+    bcc: { type: "array", maxItems: MAX_OUTREACH_ADDRESSES, items: { type: "string", minLength: 1, maxLength: 500 }, title: "BCC" },
+    deadlineAfterDays: { type: "number", exclusiveMinimum: 0, maximum: 90, title: "Deadline after days" },
+    deadlineDayKind: { type: "string", enum: [...DEADLINE_DAY_KINDS], title: "Deadline day kind" },
+    clearDeadline: { type: "boolean", title: "Clear deadline" },
+    rejectAtDeadline: { type: "boolean", title: "Reject at deadline" },
+    includeOptOutLink: { type: "boolean", title: "Include opt-out link" },
+    updated: { type: "boolean", title: "Updated" },
+    status: { type: "string", title: "Metaview status" },
+  },
+  required: ["account", "screenId", "baseVersion", "updated"],
+  additionalProperties: false,
+} as const
+
+const SCREEN_OUTREACH_INPUT = {
+  type: "object",
+  title: "A screening outreach update",
+  description: "A partial update to one screening screen's invitation email and schedule, against the version the reader saw.",
+  properties: {
+    screenId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Screen",
+      description: "The screen to update, by the id list_screens gives.",
+    },
+    baseVersion: {
+      type: ["integer", "null"],
+      title: "Base version",
+      description: "The active version from get_screen_details, or nothing when no candidate is invited yet. A stale version is refused.",
+    },
+    subject: {
+      type: "string",
+      maxLength: MAX_SUBJECT_CHARS,
+      title: "Invitation subject",
+      description: "Replacement invitation subject, plain text; template variables are allowed. Pass an empty string to revert to the default subject.",
+    },
+    bodyHtml: {
+      type: "string",
+      maxLength: MAX_BODY_HTML_CHARS,
+      title: "Invitation body",
+      description: "Replacement invitation body as HTML (p, ul, li, strong tags); template variables are allowed. Pass an empty string to revert to the default body.",
+    },
+    cc: {
+      type: "array",
+      maxItems: MAX_OUTREACH_ADDRESSES,
+      items: { type: "string", minLength: 1, maxLength: 500 },
+      title: "CC",
+      description: "Replacement cc list for the invitation, up to ten addresses. It replaces the list wholesale; pass [] to clear.",
+    },
+    bcc: {
+      type: "array",
+      maxItems: MAX_OUTREACH_ADDRESSES,
+      items: { type: "string", minLength: 1, maxLength: 500 },
+      title: "BCC",
+      description: "Replacement bcc list for the invitation, up to ten addresses. It replaces the list wholesale; pass [] to clear.",
+    },
+    deadlineAfterDays: {
+      type: "number",
+      exclusiveMinimum: 0,
+      maximum: 90,
+      title: "Deadline after days",
+      description: "The candidate's completion deadline, days after admission, greater than 0 and at most 90. Cannot be combined with clearDeadline.",
+    },
+    deadlineDayKind: {
+      type: "string",
+      enum: [...DEADLINE_DAY_KINDS],
+      title: "Deadline day kind",
+      description: "How deadlineAfterDays are counted: calendar every day, or business weekdays only.",
+    },
+    clearDeadline: {
+      type: "boolean",
+      title: "Clear deadline",
+      description: "True removes the completion deadline entirely: candidates can complete any time, no reminders are sent, and any saved rejectAtDeadline is turned off.",
+    },
+    rejectAtDeadline: {
+      type: "boolean",
+      title: "Reject at deadline",
+      description: "True rejects undecided candidates automatically once their deadline passes, synced to the ATS; false makes the deadline purely candidate-facing urgency.",
+    },
+    includeOptOutLink: {
+      type: "boolean",
+      title: "Include opt-out link",
+      description: "Whether outreach emails carry an opt-out link.",
+    },
+  },
+  required: ["screenId", "baseVersion"],
+  additionalProperties: false,
+} as const
+
+interface ScreenOutreachValues {
+  readonly screenId: string
+  readonly baseVersion: number | null
+  readonly subject?: string
+  readonly bodyHtml?: string
+  readonly cc?: readonly string[]
+  readonly bcc?: readonly string[]
+  readonly deadlineAfterDays?: number
+  readonly deadlineDayKind?: string
+  readonly clearDeadline?: boolean
+  readonly rejectAtDeadline?: boolean
+  readonly includeOptOutLink?: boolean
+}
+
+/** One address list: up to ten trimmed non-empty strings, never silently dropped. */
+function addressesOf(value: unknown, field: string, next: string): string[] {
+  if (!Array.isArray(value) || value.length > MAX_OUTREACH_ADDRESSES) {
+    invalid(`the outreach ${field} list is not a list of up to ${MAX_OUTREACH_ADDRESSES} addresses`, next)
+  }
+  const addresses: string[] = []
+  for (const entry of value) {
+    if (typeof entry !== "string") invalid(`an outreach ${field} entry is not a string`, next)
+    const trimmed = entry.trim()
+    if (trimmed === "" || trimmed.length > 500) invalid(`an outreach ${field} entry is empty or over 500 characters`, next)
+    addresses.push(trimmed)
+  }
+  return addresses
+}
+
+/** The values a screen outreach plan and its commit both accept, validated the same way in both. */
+function screenOutreachValues(input: Record<string, unknown>, next: string): ScreenOutreachValues {
+  const screenId = text(input["screenId"])
+  if (screenId === undefined || screenId.length > 200) invalid("the outreach names no screen, or one over 200 characters", next)
+  const held = input["baseVersion"]
+  const baseVersion = held === null ? null : integer(held)
+  if (baseVersion === undefined || (baseVersion !== null && baseVersion < 0)) {
+    invalid("the outreach names no base version, and Metaview takes the active version number or nothing", next)
+  }
+  const subject = input["subject"]
+  if (subject !== undefined && (typeof subject !== "string" || subject.length > MAX_SUBJECT_CHARS)) {
+    invalid(`the invitation subject is not text of at most ${MAX_SUBJECT_CHARS} characters`, next)
+  }
+  const bodyHtml = input["bodyHtml"]
+  if (bodyHtml !== undefined && (typeof bodyHtml !== "string" || bodyHtml.length > MAX_BODY_HTML_CHARS)) {
+    invalid(`the invitation body is not HTML text of at most ${MAX_BODY_HTML_CHARS} characters`, next)
+  }
+  const cc = input["cc"] === undefined ? undefined : addressesOf(input["cc"], "cc", next)
+  const bcc = input["bcc"] === undefined ? undefined : addressesOf(input["bcc"], "bcc", next)
+  const deadlineAfterDays = input["deadlineAfterDays"]
+  if (deadlineAfterDays !== undefined && (typeof deadlineAfterDays !== "number" || !Number.isFinite(deadlineAfterDays) || deadlineAfterDays <= 0 || deadlineAfterDays > 90)) {
+    invalid("the completion deadline is not a number greater than 0 and at most 90 days", next)
+  }
+  const deadlineDayKind = input["deadlineDayKind"]
+  if (deadlineDayKind !== undefined && (typeof deadlineDayKind !== "string" || !(DEADLINE_DAY_KINDS as readonly string[]).includes(deadlineDayKind))) {
+    invalid("the deadline day kind is not calendar or business", next)
+  }
+  const clearDeadline = input["clearDeadline"]
+  if (clearDeadline !== undefined && typeof clearDeadline !== "boolean") invalid("clearDeadline is not true or false", next)
+  const rejectAtDeadline = input["rejectAtDeadline"]
+  if (rejectAtDeadline !== undefined && typeof rejectAtDeadline !== "boolean") invalid("rejectAtDeadline is not true or false", next)
+  const includeOptOutLink = input["includeOptOutLink"]
+  if (includeOptOutLink !== undefined && typeof includeOptOutLink !== "boolean") invalid("includeOptOutLink is not true or false", next)
+  if (clearDeadline === true && deadlineAfterDays !== undefined) {
+    invalid("the outreach sets a completion deadline and clears it at once", next)
+  }
+  if (clearDeadline === true && rejectAtDeadline === true) {
+    invalid("the outreach clears the deadline and asks Metaview to reject at that deadline", next)
+  }
+  const any =
+    subject !== undefined ||
+    bodyHtml !== undefined ||
+    cc !== undefined ||
+    bcc !== undefined ||
+    deadlineAfterDays !== undefined ||
+    deadlineDayKind !== undefined ||
+    clearDeadline !== undefined ||
+    rejectAtDeadline !== undefined ||
+    includeOptOutLink !== undefined
+  if (!any) invalid("the outreach names no field to change, so it would change nothing", next)
+  return {
+    screenId,
+    baseVersion,
+    ...(subject === undefined ? {} : { subject: subject as string }),
+    ...(bodyHtml === undefined ? {} : { bodyHtml: bodyHtml as string }),
+    ...(cc === undefined ? {} : { cc }),
+    ...(bcc === undefined ? {} : { bcc }),
+    ...(deadlineAfterDays === undefined ? {} : { deadlineAfterDays: deadlineAfterDays as number }),
+    ...(deadlineDayKind === undefined ? {} : { deadlineDayKind: deadlineDayKind as string }),
+    ...(clearDeadline === undefined ? {} : { clearDeadline: clearDeadline as boolean }),
+    ...(rejectAtDeadline === undefined ? {} : { rejectAtDeadline: rejectAtDeadline as boolean }),
+    ...(includeOptOutLink === undefined ? {} : { includeOptOutLink: includeOptOutLink as boolean }),
+  }
+}
+
+/** `plan_screen_outreach`: preview a partial update to one screen's candidate outreach. */
+export function createPlanScreenOutreachHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Preview updating the invitation email, cc, bcc, deadline and opt-out settings of one Metaview screen against the active version; nothing changes. " +
+      "It answers the planId commit_screen_outreach commits.",
+    input: SCREEN_OUTREACH_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = screenOutreachValues(input, "Pass screenId, baseVersion and at least one outreach field, as the action's schema describes.")
+      const changes: string[] = []
+      if (values.subject !== undefined) {
+        changes.push(
+          values.subject === ""
+            ? `Revert the invitation subject of screen ${values.screenId} to Metaview's default subject.`
+            : `Replace the invitation subject of screen ${values.screenId} with "${quote(values.subject, 200)}".`,
+        )
+      }
+      if (values.bodyHtml !== undefined) {
+        changes.push(
+          values.bodyHtml === ""
+            ? `Revert the invitation body of screen ${values.screenId} to Metaview's default body.`
+            : `Replace the invitation body of screen ${values.screenId} (${values.bodyHtml.length} characters of HTML).`,
+        )
+      }
+      if (values.cc !== undefined) {
+        changes.push(values.cc.length === 0 ? `Clear the invitation cc list of screen ${values.screenId}.` : `Replace the invitation cc list of screen ${values.screenId} with ${values.cc.length} address${values.cc.length === 1 ? "" : "es"}.`)
+      }
+      if (values.bcc !== undefined) {
+        changes.push(values.bcc.length === 0 ? `Clear the invitation bcc list of screen ${values.screenId}.` : `Replace the invitation bcc list of screen ${values.screenId} with ${values.bcc.length} address${values.bcc.length === 1 ? "" : "es"}.`)
+      }
+      if (values.deadlineAfterDays !== undefined) {
+        changes.push(`Set the completion deadline of screen ${values.screenId} to ${values.deadlineAfterDays} ${values.deadlineDayKind ?? "calendar"} days after admission.`)
+      } else if (values.deadlineDayKind !== undefined) {
+        changes.push(`Set the deadline day count of screen ${values.screenId} to ${values.deadlineDayKind} days.`)
+      }
+      if (values.clearDeadline === true) {
+        changes.push(`Remove the completion deadline of screen ${values.screenId}; candidates can complete any time, no reminders are sent, and any saved rejectAtDeadline is turned off.`)
+      } else if (values.clearDeadline === false) {
+        changes.push(`Set clearDeadline of screen ${values.screenId} to false.`)
+      }
+      if (values.rejectAtDeadline === true) {
+        changes.push(`Set rejectAtDeadline of screen ${values.screenId} to true: undecided candidates are rejected automatically when their deadline passes and synced to the ATS.`)
+      } else if (values.rejectAtDeadline === false) {
+        changes.push(`Set rejectAtDeadline of screen ${values.screenId} to false: the deadline stays candidate-facing urgency only.`)
+      }
+      if (values.includeOptOutLink !== undefined) {
+        changes.push(`Set includeOptOutLink of screen ${values.screenId} to ${values.includeOptOutLink}.`)
+      }
+      changes.push("The outreach change is live at once for every unsent invitation and reminder; deadlines candidates were already told stay; screening admission spends credits.")
+      changes.push("Outreach changes never re-score or re-interview anyone.")
+      return planFor(
+        parts,
+        call,
+        "commit_screen_outreach",
+        { account: call.account, ...values, updated: true },
+        changes,
+        [],
+        freeCost("Updating a screening outreach is free; screening admission spends credits; Metaview's own limits apply."),
+      )
+    },
+  }
+}
+
+/** `commit_screen_outreach`: update the outreach plan_screen_outreach previewed, with `update_screen_outreach`. */
+export function createCommitScreenOutreachHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Commit a plan_screen_outreach: update the screen outreach it previewed with update_screen_outreach, as the account's own Metaview user. It takes only the planId plan_screen_outreach answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_SCREEN_OUTREACH, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_screen_outreach")
+      const values = revalidated(() => screenOutreachValues(output, "Plan the outreach again, then commit the new planId."))
+      await verifyOwner(parts, call)
+      const answer = await parts.provider.tool(
+        call.account,
+        "update_screen_outreach",
+        {
+          screen_id: values.screenId,
+          base_version: values.baseVersion,
+          ...(values.subject === undefined ? {} : { subject: values.subject }),
+          ...(values.bodyHtml === undefined ? {} : { body_html: values.bodyHtml }),
+          ...(values.cc === undefined ? {} : { cc: values.cc }),
+          ...(values.bcc === undefined ? {} : { bcc: values.bcc }),
+          ...(values.deadlineAfterDays === undefined ? {} : { deadline_after_days: values.deadlineAfterDays }),
+          ...(values.deadlineDayKind === undefined ? {} : { deadline_day_kind: values.deadlineDayKind }),
+          ...(values.clearDeadline === undefined ? {} : { clear_deadline: values.clearDeadline }),
+          ...(values.rejectAtDeadline === undefined ? {} : { reject_at_deadline: values.rejectAtDeadline }),
+          ...(values.includeOptOutLink === undefined ? {} : { include_opt_out_link: values.includeOptOutLink }),
+          rationale: "Update one screening outreach because the signed-in user asked for it.",
+        },
+        call,
+      )
+      const status = idIn(answer, ["status"])
+      await call.bus.emit("changed", { capability: SCREENS, account: call.account, reason: "outreach" })
+      return {
+        output: {
+          account: call.account,
+          ...values,
+          updated: true,
+          ...(status === undefined ? {} : { status }),
+        },
+        trust: "untrusted" as const,
+      }
+    },
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// One Application Review decision
+// ---------------------------------------------------------------------------------------------------------------
+
+const DECISIONS = ["REJECT", "PROGRESS"] as const
+const MAX_DECISION_CANDIDATES = 100
+const MAX_FEEDBACK_CHARS = 4000
+
+const COMMIT_APPLICATION_REVIEW_DECISION = {
+  type: "object",
+  properties: {
+    account: { type: "string", minLength: 1, title: "Account" },
+    applicationReviewId: { type: "string", minLength: 1, title: "Application review" },
+    candidateIds: { type: "array", minItems: 1, maxItems: MAX_DECISION_CANDIDATES, items: { type: "string", minLength: 1 }, title: "Candidates" },
+    decision: { type: "string", enum: [...DECISIONS], title: "Decision" },
+    feedbackText: { type: "string", minLength: 1, maxLength: MAX_FEEDBACK_CHARS, title: "Feedback" },
+    rejectionReasonId: { type: "string", minLength: 1, title: "Rejection reason" },
+    rejectionEmailTemplateId: { type: "string", minLength: 1, title: "Rejection email template" },
+    recorded: { type: "boolean", title: "Recorded" },
+  },
+  required: ["account", "applicationReviewId", "candidateIds", "decision", "recorded"],
+  additionalProperties: false,
+} as const
+
+const APPLICATION_REVIEW_DECISION_INPUT = {
+  type: "object",
+  title: "One Application Review decision",
+  description: "Record one user-stated REJECT or PROGRESS decision for explicit candidates in one Application Review.",
+  properties: {
+    applicationReviewId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Application review",
+      description: "The review containing the candidates, by the id list_application_reviews gives.",
+    },
+    candidateIds: {
+      type: "array",
+      minItems: 1,
+      maxItems: MAX_DECISION_CANDIDATES,
+      items: { type: "string", minLength: 1, maxLength: 200 },
+      title: "Candidates",
+      description: "Candidate ids to record the decision for, from list_application_review_candidates. Pass each id explicitly; every candidate gets the same decision. Never derive a decision from a fit band or score.",
+    },
+    decision: {
+      type: "string",
+      enum: [...DECISIONS],
+      title: "Decision",
+      description: "REJECT or PROGRESS, exactly as the person stated it. Never infer it from a fit band, score or AI field.",
+    },
+    feedbackText: {
+      type: "string",
+      minLength: 1,
+      maxLength: MAX_FEEDBACK_CHARS,
+      title: "Feedback",
+      description: "Optional free-text feedback recorded with the decision, visible to the hiring team and used to calibrate the review agent.",
+    },
+    rejectionReasonId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Rejection reason",
+      description: "ATS rejection reason id, for REJECT only. Check list_application_review_rejection_options for whether the ATS requires it and the valid ids.",
+    },
+    rejectionEmailTemplateId: {
+      type: "string",
+      minLength: 1,
+      maxLength: 200,
+      title: "Rejection email template",
+      description: "ATS rejection email template id, for REJECT only. Check list_application_review_rejection_options for the valid ids.",
+    },
+  },
+  required: ["applicationReviewId", "candidateIds", "decision"],
+  additionalProperties: false,
+} as const
+
+interface ApplicationReviewDecisionValues {
+  readonly applicationReviewId: string
+  readonly candidateIds: readonly string[]
+  readonly decision: string
+  readonly feedbackText?: string
+  readonly rejectionReasonId?: string
+  readonly rejectionEmailTemplateId?: string
+}
+
+/** The values a decision plan and its commit both accept, validated the same way in both. */
+function applicationReviewDecisionValues(input: Record<string, unknown>, next: string): ApplicationReviewDecisionValues {
+  const applicationReviewId = text(input["applicationReviewId"])
+  if (applicationReviewId === undefined || applicationReviewId.length > 200) {
+    invalid("the decision names no application review, or one over 200 characters", next)
+  }
+  const rawIds = input["candidateIds"]
+  if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > MAX_DECISION_CANDIDATES) {
+    invalid(`the decision names no candidate ids, or more than ${MAX_DECISION_CANDIDATES}`, next)
+  }
+  const candidateIds: string[] = []
+  for (const entry of rawIds) {
+    const id = text(entry)
+    if (id === undefined || id.length > 200) invalid("a candidate id is missing, not a string or over 200 characters", next)
+    if (candidateIds.includes(id)) invalid(`the candidate id ${id} appears twice, and every candidate is decided once`, next)
+    candidateIds.push(id)
+  }
+  const decision = text(input["decision"])
+  if (decision === undefined || !(DECISIONS as readonly string[]).includes(decision)) {
+    invalid(`the decision is ${decision ?? "missing"}, and Metaview takes REJECT or PROGRESS`, next)
+  }
+  const feedbackText = text(input["feedbackText"])
+  if (feedbackText !== undefined && feedbackText.length > MAX_FEEDBACK_CHARS) {
+    invalid(`the feedback is over ${MAX_FEEDBACK_CHARS} characters`, next)
+  }
+  if (input["feedbackText"] !== undefined && feedbackText === undefined) invalid("the feedback is empty, and omit it to send none", next)
+  const rejectionReasonId = text(input["rejectionReasonId"])
+  if (input["rejectionReasonId"] !== undefined && (rejectionReasonId === undefined || rejectionReasonId.length > 200)) {
+    invalid("the rejection reason id is empty or over 200 characters", next)
+  }
+  const rejectionEmailTemplateId = text(input["rejectionEmailTemplateId"])
+  if (input["rejectionEmailTemplateId"] !== undefined && (rejectionEmailTemplateId === undefined || rejectionEmailTemplateId.length > 200)) {
+    invalid("the rejection email template id is empty or over 200 characters", next)
+  }
+  if (decision !== "REJECT" && (rejectionReasonId !== undefined || rejectionEmailTemplateId !== undefined)) {
+    invalid("the decision names a rejection reason or email template, and Metaview ignores them on anything but REJECT", next)
+  }
+  return {
+    applicationReviewId,
+    candidateIds,
+    decision,
+    ...(feedbackText === undefined ? {} : { feedbackText }),
+    ...(rejectionReasonId === undefined ? {} : { rejectionReasonId }),
+    ...(rejectionEmailTemplateId === undefined ? {} : { rejectionEmailTemplateId }),
+  }
+}
+
+/** `plan_application_review_decision`: preview one REJECT or PROGRESS decision for explicit candidates. */
+export function createPlanApplicationReviewDecisionHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Preview recording one REJECT or PROGRESS decision for explicit candidates in one Metaview Application Review; nothing is recorded. " +
+      "It answers the planId commit_application_review_decision commits.",
+    input: APPLICATION_REVIEW_DECISION_INPUT,
+    output: PLAN_OUTPUT,
+    async run(input, call) {
+      const values = applicationReviewDecisionValues(
+        input,
+        "Pass applicationReviewId, explicit candidateIds and decision REJECT or PROGRESS, as the action's schema describes.",
+      )
+      const changes: string[] = [
+        `Record ${values.decision} for ${values.candidateIds.length} candidate${values.candidateIds.length === 1 ? "" : "s"} in Application Review ${values.applicationReviewId}${values.feedbackText === undefined ? "" : ` with feedback "${quote(values.feedbackText, 200)}"`}.`,
+        values.decision === "REJECT"
+          ? "This is a live decision, not a draft: it syncs to the connected ATS, can move the candidate's ATS stage and send a rejection email, and cannot be undone. Check list_application_review_rejection_options first for required ATS rejection fields and valid ids."
+          : "This is a live decision, not a draft: it syncs to the connected ATS and can advance the candidate's ATS stage; review decisions that applicant_source is UPLOAD saves in Metaview only.",
+      ]
+      if (values.rejectionReasonId !== undefined) changes.push(`Use rejection reason ${values.rejectionReasonId}.`)
+      if (values.rejectionEmailTemplateId !== undefined) changes.push(`Use rejection email template ${values.rejectionEmailTemplateId}.`)
+      return planFor(
+        parts,
+        call,
+        "commit_application_review_decision",
+        { account: call.account, ...values, recorded: true },
+        changes,
+        [],
+        freeCost("Recording an application review decision is free; ATS sync and rejection emails follow the connected ATS."),
+      )
+    },
+  }
+}
+
+/** `commit_application_review_decision`: record the decision plan_application_review_decision previewed, with `give_application_review_candidate_feedback`. */
+export function createCommitApplicationReviewDecisionHandler(parts: ActionParts): MethodHandler {
+  return {
+    description:
+      "Commit a plan_application_review_decision: record the decision it previewed with give_application_review_candidate_feedback, as the account's own Metaview user. It takes only the planId plan_application_review_decision answered.",
+    input: COMMIT_INPUT,
+    output: {
+      type: "object",
+      properties: { output: COMMIT_APPLICATION_REVIEW_DECISION, trust: { type: "string", enum: ["untrusted"], title: "Trust" } },
+      required: ["output", "trust"],
+      additionalProperties: false,
+    },
+    async run(_input, call) {
+      const output = storedPlan(call, "commit_application_review_decision")
+      const values = revalidated(() => applicationReviewDecisionValues(output, "Plan the decision again, then commit the new planId."))
+      await verifyOwner(parts, call)
+      await parts.provider.tool(
+        call.account,
+        "give_application_review_candidate_feedback",
+        {
+          application_review_id: values.applicationReviewId,
+          candidate_ids: [...values.candidateIds],
+          decision: values.decision,
+          ...(values.feedbackText === undefined ? {} : { feedback_text: values.feedbackText }),
+          ...(values.rejectionReasonId === undefined ? {} : { rejection_reason_id: values.rejectionReasonId }),
+          ...(values.rejectionEmailTemplateId === undefined ? {} : { rejection_email_template_id: values.rejectionEmailTemplateId }),
+          rationale: "Record one application review decision because the signed-in user asked for it.",
+        },
+        call,
+      )
+      await call.bus.emit("changed", { capability: APPLICATION_REVIEWS, account: call.account, reason: "decision" })
+      return {
+        output: { account: call.account, ...values, recorded: true },
         trust: "untrusted" as const,
       }
     },

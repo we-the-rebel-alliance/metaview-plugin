@@ -53,16 +53,16 @@ const counts = () => {
 test("the package and the manifest share one name", () => {
   assert.equal(manifest.plugin.name, "metaview")
   assert.equal(packageName, `@we-the-rebel-alliance/${manifest.plugin.name}-plugin`)
-  assert.equal(version, "0.0.9")
+  assert.equal(version, "0.0.10")
   assert.equal(manifest.version, 2)
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(checkManifest(manifest).ok, true)
   assert.match(manifestHash(manifest), /^sha256:[0-9a-f]{64}$/)
 })
 
-test("the manifest declares the inventory's 94 callables by class", () => {
-  assert.equal(Object.keys(manifest.methods).length, 94)
-  assert.deepEqual(counts(), { read: 58, write: 15, send: 13, share: 2, delete: 3, admin: 3 })
+test("the manifest declares the inventory's 101 callables by class", () => {
+  assert.equal(Object.keys(manifest.methods).length, 101)
+  assert.deepEqual(counts(), { read: 63, write: 15, send: 15, share: 2, delete: 3, admin: 3 })
   assert.equal(manifest.methods["status"]?.accounts, "none")
   assert.equal(manifest.methods["accounts_list"]?.accounts, "none")
   assert.equal(manifest.methods["accounts_add"]?.accounts, "none")
@@ -75,6 +75,15 @@ test("the manifest declares the inventory's 94 callables by class", () => {
   assert.equal(manifest.methods["events_list"]?.accounts, "optional")
   assert.deepEqual(manifest.methods["events_list"]?.operations, ["get_user_context", "search_conversations"])
   assert.deepEqual(manifest.methods["probe"]?.operations, ["get_user_context"])
+  for (const [method, operations] of [
+    ["screens_list", ["get_user_context", "list_screens"]],
+    ["application_reviews_list", ["get_user_context", "list_application_reviews"]],
+    ["reports_list", ["get_user_context", "search_reports"]],
+  ] as const) {
+    assert.equal(manifest.methods[method]?.class, "read", method)
+    assert.equal(manifest.methods[method]?.accounts, "optional", method)
+    assert.deepEqual(manifest.methods[method]?.operations, [...operations], method)
+  }
 })
 
 test("every pass-through MCP tool is declared with explicit accounts none, and only the recorded 73 are", () => {
@@ -119,30 +128,52 @@ test("the source is an events feed of meetings with a report scope, cadence, pri
   assert.deepEqual(source.urlHosts, ["app.metaview.ai"])
 })
 
-test("the second source is a private, free conversations table in the meeting category", () => {
-  const source = findSource(manifest, "metaview.conversations.list")
-  assert.ok(source !== undefined)
-  assert.equal(source.kind, "snapshot")
-  if (source.kind !== "snapshot") return
-  assert.equal(source.output, "table")
-  assert.equal(source.category, "meeting")
-  assert.equal(source.method, "conversations_list")
-  assert.deepEqual(source.input, { source: "conversations-list" })
-  assert.equal(source.private, true)
-  assert.equal(source.identityService, "metaview")
-  assert.deepEqual(source.cost, { class: "free" })
-  assert.equal(source.maxBytes, 65536)
-  assert.equal(source.signals, undefined, "the table is pull only")
-  assert.deepEqual(source.operations, ["get_user_context", "search_conversations"])
-  assert.deepEqual(source.urlHosts, ["app.metaview.ai"])
-  assert.equal(manifest.methods["conversations_list"]?.class, "read")
-  assert.equal(manifest.methods["conversations_list"]?.accounts, "optional")
+test("the snapshot sources are private, free metadata tables or lists", () => {
+  const expected = [
+    ["metaview.conversations.list", "table", "meeting", "conversations_list", "conversations-list", ["get_user_context", "search_conversations"], undefined],
+    ["metaview.screens", "table", "work", "screens_list", "screens", ["get_user_context", "list_screens"], ["bus"]],
+    ["metaview.application-reviews", "table", "work", "application_reviews_list", "application-reviews", ["get_user_context", "list_application_reviews"], ["bus"]],
+    ["metaview.reports", "list", "work", "reports_list", "reports", ["get_user_context", "search_reports"], undefined],
+  ] as const
+  assert.deepEqual(
+    manifest.sources.filter((source) => source.kind === "snapshot").map((source) => source.id),
+    expected.map(([id]) => id),
+  )
+  for (const [id, output, category, method, inputSource, operations, signals] of expected) {
+    const source = findSource(manifest, id)
+    assert.ok(source !== undefined, id)
+    assert.equal(source.kind, "snapshot", id)
+    if (source.kind !== "snapshot") continue
+    assert.equal(source.output, output, id)
+    assert.equal(source.category, category, id)
+    assert.equal(source.method, method, id)
+    assert.deepEqual(source.input, { source: inputSource }, id)
+    assert.equal(source.private, true, id)
+    assert.equal(source.identityService, "metaview", id)
+    assert.deepEqual(source.cost, { class: "free" }, id)
+    assert.equal(source.maxBytes, 65536, id)
+    assert.deepEqual(source.signals, signals, id)
+    assert.deepEqual(source.operations, [...operations], id)
+    assert.equal(manifest.methods[method]?.class, "read", method)
+    assert.equal(manifest.methods[method]?.accounts, "optional", method)
+    if (id === "metaview.conversations.list") assert.deepEqual(source.urlHosts, ["app.metaview.ai"])
+  }
 })
 
 test("every action is one preview and one different commit, and no action reaches submit_feedback", () => {
   assert.deepEqual(
     manifest.actions.map((action) => action.id),
-    ["metaview.notes", "metaview.snippet", "metaview.report-message", "metaview.ai-field", "metaview.sourcing-search", "metaview.job-post-suggestion", "metaview.screen-plan"],
+    [
+      "metaview.notes",
+      "metaview.snippet",
+      "metaview.report-message",
+      "metaview.ai-field",
+      "metaview.sourcing-search",
+      "metaview.job-post-suggestion",
+      "metaview.screen-plan",
+      "metaview.screen-outreach",
+      "metaview.application-review-decide",
+    ],
   )
   for (const action of manifest.actions) {
     assert.notEqual(action.preview, action.commit, action.id)
@@ -177,6 +208,8 @@ test("every action declares its real combined effects, no unsupported reversibil
     "metaview.sourcing-search": ["notify", "spend"],
     "metaview.job-post-suggestion": ["notify"],
     "metaview.screen-plan": ["notify", "spend"],
+    "metaview.screen-outreach": ["notify", "irreversible"],
+    "metaview.application-review-decide": ["notify", "irreversible"],
   }
   for (const action of manifest.actions) {
     assert.deepEqual(action.effects, expected[action.id], `${action.id} effects`)
@@ -240,9 +273,14 @@ test("interview, aggregation, ATS and sharing tools keep their declared classes 
   assert.equal(manifest.methods["mcp:create_snippet"]?.class, "share")
   assert.equal(manifest.methods["mcp:create_snippet"]?.effect, "ask")
   assert.equal(manifest.methods["mcp:update_screen_plan"]?.effect, "ask")
+  assert.equal(manifest.methods["mcp:update_screen_outreach"]?.effect, "ask")
   assert.equal(manifest.methods["commit_snippet"]?.class, "share")
   assert.equal(manifest.methods["commit_snippet"]?.effect, "ask")
   assert.equal(manifest.methods["commit_notes"]?.effect, "ask")
+  assert.equal(manifest.methods["commit_screen_outreach"]?.class, "send")
+  assert.equal(manifest.methods["commit_screen_outreach"]?.effect, "ask")
+  assert.equal(manifest.methods["commit_application_review_decision"]?.class, "send")
+  assert.equal(manifest.methods["commit_application_review_decision"]?.effect, "ask")
   assert.equal(manifest.methods["mcp:submit_feedback"]?.effect, "ask")
 })
 
@@ -344,6 +382,8 @@ test("maps conversation events only to notes, keeping snippet scoped to the sour
   assert.deepEqual(byId["metaview.snippet"]?.appliesTo, {
     sources: ["metaview.conversations"],
   })
+  assert.deepEqual(byId["metaview.screen-outreach"]?.appliesTo, { sources: ["metaview.screens"] })
+  assert.deepEqual(byId["metaview.application-review-decide"]?.appliesTo, { sources: ["metaview.application-reviews"] })
   const mapped = manifest.actions.filter((action) => action.appliesTo?.events !== undefined)
   assert.deepEqual(mapped.map((action) => action.id), ["metaview.notes"])
   for (const action of mapped) {
