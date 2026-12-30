@@ -9,11 +9,12 @@ asks every repository to state the same five lines; this page is the full versio
   73 MCP tools; follows new conversations as a cursor-based free metadata feed that pins metadata-only fields; reads
   screening screens, Application Reviews and saved Reports as free metadata snapshots; reads the signed-in person and
   workspace; previews and commits nine typed changes (paid ones preview an unknown credit price); uses contract v0.8.3
-  allow-by-default permissions (`ask-changes` asks every mutating method, `read-only` denies them, `effect: "deny"` and
-  user OpenCode rules always apply); declares `effect: "ask"` on raw reads that can generate summaries or evaluate AI
-  fields, the nine action-backed raw tools and the sensitive raw mutations, while ordinary writes follow the person's
-  rules; and keeps several workspaces apart, one account alias and sign-in each. Every hiring decision stays with the
-  person.
+  allow-by-default permissions under `options.access: "all"` (`ask-changes` prompts before every mutating method,
+  `read-only` denies every mutating method, and manifest `effect: "deny"` entries and user OpenCode `ask` or `deny`
+  rules always apply); routes the nine action-backed raw tools through their typed action and calls out raw reads that
+  can generate summaries or evaluate AI fields and the sensitive credit-spending or reranking mutations so the agent
+  confirms in chat first, while ordinary writes follow the person's rules; and keeps several workspaces apart, one
+  account alias and sign-in each. Every hiring decision stays with the person.
 
 - **Not for:** the contract between a plugin and its host, which
   [`plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) holds; OpenCode's engine, sign-in and
@@ -22,7 +23,7 @@ asks every repository to state the same five lines; this page is the full versio
   session alone, not an MCP server or a client library for other software to import.
 
 - **Publishes:** a GitHub Release for each release tag, such as
-  `v0.0.10`, which holds:
+  `v0.0.11`, which holds:
 
   - the packed plugin tarball, whose manifest `capabilities.version` is 2 and which is built on plugin-contract
     v0.8.3;
@@ -30,7 +31,7 @@ asks every repository to state the same five lines; this page is the full versio
   - `SHA256SUMS`, the SHA-256 digest of each file in the release.
 
   Nothing is published to npm; a consumer installs the tarball or pins the tag, as
-  `github:we-the-rebel-alliance/metaview-plugin#v0.0.10` does. The docs site is published separately to GitHub
+  `github:we-the-rebel-alliance/metaview-plugin#v0.0.11` does. The docs site is published separately to GitHub
   Pages from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor:
@@ -52,4 +53,5 @@ and the one `register` call, all bundled at build time. From OpenCode it takes o
 2.6.7 API. From Metaview it takes the vendor's 73 MCP tools and the declared read operations over the MCP server. It
 imports no app or host internals and has no runtime dependency. Provider credits, plan usage and list prices stay
 separate: credits are never converted to dollars, no zero-dollar placeholder is used for a paid call, and paid paths
-show an unknown price; under `ask-changes` their commits ask freshly before dispatch.
+show an unknown price on the preview and on any permission prompt; under `ask-changes` their commits ask freshly
+before dispatch.

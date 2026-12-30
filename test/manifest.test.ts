@@ -53,7 +53,7 @@ const counts = () => {
 test("the package and the manifest share one name", () => {
   assert.equal(manifest.plugin.name, "metaview")
   assert.equal(packageName, `@we-the-rebel-alliance/${manifest.plugin.name}-plugin`)
-  assert.equal(version, "0.0.10")
+  assert.equal(version, "0.0.11")
   assert.equal(manifest.version, 2)
   assert.deepEqual(manifest.plugin.host, { opencode: "2.6.7", tested: [] })
   assert.equal(checkManifest(manifest).ok, true)
@@ -351,7 +351,11 @@ test("the recorded tool list states the capture host it was listed on, as eviden
 })
 
 test("the namespace line says raw mutations work by class, is one line and fits 400 characters", () => {
-  assert.match(manifest.plugin.summary, /Raw mutations work by class/)
+  assert.match(manifest.plugin.summary, /Allow-by-default/)
+  assert.match(manifest.plugin.summary, /ask-changes/)
+  assert.match(manifest.plugin.summary, /read-only/)
+  assert.match(manifest.plugin.summary, /effect deny and user rules/)
+  assert.match(manifest.plugin.summary, /Never guess traits or rank people/)
   assert.ok(manifest.plugin.summary.length <= 400)
   assert.equal(/[\r\n]/.test(manifest.plugin.summary), false)
 })

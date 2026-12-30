@@ -8,21 +8,23 @@ permission gate, and then runs the one Metaview tool the action declares.
 Metaview's raw MCP mutation tools still have no execution journal or duplicate protection here. The nine action-backed
 tools (`create_ai_field`, `create_snippet`, `generate_notes`, `give_application_review_candidate_feedback`,
 `resolve_job_post_suggestion`, `send_reports_message`, `send_sourcing_message`, `update_screen_outreach` and
-`update_screen_plan`) declare `effect: "ask"`: the action shows more before you decide, and a commit runs its vendor
-tool under a fresh `call_<uuid>` inner call id. Every other raw mutation works by class: send, share, admin and delete
-calls declare `effect: "ask"`, and the credit-spending or reranking tools (`enrich_candidate_contacts`, recorded at 3
+`update_screen_plan`) route through their typed action, which shows more before you decide, and a commit runs its
+vendor tool under a fresh `call_<uuid>` inner call id. Every other raw mutation works by class: send, share, admin and
+delete calls are mutating, and the credit-spending or reranking tools (`enrich_candidate_contacts`, recorded at 3
 credits per net-new email or 10 per net-new phone, `manage_notes_sources`, `run_job_post_checks`,
 `give_sourcing_feedback`, `update_screen_outreach` where screening admission spends credits,
-`update_application_review_icp` and `restore_application_review_icp`) carry the per-call classifier declaration; ordinary
-non-spending writes follow the person's rules. Contract v0.8.3 permissions are allow-by-default: under `all` every
-non-denied method runs unless a user OpenCode rule asks or denies, under `ask-changes` every mutating method asks, under
-`read-only` every mutating method is denied, and manifest `effect: "deny"` always refuses. The plugin does not register
+`update_application_review_icp` and `restore_application_review_icp`) carry the per-call classifier declaration so the
+agent confirms in chat first; ordinary non-spending writes follow the person's rules. Contract v0.8.3 permissions are
+allow-by-default under `options.access: "all"`: every non-denied method runs by default unless a user OpenCode rule
+asks or denies; `ask-changes` prompts before every mutating method, `read-only` denies every mutating method, and
+manifest `effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply. The plugin does not register
 or proxy those vendor tools, and `status` names any agent whose own rules override the generated rules. Each typed
-commit method declares `effect: "ask"`: under `ask-changes` the host asks freshly before dispatch and then runs the one
-declared tool, with an unknown-price credit cost and no saved answer for paid paths; under `all` a user rule decides.
-Prefer the typed action over the vendor's own tool (the action shows more before you decide), and never work around a
-refusal: for a change outside the typed actions, state what it does and whom it reaches, get explicit confirmation,
-then make one call. `submit_feedback` has no typed action and is a send call that declares `effect: "ask"`.
+commit method is mutating: under `ask-changes` the host asks freshly with `metadata: { required: true, input }`, the
+unknown credit price on a paid path and no saved answer before dispatch and then runs the one declared tool; under
+`all` a user rule decides; under `read-only` it is denied. Prefer the typed action over the vendor's own tool (the
+action shows more before you decide), and never work around a refusal: for a change outside the typed actions, state
+what it does and whom it reaches, get explicit confirmation, then make one call. `submit_feedback` has no typed action
+and is a mutating send call.
 
 | Action | Preview | Commit | Changes |
 |---|---|---|---|
@@ -45,18 +47,20 @@ sentence a person reads before they confirm.
 Paid paths disclose honestly. Notes, a Reports message, a sourcing search and a screen plan change to sections or role
 context can spend Metaview plan or credits; the recorded tools state no USD price or credit count for them and report no
 measured usage. Their previews carry `{ "kind": "unknown", "unit": "credits", "note": "Metaview publishes no per-call price" }`,
-never `usd_micros: 0`, and under `ask-changes` their commits ask freshly with `metadata: { required: true, input }` and
-no saved answer, never retrying automatically. Free paths are a snippet, an AI field, a job post suggestion, a
-screening outreach update and an Application Review decision, which answer `{ "class": "free", "note": ... }`, and a
-company-context-only screen plan (which does not re-score interviews), which answers `{ "usd_micros": 0, "kind": "bound" }`
-because `metaview.screen-plan` declares `spend`. Reading an AI field's values over many conversations can later spend
-plan or shared credits, and raw `search_conversations`, `group_conversations` and `get_chart_data` declare
-`effect: "ask"` for that reason.
+never `usd_micros: 0`, and under `ask-changes` their commits ask freshly with `metadata: { required: true, input }`, the
+unknown credit price on the prompt and no saved answer, never retrying automatically. Free paths are a snippet, an AI
+field, a job post suggestion, a screening outreach update and an Application Review decision, which answer
+`{ "class": "free", "note": ... }`, and a company-context-only screen plan (which does not re-score interviews), which
+answers `{ "usd_micros": 0, "kind": "bound" }` because `metaview.screen-plan` declares `spend`. Reading an AI field's
+values over many conversations can later spend plan or shared credits, and raw `search_conversations`,
+`group_conversations` and `get_chart_data` keep class `read` with unknown cost for that reason: since they are reads
+they run at every access level unless a user OpenCode rule asks or denies, so confirm in chat first.
 
 Load the `metaview-write` skill before any change. It names whom a call reaches, what each effect means, what to do when
 the person declines, and when the agent asks in chat first. A preview plans and writes nothing; commit the exact
-`planId` only after explicit confirmation. Each `commit_*` declares `effect: "ask"`: under `ask-changes` the host asks
-freshly, under `all` a user rule decides, and under `read-only` the commit is denied. A plan is single-use and belongs
+`planId` only after explicit confirmation. Each `commit_*` is mutating: under `ask-changes` the host asks freshly with
+the unknown price on a paid path and no saved answer, under `all` a user rule decides, and under `read-only` the commit
+is denied. A plan is single-use and belongs
 to the account its preview named; the contract register replays a completed result without a second provider call.
 `register` keeps each preview and its result in `opencode/plugin-data/metaview/execution.sqlite` in the person's data
 folder (`$XDG_DATA_HOME` or `~/.local/share`): a plan can be committed for 15 minutes (including after a restart), a
@@ -87,14 +91,17 @@ they emit nothing. The conversations table and the Reports list are pull only.
 | `delete` | 3 | deletes a note template, a sequence or a piece of sourcing knowledge |
 | `share` | 1 | creates a snippet, which gets a share link |
 
-Every one of those 27 raw mutation rows works by class: the nine action-backed tools declare `effect: "ask"` and the
-action shows more before you decide, other send, share, admin and delete calls declare `effect: "ask"`, and the
-credit-spending or reranking tools carry the per-call classifier declaration; ordinary non-spending writes follow the
-person's rules. Contract v0.8.3 permissions are allow-by-default under `all`, `ask-changes` asks every mutating method,
-`read-only` denies every non-read call, and a person's own rule can override a generated rule; `status` names such an
-unguarded agent. Every dispatched change reaches the shared workspace. A colleague may see it as soon as Metaview
-answers, and every call uses the workspace's own limits and permissions. A raw read that can generate a summary or
-evaluate an AI field declares `effect: "ask"`, while metadata and already-stored reads stay open.
+Every one of those 27 raw mutation rows works by class: the nine action-backed tools route through their typed action,
+which shows more before you decide, other send, share, admin and delete calls are mutating, and the credit-spending or
+reranking tools carry the per-call classifier declaration so the agent confirms in chat first; ordinary non-spending
+writes follow the person's rules. Contract v0.8.3 permissions are allow-by-default under `options.access: "all"`: every
+non-denied method runs by default unless a user OpenCode rule asks or denies; `ask-changes` prompts before every
+mutating method, `read-only` denies every mutating method, and manifest `effect: "deny"` entries and user OpenCode
+`ask` or `deny` rules always apply. A person's own rule can override a generated rule; `status` names such an unguarded
+agent. Every dispatched change reaches the shared workspace. A colleague may see it as soon as Metaview answers, and
+every call uses the workspace's own limits and permissions. A raw read that can generate a summary or evaluate an AI
+field keeps class `read` with unknown cost, while metadata and already-stored reads stay open; confirm in chat before a
+bulk evaluation.
 
 ## Access levels
 
@@ -103,19 +110,19 @@ evaluate an AI field declares `effect: "ask"`, while metadata and already-stored
 | Level | Reads | Typed changes | Raw mutations |
 |---|---|---|---|
 | `all` (default) | run unless a user rule asks or denies | plan; commit unless a user rule asks or denies | run unless a user rule asks or denies |
-| `ask-changes` | run | ask first | ask first |
-| `read-only` | run | refused | refused |
+| `ask-changes` | run | prompt first | prompt first |
+| `read-only` | run | denied | denied |
 
-Contract v0.8.3 permissions are allow-by-default: under `all` every non-denied method runs without a forced prompt, and
-the person adds OpenCode permission rules or sets `options.access` to `ask-changes` or `read-only` when they want
-prompts or denials. A manifest `effect: "deny"` turns a method off at every level, and a user ask or deny rule always
-applies. `ask-changes` asks in OpenCode's own permission prompt, which every client can answer. `read-only` is a hard
-ceiling for this plugin's own methods: a write, send, delete or share handler is refused, and no tool can raise the
-level. The three raw reads with optional paid evaluation (`search_conversations`, `group_conversations`,
-`get_chart_data`) declare `effect: "ask"`: under `ask-changes` the host asks before each, and under `all` a user rule
-decides. Each typed `commit_*` declares `effect: "ask"`: under `ask-changes` the host asks freshly before dispatch,
-under `all` a user rule decides, and the commit then runs its one declared tool, including paid paths with an
-unknown credit price and no saved answer.
+Contract v0.8.3 permissions are allow-by-default under `options.access: "all"`: every non-denied method runs by
+default without a forced prompt, and the person adds OpenCode permission rules or sets `options.access` to
+`ask-changes` or `read-only` when they want prompts or denials. Manifest `effect: "deny"` entries turn a method off at
+every level, and user OpenCode `ask` or `deny` rules always apply. `ask-changes` prompts in OpenCode's own permission
+prompt, which every client can answer. `read-only` is a hard ceiling for this plugin's own methods: a write, send,
+delete or share handler is refused, and no tool can raise the level. The three raw reads with optional paid evaluation
+(`search_conversations`, `group_conversations`, `get_chart_data`) keep class `read` with unknown cost, so they run at
+every level unless a user OpenCode rule asks or denies; confirm in chat before a bulk call. Each typed `commit_*` is
+mutating: under `ask-changes` the host asks freshly before dispatch with the unknown credit price on a paid path and no
+saved answer, under `all` a user rule decides, and the commit then runs its one declared tool.
 
 ## What to ask before
 
@@ -128,7 +135,8 @@ Metaview's app.
 
 ATS reads such as `list_ats_jobs` and `list_ats_stages` are available when the workspace connects an ATS and the
 account may read it; a missing connector, permission or job is "not available", never a guessed target. Posting a
-candidate to the ATS is a send call that declares `effect: "ask"`. Application review reads, including
+candidate to the ATS is a mutating send call; state the candidate set and destination and get confirmation in chat
+first. Application review reads, including
 `list_application_review_rejection_options`, remain available, and an absent `ats` part is "not available"; use
 `plan_application_review_decision` for a user-stated decision for explicit candidates, and raw decisions and ICP changes
 work by class. Never infer a decision from a fit band or score.
@@ -137,8 +145,8 @@ Candidates are people. The skill records a verdict only as the person stated it,
 never infers one from a fit band, a score, an AI field or an aggregate. It refuses to rank candidates, pick a winner or
 recommend a hire, and it never shares candidate data with another source or destination the person did not name and
 confirm. A typed snippet defaults to signed-in workspace members; `shareScope: "anyone_with_link"` is public and only on
-an explicit request. The vendor's own `create_snippet` declares `effect: "ask"`; the action shows more before you
-decide, so prefer `plan_snippet` then `commit_snippet`.
+an explicit request. The vendor's own `create_snippet` is a mutating `share` call that follows the access level; the
+action shows more before you decide, so prefer `plan_snippet` then `commit_snippet`.
 
 ## Permission rules
 

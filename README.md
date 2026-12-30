@@ -66,24 +66,27 @@ account, and nine writes that preview a change before a person confirms it.
   candidates, scorecards, reports, sourcing, screening, sequences and job posts through Metaview's 73 tools; follow
   new conversations as a metadata feed or a table, and read screening screens, Application Reviews and saved Reports as
   metadata snapshots; read the signed-in person and workspace; draft changes through nine previewed writes and commit
-  them while keeping several workspaces apart with one sign-in each. Contract v0.8.3 permissions are allow-by-default:
-  under `all` every non-denied method runs unless a user OpenCode rule asks or denies, `effect: "deny"` always refuses,
-  `ask-changes` asks for every mutating method, and `read-only` denies them. The nine action-backed raw tools declare
-  `effect: "ask"` and the action shows more before you decide. Every other raw mutation tool works by class: admin, send,
-  share and delete calls declare `effect: "ask"`, and credit-spending or reranking tools such as
+  them while keeping several workspaces apart with one sign-in each. Contract v0.8.3 permissions are allow-by-default
+  under `options.access: "all"`: every non-denied method runs by default unless a user OpenCode rule asks or denies.
+  `ask-changes` prompts before every mutating method, `read-only` denies every mutating method, and manifest
+  `effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply. The nine action-backed raw tools route
+  through their typed action, which shows more before you decide; every other raw mutation tool works by class, with
+  admin, send, share and delete calls mutating and the credit-spending or reranking tools such as
   `enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`,
-  `update_screen_outreach`, `update_application_review_icp` and `restore_application_review_icp` carry the per-call
-  classifier declaration; the plugin does not proxy those vendor tools. Raw reads that can generate summaries or
-  evaluate AI fields declare `effect: "ask"`; metadata-only source reads and passive reads of stored data stay uncharged
-  reads. Paid Metaview writes have no published price or measured usage, so their previews carry the contract's
-  unknown-price credit shape; under `ask-changes` their commits ask freshly with `metadata: { required: true, input }`
-  and no saved answer, and under `all` a user rule decides. Each typed commit declares `effect: "ask"` and runs its one
-  declared vendor tool; no action-grant verifier is wired, so a grant token fails closed with `GRANT_INVALID`.
+  `update_screen_outreach`, `update_application_review_icp` and `restore_application_review_icp` carrying the per-call
+  classifier declaration so the agent confirms in chat first; the plugin does not proxy those vendor tools. Raw reads
+  that can generate summaries or evaluate AI fields keep class `read` with unknown cost, so they stay open unless a
+  user rule asks or denies; metadata-only source reads and passive reads of stored data stay uncharged reads. Paid
+  Metaview writes have no published price or measured usage, so their previews carry the contract's unknown-price
+  credit shape, and under `ask-changes` their commits ask freshly with `metadata: { required: true, input }`, no saved
+  answer and the unknown credit price on the prompt; under `all` a user rule decides. Each typed commit is a mutating
+  method and runs its one declared vendor tool; no action-grant verifier is wired, so a grant token fails closed with
+  `GRANT_INVALID`.
 - **Not for:** the contract between a plugin and its host, which `plugin-contract` holds; OpenCode's engine, sign-in
   and MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
   experience, which Metaview holds. This repository is Metaview's tools and its declared metadata sources for an OpenCode
   session alone, not an MCP server or a client library for other software to import.
-- **Publishes:** `v0.0.10` is a release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
+- **Publishes:** `v0.0.11` is a release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
   (manifest `capabilities.version` 2, on plugin-contract v0.8.3), its conformance report and `SHA256SUMS`;
   nothing is published to npm.
 - **Consumes:** `@we-the-rebel-alliance/plugin-contract` v0.8.3, pinned in `package.json` to
@@ -108,21 +111,23 @@ names stay unknown rather than claimed verified.
 - **Metaview's own tools, unchanged.** Every one of the 73 tools is declared and classified: 46 read, 12 write, one
   admin, ten send, three delete and one share. The nine action-backed tools (`create_ai_field`, `create_snippet`,
   `generate_notes`, `give_application_review_candidate_feedback`, `resolve_job_post_suggestion`, `send_reports_message`,
-  `send_sourcing_message`, `update_screen_outreach` and `update_screen_plan`) declare `effect: "ask"`: the action shows
-  more before you decide, and each commit runs its vendor tool under a fresh inner `call_<uuid>` id. Every other raw
-  mutation works by class: admin, send, share and delete calls declare `effect: "ask"` (including
+  `send_sourcing_message`, `update_screen_outreach` and `update_screen_plan`) route through their typed action, which
+  shows more before you decide, and each commit runs its vendor tool under a fresh inner `call_<uuid>` id. Every other
+  raw mutation works by class: admin, send, share and delete calls are mutating (including
   `update_application_review_rules` as `admin`), and the credit-spending or immediate reranking tools carry the
   per-call classifier declaration, including `enrich_candidate_contacts` (3 credits per net-new email or 10 per
   net-new phone in the recorded tool description), `manage_notes_sources`, `run_job_post_checks`,
   `give_sourcing_feedback`, `update_screen_outreach` (screening admission spends credits),
   `update_application_review_icp` and `restore_application_review_icp`; ordinary non-spending writes follow the
-  person's rules. Contract v0.8.3 permissions are allow-by-default: under `all` a user rule asks or denies, under
-  `ask-changes` every mutating call asks, under `read-only` it is denied, and `effect: "deny"` always refuses. The
-  plugin does not proxy those vendor tools. The three raw read tools that can generate summaries or evaluate AI fields
-  (`search_conversations`, `group_conversations`, `get_chart_data`) declare `effect: "ask"` and keep class `read`;
-  passive reads of stored data, metadata and the five metadata-only sources stay open. The nine typed `commit_*`
-  methods declare `effect: "ask"` and run their one declared vendor tool; no action-grant verifier is wired, so a call
-  carrying a signed grant token fails closed with `GRANT_INVALID`.
+  person's rules. Contract v0.8.3 permissions are allow-by-default under `options.access: "all"`: every non-denied
+  method runs by default unless a user OpenCode rule asks or denies; `ask-changes` prompts before every mutating
+  method, `read-only` denies every mutating method, and manifest `effect: "deny"` entries and user OpenCode `ask` or
+  `deny` rules always apply. The plugin does not proxy those vendor tools. The three raw read tools that can generate
+  summaries or evaluate AI fields (`search_conversations`, `group_conversations`, `get_chart_data`) keep class `read`
+  with unknown cost, so they stay open unless a user rule asks or denies and the agent confirms in chat before a bulk
+  call; passive reads of stored data, metadata and the five metadata-only sources stay open. The nine typed `commit_*`
+  methods are mutating and run their one declared vendor tool; no action-grant verifier is wired, so a call carrying a
+  signed grant token fails closed with `GRANT_INVALID`.
 - **Metadata only, and personal.** The conversation sources are classified `meeting` and `private`, and the screens,
   Application Reviews and Reports snapshots `work` and `private`: a page or a table row carries metadata such as a
   conversation's start, its candidate and interviewers by name and Metaview id and a link, or a screen's or review's
@@ -134,16 +139,16 @@ names stay unknown rather than claimed verified.
   `list_screens`, `list_application_reviews` and `search_reports` with `include_detail: false`, and clear or drop
   secret and contact-like cells. Reads of content through Metaview's own tools can generate summaries or evaluate AI
   fields, and in a workspace with `notes_on_platform_credits` those reads may draw shared credits; the raw tools that
-  can do so declare `effect: "ask"` and have no quoted price or measured usage. Email addresses and formatted or
+  can do so keep class `read` with no quoted price or measured usage, so confirm in chat first. Email addresses and formatted or
   plus-prefixed phone numbers are withheld from names, actor ids, conversation ids and links, while exact numeric or
   opaque provider ids stay ids; a refused event or refused id never echoes one. Every event field, including actors,
   ids and links, is screened for credentials. The conversations feed, the screens table and the Application Reviews
   table declare the `bus` signal their commits emit; the conversations table and Reports list are pull only.
 - **Preview, then commit, with paid prices disclosed.** Each typed write answers the exact values it would send,
   whom it reaches, what changes, its combined effects and its structured cost, and writes only when a person confirms
-  the plan it answered. Each commit method declares `effect: "ask"`: under `ask-changes` the host asks freshly with
-  `metadata: { required: true, input }` and no saved answer, under `all` a user rule decides, and under `read-only` it
-  is denied. Free non-`spend` previews carry `{ "class": "free" }`; a `companyContext`-only `plan_screen_plan` carries
+  the plan it answered. Each commit method is mutating: under `ask-changes` the host asks freshly with
+  `metadata: { required: true, input }`, the unknown credit price on paid paths, and no saved answer; under `all` a user
+  rule decides, and under `read-only` it is denied. Free non-`spend` previews carry `{ "class": "free" }`; a `companyContext`-only `plan_screen_plan` carries
   `{ "usd_micros": 0, "kind": "bound" }` because `metaview.screen-plan` declares `spend`; paid previews carry
   `{ "kind": "unknown", "unit": "credits", "note": "Metaview publishes no per-call price" }`, never `usd_micros: 0`,
   because Metaview publishes no USD price or credit count for them and reports no measured usage. Notes, a Reports
@@ -156,8 +161,8 @@ names stay unknown rather than claimed verified.
   placeholder is used for a paid call.
 - **What works on stock OpenCode.** The five metadata sources, `probe`, `status`, all nine `plan_*` previews and all
   nine `commit_*` paths work on stock OpenCode with the contract's allow-by-default rules, optional `ask-changes`
-  prompts and plugin-local journal; the nine action-backed raw tools are guarded behind a fresh inner `call_<uuid>` id,
-  and every other raw mutation follows its class and the access level.
+  prompts and plugin-local journal; each typed commit runs its vendor tool under a fresh inner `call_<uuid>` id, and
+  every raw mutation follows its class and the access level.
 - **A cursor that never skips.** Its position is the pair of the conversation's start and its Metaview id, and a page
   resumes strictly after that pair, so two conversations that share a start are never skipped at a page boundary. A
   digest cursor whose boundary row cannot be resolved is refused with `CURSOR_INVALID` rather than skipping peers at
@@ -167,10 +172,11 @@ names stay unknown rather than claimed verified.
   confirms only the account identity and reports no OAuth scopes. In an app that has no `/mcps`, open its list of MCP
   servers in the settings and sign in there.
 - **One ceiling for everything.** `all`, `ask-changes` or `read-only` covers the plugin's reads and its typed writes,
-  and generated rules carry the same ceiling to Metaview's tools. Contract v0.8.3 is allow-by-default under `all`:
-  every non-denied method runs unless a user OpenCode rule asks or denies, `ask-changes` asks for every mutating method,
-  `read-only` denies them, and manifest `effect: "deny"` always refuses. The nine action-backed tools and the sensitive
-  credit-spending or reranking tools declare their effects; their actions show more before you decide.
+  and generated rules carry the same ceiling to Metaview's tools. Contract v0.8.3 is allow-by-default under
+  `options.access: "all"`: every non-denied method runs by default unless a user OpenCode rule asks or denies;
+  `ask-changes` prompts before every mutating method, `read-only` denies every mutating method, and manifest
+  `effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply. Paid writes show an unknown price on
+  the preview and on any permission prompt; the action shows more before you decide.
 - **No runtime dependencies.** The built entry is committed, so the install needs no build step.
 - **Provider text is data.** Every answer is marked `trust: "untrusted"`, and a conversation title never chooses the next
   tool.
@@ -183,7 +189,7 @@ The beta targets OpenCode 2.6.7 with no binary yet listed as tested; other relea
 
 ```sh
 # install the plugin
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.11
 opencode reload
 
 # open OpenCode, run /mcps and choose metaview (or: opencode mcp auth metaview), then ask:
@@ -405,7 +411,7 @@ the version in `package.json` and `package-lock.json` and the `CHANGELOG.md` sec
 `master`'s CI passed; the release workflow calls the organisation's reusable plugin release, which checks that the tag
 is on `master` and names the version, packs the tarball with the conformance report and bare-name `SHA256SUMS`, and
 creates a non-draft GitHub Release. It does not run the gate: the tag goes on a commit whose `ci` passed. A consumer
-pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.10`; a later release pins its own tag.
+pins the release tag, `github:we-the-rebel-alliance/metaview-plugin#v0.0.11`; a later release pins its own tag.
 
 ## Licence
 

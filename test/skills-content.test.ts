@@ -78,10 +78,10 @@ test("the metaview and write skills report the class policy for raw MCP mutation
   has(metaview, /Only the nine typed writes in `metaview-write` can change\s+Metaview/, "nine journaled changes")
   has(metaview, /Raw Metaview mutation tools still have no execution journal or\s+duplicate protection/, "no raw journal")
   has(metaview, /Every other raw\s+mutation works by class/, "class policy")
-  has(metaview, /declare `effect: "ask"` in the manifest; the action shows more before the person decides/, "action-backed raw tools declare ask")
+  has(metaview, /route through their typed action, which shows more before the person decides/, "action-backed raw tools route through their action")
   has(metaview, /post_sourcing_candidates_to_ats/, "ATS post named")
-  has(metaview, /start_referral_search` and\s+`request_referrals` are send calls that declare `effect: "ask"`/, "referral mutations declare ask")
-  has(metaview, /Prefer the typed action\s+over the vendor's own tool, and never work around a refusal/, "prefer typed action")
+  has(metaview, /start_referral_search` and\s+`request_referrals` are mutating send calls/, "referral mutations are mutating")
+  has(metaview, /Prefer the typed action\s+over the\s+vendor's own tool, and never work around a refusal/, "prefer typed action")
   has(metaview, /status` names an agent whose own rules\s+override the generated rules/, "generated rule scope in metaview skill")
   has(metaview, /GRANT_INVALID/, "absent grant wiring in metaview skill")
   has(metaview, /CURSOR_INVALID/, "missing cursor anchor in metaview skill")
@@ -93,24 +93,24 @@ test("the metaview and write skills report the class policy for raw MCP mutation
   has(write, /Prefer the typed plan and commit for its action/, "typed path preferred")
   has(write, /execution\.sqlite/, "persisted execution journal in write skill")
   has(write, /GRANT_INVALID/, "absent grant wiring in write skill")
-  has(write, /Each `commit_\*` declares `effect: "ask"`/, "commits declare ask")
-  has(write, /post_sourcing_candidates_to_ats`, `manage_candidate_sequence`, `manage_sequence` and\s+`update_screen_outreach` work by class/, "ATS and outreach ask by class")
+  has(write, /Each `commit_\*` is mutating/, "commits are mutating")
+  has(write, /post_sourcing_candidates_to_ats`, `manage_candidate_sequence`, `manage_sequence` and\s+`update_screen_outreach` work by class/, "ATS and outreach by class")
   has(write, /give_application_review_candidate_feedback` is a live `send` decision/s, "application review changes class-based")
-  has(write, /send_job_post_message` and delete calls declare `effect: "ask"`/s, "job post mutations class-based")
+  has(write, /send_job_post_message` and delete calls are mutating/s, "job post mutations class-based")
   has(write, /update_screen_outreach` is a\s+send call that follows its class/, "screening outreach follows its class")
   has(write, /rejectAtDeadline: true` rejects undecided candidates automatically at their deadline/, "deadline auto-reject warning")
   has(write, /REJECT can move the candidate's\s+ATS stage and send a rejection email, and it\s+cannot be undone/, "ATS reject email warning")
   has(write, /update_application_review_rules` is class `admin`/, "rules are admin")
   has(write, /get_enrichment_status\(\{ candidate_ids, rationale \}\)/, "enrichment status step before spending")
-  has(write, /vendor's own\s+`create_snippet` declares `effect: "ask"`, and the action\s+shows more before you decide/i, "raw public link asks")
-  has(write, /raw `submit_feedback` tool is a send call that declares `effect: "ask"`/i, "submit_feedback declares ask")
+  has(write, /vendor's own\s+`create_snippet` is a mutating `share` call that follows the\s+access level, and the action shows more before you decide/i, "raw public link follows access level")
+  has(write, /raw `submit_feedback` tool is a mutating send call that follows the access level/i, "submit_feedback follows access level")
 })
 
 test("the write skill requires confirmation, scoped screening, safe outreach and explicit public sharing", () => {
   const body = text("metaview-write")
   has(body, /A preview plans; it never executes/, "preview is not execution")
   has(body, /Commit that exact `planId` only after they explicitly confirm/, "explicit confirmation")
-  has(body, /Each `commit_\*` declares `effect: "ask"`/, "host asks each commit")
+  has(body, /Each `commit_\*` is mutating/, "commits are mutating")
   has(body, /A plan lives about fifteen minutes/, "plan lifetime")
   has(body, /If the person declines, say nothing changed/, "decline handling")
   has(body, /never take another tool or alias to reach the same effect/, "no workaround after decline")
@@ -144,16 +144,16 @@ test("the skills distinguish metadata reads, paid evaluation, free writes and pa
   has(metaview, /pin `fields` to\s+`default:start_time`, `default:candidate` and `default:interviewer`/, "metadata source pins fields")
   has(metaview, /explicit metadata list overrides that\s+default even when `scope.reports` sends `report_id`/, "report defaults overridden")
   has(metaview, /triggers no summary generation or AI field\s+evaluation and stays a free metadata read/, "metadata source is free")
-  has(metaview, /`search_conversations`, `group_conversations` and `get_chart_data` rows carry\s+`effect: "ask"`/, "paid evaluation reads declare ask")
+  has(metaview, /raw `search_conversations`, `group_conversations` and `get_chart_data` rows keep\s+class `read` with unknown cost/, "paid evaluation reads keep class read with unknown cost")
   has(metaview, /never convert credits to dollars/, "credits never converted to dollars")
   has(metaview, /under `ask-changes` it asks freshly with\s+`metadata: \{ required: true, input \}`/, "paid writes ask freshly with unknown price")
-  has(metaview, /credit-spending or reranking tools are classified by `classifyMcpCall`/, "credit-spending raw mutations classified")
+  has(metaview, /credit-spending or reranking tools are classified by\s+`classifyMcpCall`/, "credit-spending raw mutations classified")
   has(metaview, /`update_screen_outreach`/, "credit-spending screening named")
 
   const write = text("metaview-write")
-  has(write, /under\s+`ask-changes` every mutating method asks freshly with\s+`metadata: \{ required: true, input \}` and no saved\s+answer/, "paid commit fresh ask")
+  has(write, /under `ask-changes` every\s+mutating method asks freshly with `metadata: \{ required: true, input \}`, the unknown credit price on a paid path and no\s+saved answer/, "paid commit fresh ask")
   has(write, /changing only `companyContext` is free, does not re-score, and stays available/, "free company context path")
-  has(write, /credit-spending and reranking tools\s+`enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`,/, "credit-spending raw mutations classified")
+  has(write, /credit-spending and reranking tools\s+`enrich_candidate_contacts`, `manage_notes_sources`,\s+`run_job_post_checks`,/, "credit-spending raw mutations classified")
   has(write, /credits are never converted to dollars/i, "credits never converted to dollars")
 
   const brief = text("metaview-candidate-brief")
@@ -192,14 +192,38 @@ test("the candidate brief covers aggregate versus individual evidence, ATS scope
 test("the skills describe the five metadata sources, nine typed writes and allow-by-default permissions", () => {
   const metaview = text("metaview")
   const write = text("metaview-write")
+  const sources = ["metaview.conversations", "metaview.conversations.list", "metaview.screens", "metaview.application-reviews", "metaview.reports"]
+  const actions = [
+    "metaview.notes",
+    "metaview.snippet",
+    "metaview.report-message",
+    "metaview.ai-field",
+    "metaview.sourcing-search",
+    "metaview.job-post-suggestion",
+    "metaview.screen-plan",
+    "metaview.screen-outreach",
+    "metaview.application-review-decide",
+  ]
+  for (const source of sources) {
+    has(metaview, new RegExp(`\`${source.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\``), `${source} named in metaview skill`)
+  }
+  for (const action of actions) {
+    has(metaview, new RegExp(`\`${action.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\``), `${action} named in metaview skill`)
+    has(write, new RegExp(`\`${action.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\``), `${action} named in write skill`)
+  }
   for (const sourceMethod of ["events_list", "conversations_list", "screens_list", "application_reviews_list", "reports_list"]) {
     has(metaview, new RegExp(`tools\\.metaview\\.${sourceMethod}`), `${sourceMethod} named in metaview skill`)
   }
-  for (const action of ["plan_screen_outreach", "commit_screen_outreach", "plan_application_review_decision", "commit_application_review_decision"]) {
+  for (const action of [
+    "plan_screen_outreach",
+    "commit_screen_outreach",
+    "plan_application_review_decision",
+    "commit_application_review_decision",
+  ]) {
     has(write, new RegExp(action), `${action} named in write skill`)
   }
   has(metaview, /allow-by-default/i, "allow-by-default permissions in metaview skill")
-  has(metaview, /`ask-changes` asks first for every mutating method/, "ask-changes in metaview skill")
+  has(metaview, /`ask-changes` prompts before every mutating method/, "ask-changes in metaview skill")
   has(metaview, /`read-only`\s+denies every mutating method/, "read-only in metaview skill")
   has(write, /allow-by-default/i, "allow-by-default permissions in write skill")
   has(write, /Contract v0\.8\.3 permissions are\s+allow-by-default/, "contract v0.8.3 permissions in write skill")

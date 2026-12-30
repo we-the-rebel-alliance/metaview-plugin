@@ -16,11 +16,11 @@ In Metaview you also need:
 ## Add the plugin
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.11
 opencode reload
 ```
 
-`v0.0.10` is a release for OpenCode 2.6.7.
+`v0.0.11` is a release for OpenCode 2.6.7.
 
 ## Sign in
 
@@ -49,7 +49,7 @@ One alias per Metaview workspace, each signed in on its own:
 {
   "plugins": [
     {
-      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.10",
+      "package": "github:we-the-rebel-alliance/metaview-plugin#v0.0.11",
       "options": {
         "accounts": {
           "work": {},

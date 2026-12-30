@@ -49,7 +49,7 @@ link and the repository style's legacy words.
 A consumer installs a released tag:
 
 ```sh
-opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.10
+opencode plugin add github:we-the-rebel-alliance/metaview-plugin#v0.0.11
 ```
 
 ## Report a problem
