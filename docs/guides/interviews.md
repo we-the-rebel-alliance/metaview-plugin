@@ -52,9 +52,11 @@ Keep aggregate results and individual evidence separate. For a listing question,
 the count calls for. For twenty or more conversations, or "how many", `group_conversations` and `get_chart_data` answer
 about the set; never use their counts, charts or AI fields as proof that a named candidate said or did something. Cite a
 named candidate only from that conversation's transcript or notes, with its link and time range. A cited excerpt uses
-the tool's speaker label and `M:SS-M:SS` range and quotes only text a tool returned; never rebuild a quote from a
-summary or present an AI note as transcript. Name the filters, window and coverage, including that a member account may
-miss rounds colleagues ran.
+the tool's speaker label and `M:SS-M:SS` range and quotes only text a tool returned; match every displayed quote
+character for character to the cited conversation and speaker, and keep distinct source ids distinct when passages
+sound similar. Never rebuild a quote from a summary or present an AI note or summary as transcript or verbatim text.
+When evidence is missing or a transcript is unavailable, say so explicitly and name what remains unknown. Name the
+filters, window and coverage, including that a member account may miss rounds colleagues ran.
 
 The `fetch_candidates` profile includes ATS data only when the workspace connects an ATS and the signed-in account may
 read it. A missing `ats` part means "not available", not "no ATS" and not evidence against the candidate. Never use

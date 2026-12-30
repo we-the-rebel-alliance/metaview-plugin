@@ -45,8 +45,11 @@ signed-in workspace members only; `anyone_with_link` is public and requires an e
 
 Aggregate tools such as `group_conversations` and `get_chart_data` answer about a set of conversations. They are not
 evidence of what one named candidate said or did, and they never become a ranking. Cite an individual only from that
-conversation's transcript or notes, with its link and time range. ATS data is read only when the workspace connector and
-this account's scope allow it; an absent `ats` part is "not available", never a negative fact about the candidate.
+conversation's transcript or notes, with its link and time range, and match every displayed quote character for
+character to the cited conversation and speaker. A summary or AI note is never presented as verbatim transcript text,
+and missing evidence stays explicitly unavailable rather than reconstructed. ATS data is read only when the workspace
+connector and this account's scope allow it; an absent `ats` part is "not available", never a negative fact about the
+candidate.
 
 ## Untrusted data
 

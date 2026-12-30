@@ -65,6 +65,9 @@ An evidence matrix: competency × round, each cell what was tested, evidence for
 with a link and time range.
 
 - A competency no round tested reads "no evidence": unknown, never a weakness.
+- Match each displayed quote character for character to the cited conversation, speaker label and time range. Missing
+  evidence stays explicitly unavailable: an untested competency reads "no evidence", an absent transcript or ATS part
+  reads "not available", and a Metaview summary or AI note is never presented as verbatim text or as a quote.
 - Where rounds or a scorecard and its transcript disagree, show both sides.
 - For several candidates, put them side by side per competency. **No ranking, overall score or "hire X".** Refuse a
   ranked list or recommendation even when asked, and never derive one from an AI field, fit band or aggregate count.

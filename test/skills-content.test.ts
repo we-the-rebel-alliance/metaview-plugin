@@ -207,3 +207,16 @@ test("the skills describe the five metadata sources, nine typed writes and allow
   has(write, /never infer a decision from a fit band or score/i, "never infer decisions")
   has(metaview, /reports_list` reads saved Reports[\s\S]*?is pull only/, "reports pull only")
 })
+
+test("the skills require exact quote provenance, explicit missing evidence and no summary as verbatim text", () => {
+  const metaview = text("metaview")
+  has(metaview, /Match each displayed quote character for character to the cited\s+conversation and speaker/, "exact quote provenance in metaview skill")
+  has(metaview, /keep distinct source ids distinct when passages sound similar/, "similar passages keep distinct source ids")
+  has(metaview, /When\s+evidence is missing or a transcript is unavailable, say so explicitly/, "missing evidence is explicit")
+  has(metaview, /never fill the\s+gap with a reconstructed quote or present a summary as verbatim text/, "no summary as verbatim text")
+
+  const brief = text("metaview-candidate-brief")
+  has(brief, /Match each displayed quote character for character to the cited conversation, speaker label and time range/, "exact quote provenance in candidate brief")
+  has(brief, /Missing\s+evidence stays explicitly unavailable/, "missing evidence in candidate brief")
+  has(brief, /a Metaview summary or AI note is never presented as verbatim text or as a quote/, "summary is not verbatim in candidate brief")
+})

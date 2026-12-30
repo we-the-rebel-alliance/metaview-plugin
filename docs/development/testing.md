@@ -31,6 +31,7 @@ npm run check
 | `test/snapshots.test.ts` | the screens, Application Reviews and Reports snapshots: their metadata rows, bounds, refusals, secret and contact-like screening, byte limits and malformed-answer refusals |
 | `test/actions.test.ts` | the nine preview and commit pairs, each commit's one vendor tool and parameters, the structured free and unknown-price credit preview costs, and the plan a commit must read |
 | `test/beta-scenarios.test.ts` | synthetic conversations, personal metadata filtering, scope and account mismatches, whole-source consent, declined and confirmed changes, paid previews disclosing unknown credits, replay, a failed write with no retry, workspace-only snippets, raw mutation and paid-read policy and the feed's one bus signal |
+| `test/synthetic-verification.test.ts` | the counted provider double: a declined screening outreach update, an accepted outreach update whose response is lost and replayed with one state transition, similar passages with distinct source ids that stay out of metadata quotes and verbatim text, and registered aggregate reads whose counts match the fixture across overlapping pages, a fresh restart and separate accounts |
 | `test/sign-in.test.ts` | the neutral presentation sidecar, neutral and alternate-brand screens, synthetic host scope rendering, callbacks and wrong-account attempts |
 | `test/skills-content.test.ts` | declared tool references and the shipped skill guidance on routing, personal data, aggregates, ATS scope, confirmation, ranking, sharing, raw mutation classes and truthful scope reporting |
 | `test/grants.test.ts` | the contract's recorded action-grant fixture: one valid and the four refusals the contract names, verified with a synthetic test public key only |
@@ -45,6 +46,31 @@ npm run check
 | `test/unit/skills.test.ts` | the frontmatter of every skill, every YAML block form and a malformed file's refusal |
 | `test/unit/policy.test.ts` | contract v0.8.3 allow-by-default: every method allows under `all` unless a user rule asks or denies, `ask-changes` asks and `read-only` denies every mutating method, manifest `effect: "deny"` always refuses, the 27 raw MCP mutations keep their class and effect declarations, and the plugin does not intercept the vendor tools |
 | `test/unit/repository-style.test.ts` | the README's sections and links, the docs site and its jobs, and no legacy word |
+
+## Verification archive
+
+The 30 December sweep evidence was recorded against archive version `0.0.10` with `fixtures/conformance.json` as the
+synthetic descriptor and `test/synthetic-verification.test.ts` as the counted provider double. The synthetic
+descriptor records 9 preview and commit action pairs, 5 private metadata sources and `accounts.real: false`. The nine
+action declarations carry combined effects `notify` (9), `spend` (4) and `irreversible` (2), with no claimed undo.
+
+| Verification target | Method-to-test mapping |
+|---|---|
+| Declined screening outreach | `plan_screen_outreach`, `commit_screen_outreach`: `test/synthetic-verification.test.ts` through the registered `act` route asks the host and finds zero provider mutations, zero state transitions and zero changed signals; `test/actions.test.ts` and `test/fixture.test.ts` cover the preview and commit contract. |
+| Accepted outreach with a lost response and replay | `commit_screen_outreach`: `test/synthetic-verification.test.ts` makes the provider double apply one state transition, lose the response as `UNAVAILABLE`, then refuse a replay as `PLAN_USED` with no second transition; `test/actions.test.ts` covers the failed-write path for the other commits. |
+| Exact quote provenance and missing evidence | `events_list`, `conversations_list`: `test/synthetic-verification.test.ts` keeps similar passages and summaries out of metadata answers and leaves a missing transcript explicitly unrecorded with no link; `test/skills-content.test.ts` and `test/unit/docs.test.ts` require character-for-character quote matching to the cited conversation and speaker, explicit unavailable or `no evidence` wording, and no summary presented as verbatim text. |
+| Multi-conversation aggregate counts | `events_list`, `conversations_list`: `test/synthetic-verification.test.ts` reads through the registered RPC route across overlapping raw pages and a fresh restart, matches the fixture counts (work 4, personal 2), refuses a cross-account cursor and keeps account rows separate. |
+| Raw aggregate tools | `mcp:group_conversations`, `mcp:get_chart_data`: `test/manifest.test.ts` and `test/skills-content.test.ts` keep them class `read` with `effect: "ask"` and record that they are pass-through vendor tools with no plugin handler. |
+
+| Conformance unproven path | Local evidence |
+|---|---|
+| `T1.cursor-persistence` (1) | `test/synthetic-verification.test.ts` resumes an `events_list` cursor in a fresh runtime and provider double; `test/provider.test.ts` covers same-start, digest-anchor and owner-swap cursor refusal. |
+| `T1.replay-safe` (9) | `test/synthetic-verification.test.ts` covers the uncertain and replayed outreach commit; `test/actions.test.ts` and `test/beta-scenarios.test.ts` cover all nine plans and commits; `test/fixture.test.ts` replays every recorded action answer. |
+| `T1.rpc-confirmation` (9) | `test/synthetic-verification.test.ts` covers the declined outreach commit over the registered `act` route; `test/beta-scenarios.test.ts` covers declined and confirmed plans over real `act`; `test/unit/policy.test.ts` covers the access levels for every method. |
+| `T1.synthetic-fixture` (1) | `fixtures/conformance.json` is the generated synthetic double with `accounts.real: false`; `test/synthetic-verification.test.ts` counts the provider double's calls and effects for the sweep paths. |
+
+The conformance CLI cannot import a programmatic fixture, so these local regressions map the unproven paths without
+changing the release report's unproven list.
 
 ## Fixtures
 
