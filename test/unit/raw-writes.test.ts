@@ -1,6 +1,6 @@
-// The shared MCP action allowance: action-backed pass-through writes carry `effect: "ask"` so a direct raw call asks
-// every time (declining sends nothing, approving sends once; `read-only` still refuses it), while a commit's own fresh
-// inner call id asks once.
+// The shared MCP action allowance and allow-by-default guard: under `ask-changes` every mutating raw call asks every
+// time (declining sends nothing, approving sends once; `read-only` still refuses it), under `all` the person's own
+// OpenCode rules decide, and a commit's own fresh inner call id is allowed for its one vendor tool.
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
@@ -23,6 +23,8 @@ const ROUTES: Readonly<Record<string, string>> = {
   generate_notes: "metaview.notes",
   send_reports_message: "metaview.report-message",
   send_sourcing_message: "metaview.sourcing-search",
+  update_screen_outreach: "metaview.screen-outreach",
+  give_application_review_candidate_feedback: "metaview.application-review-decide",
 }
 
 const GUARDED_RAW_WRITES: readonly string[] = Object.keys(ROUTES)
@@ -51,6 +53,7 @@ interface AssertCall {
 }
 
 async function hookHost(options: {
+  readonly access?: "all" | "ask-changes" | "read-only"
   readonly rawTools?: readonly FakeToolEntry[]
   readonly onAssert?: (call: AssertCall) => Promise<void> | void
 } = {}): Promise<{ evaluate: (event: EvaluateEvent) => void | Promise<void>; readonly asks: AssertCall[]; dispose: () => Promise<void> }> {
@@ -59,7 +62,7 @@ async function hookHost(options: {
   const asks: AssertCall[] = []
   const evaluators: ((event: EvaluateEvent) => void | Promise<void>)[] = []
   const context = {
-    options: { access: "all", accounts: { work: {}, personal: {} } },
+    options: { access: options.access ?? "all", accounts: { work: {}, personal: {} } },
     agent: {
       async list() {
         return { data: agents }
@@ -145,14 +148,16 @@ const expectAsk = (event: EvaluateEvent): void => {
   assert.equal(event.metadata?.["required"], true)
 }
 
-test("a direct raw Metaview action write asks every time: no sends nothing, yes sends once", async () => {
+test("under ask-changes a direct raw Metaview action write asks every time: no sends nothing, yes sends once", async () => {
   assert.deepEqual([...GUARDED_RAW_WRITES].sort(), [
     "create_ai_field",
     "create_snippet",
     "generate_notes",
+    "give_application_review_candidate_feedback",
     "resolve_job_post_suggestion",
     "send_reports_message",
     "send_sourcing_message",
+    "update_screen_outreach",
     "update_screen_plan",
   ])
   const allowance = allowanceFor(["default", "work", "personal"])
@@ -163,7 +168,7 @@ test("a direct raw Metaview action write asks every time: no sends nothing, yes 
       assert.ok(allowance.actions.includes(actionFor(alias, tool)))
     }
   }
-  const { evaluate, dispose } = await hookHost()
+  const { evaluate, dispose } = await hookHost({ access: "ask-changes" })
   try {
     for (const alias of ["work", "personal"]) {
       for (const tool of GUARDED_RAW_WRITES) {
@@ -187,6 +192,7 @@ test("a direct raw Metaview action write asks every time: no sends nothing, yes 
     },
   }
   const wrapped = await hookHost({
+    access: "ask-changes",
     rawTools: [rawTool],
     onAssert: async () => {
       if (!approved) throw new Error("declined by user")
@@ -207,28 +213,39 @@ test("a direct raw Metaview action write asks every time: no sends nothing, yes 
   }
 })
 
-test("the guard ignores reads, ordinary writes, plugin methods and unrelated tools while forcing spending writes", async () => {
-  const { evaluate, dispose } = await hookHost()
+test("allow-by-default leaves raw tools to the person's rules, and ask-changes forces every mutating call", async () => {
+  const allow = await hookHost({ access: "all" })
   try {
     const untouched: EvaluateEvent[] = [
       eventFor("work", "search_conversations", "call_read", "ask"),
       eventFor("work", "upsert_job_post_template", "call_raw_other", "allow"),
+      eventFor("work", "enrich_candidate_contacts", "call_spending", "allow"),
+      eventFor("work", "update_screen_outreach", "call_outreach", "allow"),
       { ...eventFor("work", "search_conversations", "call_commit"), action: "metaview.commit_snippet", effect: "ask" },
       { ...eventFor("work", "search_conversations", "call_plan"), action: "metaview.plan_snippet", effect: "allow" },
       { ...eventFor("work", "search_conversations", "call_other"), action: "github_create_issue", effect: "ask" },
     ]
     for (const event of untouched) {
       const effect = event.effect
-      await evaluate(event)
-      assert.equal(event.effect, effect)
+      await allow.evaluate(event)
+      assert.equal(event.effect, effect, event.action)
     }
-    for (const [tool, effect] of [["enrich_candidate_contacts", "ask"], ["manage_notes_sources", "ask"], ["run_job_post_checks", "ask"], ["give_sourcing_feedback", "ask"], ["update_screen_outreach", "ask"], ["submit_feedback", "ask"], ["create_job_post_check", "allow"]] as const) {
+    const denied = eventFor("work", "update_screen_outreach", "call_denied", "deny")
+    await allow.evaluate(denied)
+    assert.equal(denied.effect, "deny", "a user deny rule still applies under all")
+  } finally {
+    await allow.dispose()
+  }
+
+  const strict = await hookHost({ access: "ask-changes" })
+  try {
+    for (const tool of ["enrich_candidate_contacts", "manage_notes_sources", "run_job_post_checks", "give_sourcing_feedback", "update_screen_outreach", "submit_feedback", "create_job_post_check"]) {
       const event = eventFor("work", tool, `call_${tool}`, "allow")
-      await evaluate(event)
-      assert.equal(event.effect, effect, tool)
+      await strict.evaluate(event)
+      expectAsk(event)
     }
   } finally {
-    await dispose()
+    await strict.dispose()
   }
 })
 
@@ -242,7 +259,7 @@ test("a matched inner call is allowed only for the dispatched tool id, and the a
   release()
   assert.equal(allowance.allows("call_inner", expected), false)
 
-  const { evaluate, dispose } = await hookHost()
+  const { evaluate, dispose } = await hookHost({ access: "ask-changes" })
   try {
     const allowed = eventFor("work", "create_ai_field", "call_inner")
     const wrongTool = eventFor("work", "create_snippet", "call_inner")
@@ -394,7 +411,7 @@ test("permission questions put ATS, email, admin, rerank and enrichment price li
   assert.equal(withPermissionDisclosure(untouched, toolByAction), untouched)
 })
 
-test("update_screen_outreach asks freshly with its disclosure and sends nothing when declined", async () => {
+test("under ask-changes update_screen_outreach asks freshly with its disclosure and sends nothing when declined", async () => {
   let calls = 0
   let approved = false
   const action = actionFor("work", "update_screen_outreach")
@@ -408,6 +425,7 @@ test("update_screen_outreach asks freshly with its disclosure and sends nothing 
   }
   const seen: AssertCall[] = []
   const wrapped = await hookHost({
+    access: "ask-changes",
     rawTools: [rawTool],
     onAssert: async (request) => {
       const disclosed = withPermissionDisclosure(request as unknown as Record<string, unknown>, toolByAction) as AssertCall

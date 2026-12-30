@@ -7,35 +7,36 @@ asks every repository to state the same five lines; this page is the full versio
 - **For:** anyone who works with Metaview interviews in OpenCode. It finds and reads interviews, transcripts, AI
   notes, candidates, scorecards, reports, sourcing, referrals, screening, sequences and job posts through Metaview's
   73 MCP tools; follows new conversations as a cursor-based free metadata feed that pins metadata-only fields; reads
-  the signed-in person and workspace; previews and commits seven host-asked typed changes (paid ones preview an unknown
-  credit price and ask freshly before running); asks before raw reads that can generate summaries or evaluate AI fields;
-  for the seven action-backed raw tools, the vendor's own tool asks every time and the action shows more before you
-  decide (`read-only` still refuses them); other raw mutations work by class (`admin`, `send`, `share`, `delete` and
-  forced credit-spending/reranking tools ask every time, ordinary writes follow the person's rules); and keeps several
-  workspaces apart, one account alias and sign-in each. Every hiring decision stays with the person.
+  screening screens, Application Reviews and saved Reports as free metadata snapshots; reads the signed-in person and
+  workspace; previews and commits nine typed changes (paid ones preview an unknown credit price); uses contract v0.8.3
+  allow-by-default permissions (`ask-changes` asks every mutating method, `read-only` denies them, `effect: "deny"` and
+  user OpenCode rules always apply); declares `effect: "ask"` on raw reads that can generate summaries or evaluate AI
+  fields, the nine action-backed raw tools and the sensitive raw mutations, while ordinary writes follow the person's
+  rules; and keeps several workspaces apart, one account alias and sign-in each. Every hiring decision stays with the
+  person.
 
 - **Not for:** the contract between a plugin and its host, which
   [`plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) holds; OpenCode's engine, sign-in and
   MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
-  experience, which Metaview holds. This repository is Metaview's tools and three metadata reads for an OpenCode
+  experience, which Metaview holds. This repository is Metaview's tools and its declared metadata sources for an OpenCode
   session alone, not an MCP server or a client library for other software to import.
 
 - **Publishes:** a GitHub Release for each release tag, such as
-  `v0.0.9`, which holds:
+  `v0.0.10`, which holds:
 
   - the packed plugin tarball, whose manifest `capabilities.version` is 2 and which is built on plugin-contract
-    v0.8.1;
+    v0.8.3;
   - `conformance.json`, the conformance report for that package;
   - `SHA256SUMS`, the SHA-256 digest of each file in the release.
 
   Nothing is published to npm; a consumer installs the tarball or pins the tag, as
-  `github:we-the-rebel-alliance/metaview-plugin#v0.0.9` does. The docs site is published separately to GitHub
+  `github:we-the-rebel-alliance/metaview-plugin#v0.0.10` does. The docs site is published separately to GitHub
   Pages from `master`, not as a release artefact.
 
 - **Consumes:** from other repositories and the vendor:
 
-  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.8.1,
-    pinned in `package-lock.json` to commit `ac7885054679c116c4df5633dfd6a258063fd324`. It is a development
+  - [`@we-the-rebel-alliance/plugin-contract`](https://github.com/we-the-rebel-alliance/plugin-contract) v0.8.3,
+    pinned in `package-lock.json` to commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`. It is a development
     dependency; the runtime modules the plugin uses are bundled into `dist/index.js`.
   - OpenCode's `@opencode/plugin` API, pinned in `devDependencies`; the plugin targets OpenCode 2.6.7, with no binary
     yet listed as tested, and other releases start and report untested status.
@@ -48,7 +49,7 @@ asks every repository to state the same five lines; this page is the full versio
 
 From `plugin-contract` it takes the manifest shape, the accounts module, the error table, the event and cursor model
 and the one `register` call, all bundled at build time. From OpenCode it takes only the public `@opencode/plugin`
-2.6.7 API. From Metaview it takes the vendor's 73 MCP tools and two read operations over the MCP server. It imports no
-app or host internals and has no runtime dependency. Provider credits, plan usage and list prices stay separate:
-credits are never converted to dollars, no zero-dollar placeholder is used for a paid call, and paid paths show an unknown price and
-ask freshly before dispatch.
+2.6.7 API. From Metaview it takes the vendor's 73 MCP tools and the declared read operations over the MCP server. It
+imports no app or host internals and has no runtime dependency. Provider credits, plan usage and list prices stay
+separate: credits are never converted to dollars, no zero-dollar placeholder is used for a paid call, and paid paths
+show an unknown price; under `ask-changes` their commits ask freshly before dispatch.

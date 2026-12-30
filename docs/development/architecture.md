@@ -7,31 +7,32 @@
 | Entry | `src/index.ts` | `Plugin.define({ id, setup })`, the host gate, the account wiring and one `register` call |
 | Accounts | `src/accounts.ts` | one Metaview MCP server per alias, through the contract's `accounts` module |
 | Manifest | `src/manifest.ts` | reads `package.json` `capabilities` and checks it with the contract's validator |
-| Handlers | `src/handlers/` | one handler per plugin method: the input, the answer schema, the description and the work; `actions.ts` holds the seven preview and commit pairs; the 73 vendor tools have no handler |
-| Provider | `src/provider/client.ts` | the two Metaview MCP tools the plugin reads, and the page and probe normalisation |
+| Handlers | `src/handlers/` | one handler per plugin method: the input, the answer schema, the description and the work; `actions.ts` holds the nine preview and commit pairs; the 73 vendor tools have no handler |
+| Provider | `src/provider/client.ts` | the Metaview MCP read operations (`get_user_context`, `search_conversations`, `list_screens`, `list_application_reviews`, `search_reports`), and the page, snapshot and probe normalisation |
 
 The entry is deliberately thin. `register` from the contract wires doors 1 to 3 for the plugin's own methods: one agent
 tool per plugin method in the `metaview` namespace, the same tools in Code Mode, one RPC registration under `metaview`,
 the permission assertions on `<alias>:<operation>`, the access rules inserted into every agent and the bus writer
 (one `changed` event, which a commit emits for the source its write reaches). The 73 `mcp:` rows are the vendor server's tools: the plugin declares
-them for their class and per-alias rules, but registers neither a handler nor an agent tool for them. The seven action-backed raw
-mutation rows (`create_ai_field`, `create_snippet`, `generate_notes`, `resolve_job_post_suggestion`,
-`send_reports_message`, `send_sourcing_message`, `update_screen_plan`) carry `effect: "ask"`: the vendor's own tool asks
-every time, the action shows more before you decide (`read-only` still refuses them, and a commit asks once with its
-fresh `call_<uuid>` inner call id); every
-other raw mutation row works by class, and `src/mcp-classify.ts` forces a fresh question for the credit-spending tools
-`enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback` and
-`update_screen_outreach`. Strict classes ask every time in the generated rules, ordinary non-spending writes follow the
-person's rules, and `read-only` denies every non-read call. A person's own later rule can override a generated rule, and
-`status` names any agent whose own rules override them; the plugin does not proxy the vendor tools beyond that
-permission hook. The raw read rows that can generate summaries or evaluate AI fields (`search_conversations`,
-`group_conversations`, `get_chart_data`) keep class `read` and carry `effect: "ask"`; passive stored-data and metadata
-reads carry no effect. The seven typed `commit_*` methods carry `effect: "ask"`, so the host asks before the commit;
-every commit asks freshly once and runs its one declared tool through the contract's single-use plan journal.
-Free and paid actions run their one tool after the fresh forced question; paid paths preview the contract's unknown
-price `{ kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" }` and never a zero-dollar
+them for their class and per-alias rules, but registers neither a handler nor an agent tool for them. The nine
+action-backed raw mutation rows (`create_ai_field`, `create_snippet`, `generate_notes`,
+`give_application_review_candidate_feedback`, `resolve_job_post_suggestion`, `send_reports_message`,
+`send_sourcing_message`, `update_screen_outreach`, `update_screen_plan`) declare `effect: "ask"`: the action shows more
+before you decide, and a commit runs its vendor tool under a fresh `call_<uuid>` inner call id; every other raw mutation
+row works by class, and `src/mcp-classify.ts` classifies the credit-spending and reranking tools
+`enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`,
+`update_screen_outreach`, `update_application_review_icp` and `restore_application_review_icp`. Contract v0.8.3
+permissions are allow-by-default: under `all` every non-denied method runs unless a user rule asks or denies,
+`ask-changes` asks for every mutating method, `read-only` denies every mutating method, and `effect: "deny"` always
+refuses. A person's own later rule can override a generated rule, and `status` names any agent whose own rules override
+them; the plugin does not proxy the vendor tools beyond that permission hook. The raw read rows that can generate
+summaries or evaluate AI fields (`search_conversations`, `group_conversations`, `get_chart_data`) keep class `read` and
+declare `effect: "ask"`; passive stored-data and metadata reads carry no effect. The nine typed `commit_*` methods
+declare `effect: "ask"`; under `ask-changes` the host asks freshly and each commit runs its one declared tool through
+the contract's single-use plan journal. Paid paths preview the contract's unknown price
+`{ kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" }` and never a zero-dollar
 placeholder because the vendor reports no price or measured usage. `submit_feedback` has no typed pair and is a send
-call that asks every time. This repository never calls `ctx.tool.transform`,
+call that declares `effect: "ask"`. This repository never calls `ctx.tool.transform`,
 `ctx.rpc.register` or `ctx.permission.assert` itself; `src/skills.ts` is the one other registration, for the plugin's
 skills.
 
@@ -51,9 +52,11 @@ skills.
 
 ## The provider
 
-`src/provider/client.ts` is the only file that names Metaview's URL and the two tools a source read uses. It does not
+`src/provider/client.ts` is the only file that names Metaview's URL and the read operations a source uses. It does not
 hold a token and does not call an HTTP API: it finds the account's MCP tool through `ctx.tool.list()` and executes it
-through OpenCode's own executor, so the vendor tool's permission rule applies too.
+through OpenCode's own executor, so the vendor tool's permission rule applies too. Beyond `get_user_context` and
+`search_conversations`, it reads `list_screens`, `list_application_reviews` and `search_reports` into the screens,
+Application Review and Reports snapshots, clearing or dropping secret and contact-like cells before any cut.
 
 - `get_user_context` names the signed-in owner by the exact participant subject, `metaview:<participant_id>`, with the
   workspace's name as its label. There is no fallback to the numeric user id or the organisation id and no fabricated
@@ -79,7 +82,7 @@ under the person's data folder (15 minutes to commit, including after a restart;
 commit ends, or at the next preview or start after its 15 minutes if nobody commits it; the answer of a successful commit
 kept for at least seven days; commits with an unknown outcome kept on record without the content).
 The plugin wires no action-grant verifier, key or host-supplied verifier wiring. A call carrying a grant token fails
-closed with `GRANT_INVALID`; the host permission ask is the commit path.
+closed with `GRANT_INVALID`; the host permission rule or ask is the commit path.
 
 ## Recorded evidence
 

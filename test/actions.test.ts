@@ -1,5 +1,5 @@
 /**
- * The seven typed writes: each preview, its commit, and the plan a commit must read.
+ * The nine typed writes: each preview, its commit, and the plan a commit must read.
  *
  * The pairs run through the plugin's real handlers over the fake Metaview server, and each commit is checked to have
  * run exactly the one Metaview tool its action declares, with Metaview's own parameter names. The last blocks prove
@@ -62,6 +62,21 @@ const JOB_POST = {
 }
 const SCREEN = { screenId: "scr-1", baseVersion: 2, roleContext: "A platform engineer who owns reliability." }
 const SCREEN_FREE = { screenId: "scr-1", baseVersion: 2, companyContext: "We build reliability tools for platform teams." }
+const OUTREACH = {
+  screenId: "scr-1",
+  baseVersion: 2,
+  subject: "Your interview with Northwind",
+  deadlineAfterDays: 5,
+  deadlineDayKind: "business",
+  rejectAtDeadline: false,
+  includeOptOutLink: true,
+}
+const DECISION = {
+  applicationReviewId: "rev-1",
+  candidateIds: ["cand-1", "cand-2"],
+  decision: "PROGRESS",
+  feedbackText: "Synthetic feedback.",
+}
 
 /** Every action, its preview and commit methods, and the input a person gives its preview. */
 const ACTIONS: readonly { readonly id: string; readonly preview: string; readonly commit: string; readonly input: Readonly<Record<string, unknown>> }[] = [
@@ -72,6 +87,8 @@ const ACTIONS: readonly { readonly id: string; readonly preview: string; readonl
   { id: "metaview.sourcing-search", preview: "plan_sourcing_search", commit: "commit_sourcing_search", input: SOURCING },
   { id: "metaview.job-post-suggestion", preview: "plan_job_post_suggestion", commit: "commit_job_post_suggestion", input: JOB_POST },
   { id: "metaview.screen-plan", preview: "plan_screen_plan", commit: "commit_screen_plan", input: SCREEN },
+  { id: "metaview.screen-outreach", preview: "plan_screen_outreach", commit: "commit_screen_outreach", input: OUTREACH },
+  { id: "metaview.application-review-decide", preview: "plan_application_review_decision", commit: "commit_application_review_decision", input: DECISION },
 ]
 
 /** The actions whose previewed write spends Metaview plan or credits and has no price or measured usage. */
@@ -442,6 +459,185 @@ test("a screen plan refuses a non-string kind or output type, and multi_select o
   assert.equal(await codeOf(() => run(runtime, "plan_screen_plan", { screenId: "scr-1", baseVersion: null, companyContext: "  " })), "INPUT_INVALID")
 })
 
+test("plan_screen_outreach previews one partial outreach update and commit_screen_outreach runs update_screen_outreach once", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const events: { event: string; data: Readonly<Record<string, unknown>> }[] = []
+  const planned = (await run(runtime, "plan_screen_outreach", OUTREACH, "work", { bus: recordingBus(events) })) as Record<string, unknown> & { planId: string; output: Record<string, unknown>; changes: string[]; cost: unknown }
+  assert.equal(planned["method"], "commit_screen_outreach")
+  assert.deepEqual(planned["cost"], { class: "free", note: "Updating a screening outreach is free; screening admission spends credits; Metaview's own limits apply." })
+  assert.deepEqual(planned.output, { account: "work", ...OUTREACH, updated: true })
+  assert.ok(planned.changes.some((line) => line.includes("live at once")))
+  assert.ok(planned.changes.some((line) => line.includes("rejectAtDeadline")))
+  assert.ok(planned.changes.some((line) => /never re-score or re-interview/.test(line)))
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "the preview only reads the signed-in owner")
+  assert.deepEqual(events, [], "the preview emits nothing")
+
+  const committed = (await run(runtime, "commit_screen_outreach", { planId: planned.planId }, "work", { bus: recordingBus(events), plan: planned })) as {
+    output: Record<string, unknown>
+    trust: string
+  }
+  assert.equal(committed.trust, "untrusted")
+  assert.deepEqual(committed.output, { account: "work", ...OUTREACH, updated: true, status: "updated" })
+  const writes = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writes.map((call) => call.tool), ["update_screen_outreach"])
+  assert.deepEqual(writes[0]?.input, {
+    screen_id: "scr-1",
+    base_version: 2,
+    subject: "Your interview with Northwind",
+    deadline_after_days: 5,
+    deadline_day_kind: "business",
+    reject_at_deadline: false,
+    include_opt_out_link: true,
+    rationale: "Update one screening outreach because the signed-in user asked for it.",
+  })
+  assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.screens", account: "work", reason: "outreach" } }])
+})
+
+test("screen outreach accepts empty subject and body reverts, empty address lists and a cleared deadline", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const planned = (await run(runtime, "plan_screen_outreach", {
+    screenId: "scr-1",
+    baseVersion: null,
+    subject: "",
+    bodyHtml: "",
+    cc: [],
+    bcc: ["synthetic.bcc@example.test"],
+    clearDeadline: true,
+  })) as Record<string, unknown> & { planId: string; changes: string[]; output: Record<string, unknown> }
+  assert.ok(planned.changes.some((line) => /Revert the invitation subject/.test(line)))
+  assert.ok(planned.changes.some((line) => /Revert the invitation body/.test(line)))
+  assert.ok(planned.changes.some((line) => /Clear the invitation cc list/.test(line)))
+  assert.ok(planned.changes.some((line) => /Replace the invitation bcc list .* 1 address/.test(line)))
+  assert.ok(planned.changes.some((line) => /Remove the completion deadline/.test(line)))
+  assert.deepEqual(planned.output["cc"], [])
+  assert.equal(planned.output["baseVersion"], null)
+  await run(runtime, "commit_screen_outreach", { planId: planned.planId }, "work", { plan: planned })
+  const sent = callsOf(host).filter((call) => call.tool === "update_screen_outreach")
+  assert.deepEqual(sent[0]?.input, {
+    screen_id: "scr-1",
+    base_version: null,
+    subject: "",
+    body_html: "",
+    cc: [],
+    bcc: ["synthetic.bcc@example.test"],
+    clear_deadline: true,
+    rationale: "Update one screening outreach because the signed-in user asked for it.",
+  })
+})
+
+test("screen outreach refuses conflicting, empty, out-of-range and malformed input", async () => {
+  const runtime = runtimeFor(undefined, fakeHost())
+  const base = { screenId: "scr-1", baseVersion: 2 }
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", base)), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, deadlineAfterDays: 0 })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, deadlineAfterDays: 91 })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, clearDeadline: true, deadlineAfterDays: 5 })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, clearDeadline: true, rejectAtDeadline: true })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, cc: Array.from({ length: 11 }, (_, index) => `c${index}@example.test`) })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, bcc: [""] })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, subject: "s".repeat(501) })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { ...base, deadlineDayKind: "weekdays" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { screenId: "scr-1", baseVersion: "2", subject: "Hi" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { screenId: "scr-1", baseVersion: 2, subject: 7 })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_screen_outreach", { screenId: "scr-1", baseVersion: 2, rejectAtDeadline: "yes" })), "INPUT_INVALID")
+})
+
+test("plan_application_review_decision previews one decision and commit_application_review_decision runs the vendor tool once", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const events: { event: string; data: Readonly<Record<string, unknown>> }[] = []
+  const planned = (await run(runtime, "plan_application_review_decision", DECISION, "work", { bus: recordingBus(events) })) as Record<string, unknown> & {
+    planId: string
+    output: Record<string, unknown>
+    changes: string[]
+    cost: unknown
+  }
+  assert.equal(planned["method"], "commit_application_review_decision")
+  assert.deepEqual(planned["cost"], {
+    class: "free",
+    note: "Recording an application review decision is free; ATS sync and rejection emails follow the connected ATS.",
+  })
+  assert.deepEqual(planned.output, { account: "work", ...DECISION, recorded: true })
+  assert.ok(planned.changes.some((line) => /Record PROGRESS for 2 candidates/.test(line)))
+  assert.ok(planned.changes.some((line) => /live decision, not a draft/.test(line)))
+  assert.deepEqual(callsOf(host).map((call) => call.tool), ["get_user_context"], "the preview only reads the signed-in owner")
+  assert.deepEqual(events, [], "the preview emits nothing")
+
+  const committed = (await run(runtime, "commit_application_review_decision", { planId: planned.planId }, "work", { bus: recordingBus(events), plan: planned })) as {
+    output: Record<string, unknown>
+    trust: string
+  }
+  assert.equal(committed.trust, "untrusted")
+  assert.deepEqual(committed.output, { account: "work", ...DECISION, recorded: true })
+  const writes = callsOf(host).filter((call) => call.tool !== "get_user_context")
+  assert.deepEqual(writes.map((call) => call.tool), ["give_application_review_candidate_feedback"])
+  assert.deepEqual(writes[0]?.input, {
+    application_review_id: "rev-1",
+    candidate_ids: ["cand-1", "cand-2"],
+    decision: "PROGRESS",
+    feedback_text: "Synthetic feedback.",
+    rationale: "Record one application review decision because the signed-in user asked for it.",
+  })
+  assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.application-reviews", account: "work", reason: "decision" } }])
+})
+
+test("a REJECT carries its rejection fields and warns to check the rejection options first", async () => {
+  const host = fakeHost()
+  const runtime = runtimeFor(undefined, host)
+  const input = {
+    applicationReviewId: "rev-1",
+    candidateIds: ["cand-1"],
+    decision: "REJECT",
+    rejectionReasonId: "reason-1",
+    rejectionEmailTemplateId: "tpl-1",
+  }
+  const planned = (await run(runtime, "plan_application_review_decision", input)) as Record<string, unknown> & { planId: string; changes: string[]; output: Record<string, unknown> }
+  assert.ok(planned.changes.some((line) => /cannot be undone/.test(line)))
+  assert.ok(planned.changes.some((line) => /list_application_review_rejection_options/.test(line)))
+  assert.ok(planned.changes.some((line) => /rejection reason reason-1/.test(line)))
+  assert.ok(planned.changes.some((line) => /rejection email template tpl-1/.test(line)))
+  assert.equal(planned.output["decision"], "REJECT")
+  await run(runtime, "commit_application_review_decision", { planId: planned.planId }, "work", { bus: recordingBus(), plan: planned })
+  const sent = callsOf(host).filter((call) => call.tool === "give_application_review_candidate_feedback")
+  assert.deepEqual(sent[0]?.input, {
+    application_review_id: "rev-1",
+    candidate_ids: ["cand-1"],
+    decision: "REJECT",
+    rejection_reason_id: "reason-1",
+    rejection_email_template_id: "tpl-1",
+    rationale: "Record one application review decision because the signed-in user asked for it.",
+  })
+})
+
+test("an application review decision refuses invalid choices, duplicates, empty candidates and rejection fields on PROGRESS", async () => {
+  const runtime = runtimeFor(undefined, fakeHost())
+  const base = { applicationReviewId: "rev-1", candidateIds: ["cand-1"], decision: "PROGRESS" }
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, decision: "MAYBE" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, candidateIds: [] })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, candidateIds: ["cand-1", "cand-1"] })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, candidateIds: ["c".repeat(201)] })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, candidateIds: "cand-1" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, rejectionReasonId: "r-1" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, rejectionEmailTemplateId: "t-1" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, feedbackText: "" })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, feedbackText: "f".repeat(4001) })), "INPUT_INVALID")
+  assert.equal(await codeOf(() => run(runtime, "plan_application_review_decision", { ...base, applicationReviewId: "" })), "INPUT_INVALID")
+  // The action schema exposes no trait, fit band, score or rank field: a decision is the person's own words.
+  const decisionAction = manifest.actions.find((action) => action.id === "metaview.application-review-decide")
+  const inputShape = decisionAction?.input as { readonly properties?: Readonly<Record<string, unknown>>; readonly additionalProperties?: unknown }
+  assert.deepEqual(Object.keys(inputShape.properties ?? {}).sort(), [
+    "applicationReviewId",
+    "candidateIds",
+    "decision",
+    "feedbackText",
+    "rejectionEmailTemplateId",
+    "rejectionReasonId",
+  ])
+  assert.equal(inputShape.additionalProperties, false)
+})
+
 test("a plan of another method, another account or a tampered value is refused with PLAN_INVALID", async () => {
   const runtime = runtimeFor(undefined, fakeHost())
   const planned = (await run(runtime, "plan_notes", NOTES)) as Record<string, unknown> & { planId: string }
@@ -511,8 +707,18 @@ test("a committed change emits changed, and a refused preview emits nothing", as
   assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.conversations", account: "work", reason: "snippet" } }])
 })
 
-test("every write tool a commit names is a guarded raw pass-through method, and the commit is host-asked", () => {
-  const guarded = new Set(["create_ai_field", "create_snippet", "generate_notes", "resolve_job_post_suggestion", "send_reports_message", "send_sourcing_message", "update_screen_plan"])
+test("every write tool a commit names is a guarded raw pass-through method, and the commit declares effect ask", () => {
+  const guarded = new Set([
+    "create_ai_field",
+    "create_snippet",
+    "generate_notes",
+    "give_application_review_candidate_feedback",
+    "resolve_job_post_suggestion",
+    "send_reports_message",
+    "send_sourcing_message",
+    "update_screen_outreach",
+    "update_screen_plan",
+  ])
   for (const action of manifest.actions) {
     const operations = manifest.methods[action.commit]?.operations ?? []
     assert.ok(operations.length >= 1, `${action.commit} names its operation`)
@@ -747,11 +953,11 @@ test("act refuses a commit whose grant names another action", async () => {
   }
 })
 
-test("paid commits force a fresh required question with an unknown credit cost and no saved answer", async () => {
+test("under ask-changes paid commits force a fresh required question with an unknown credit cost and no saved answer", async () => {
   const pair = generateKeyPairSync("ed25519")
   const host = fakeHost()
   const asks: Array<{ readonly action?: string; readonly metadata?: { readonly required?: unknown; readonly input?: Record<string, unknown> }; readonly save?: unknown }> = []
-  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })), { asks })
+  const door = await doorFor(runtimeFor(undefined, host), String(pair.publicKey.export({ type: "spki", format: "pem" })), { asks, access: "ask-changes" })
   const cases = [
     { id: "metaview.notes", preview: "plan_notes", commit: "commit_notes", tool: "generate_notes", input: NOTES },
     { id: "metaview.report-message", preview: "plan_report_message", commit: "commit_report_message", tool: "send_reports_message", input: REPORT },
@@ -786,14 +992,14 @@ test("paid commits force a fresh required question with an unknown credit cost a
   }
 })
 
-test("application review ranking and raw mutation routes work by class outside the typed seven", () => {
-  const rankingOrScoring = ["update_application_review_icp", "restore_application_review_icp", "update_application_review_rules", "give_application_review_candidate_feedback"]
+test("application review ranking and raw mutation routes work by class outside the typed nine", () => {
+  const rankingOrScoring = ["update_application_review_icp", "restore_application_review_icp", "update_application_review_rules"]
   for (const tool of rankingOrScoring) {
     assert.notEqual(manifest.methods[`mcp:${tool}`]?.effect, "deny", `${tool} works by class as a raw mutation`)
     assert.equal(manifest.methods[`mcp:${tool}`]?.class === "read", false)
   }
-  for (const tool of ["generate_notes", "send_reports_message", "send_sourcing_message"]) {
-    assert.equal(manifest.methods[`mcp:${tool}`]?.effect, "ask", `${tool} is action-backed and guarded`)
+  for (const tool of ["generate_notes", "send_reports_message", "send_sourcing_message", "update_screen_outreach", "give_application_review_candidate_feedback"]) {
+    assert.equal(manifest.methods[`mcp:${tool}`]?.effect, "ask", `${tool} is action-backed`)
   }
   assert.equal(manifest.methods["mcp:manage_notes_sources"]?.effect, undefined)
 })
@@ -843,6 +1049,31 @@ const WIDEST: readonly { readonly id: string; readonly input: Readonly<Record<st
           multi_select: true,
         })),
       })),
+    },
+  },
+  {
+    id: "metaview.screen-outreach",
+    input: {
+      screenId: WIDE.repeat(66),
+      baseVersion: 9_007_199_254_740_991,
+      subject: WIDE.repeat(166),
+      bodyHtml: WIDE.repeat(6_666),
+      cc: Array.from({ length: 10 }, (_, index) => `${WIDE}${index}`.padEnd(498, "x")),
+      deadlineAfterDays: 90,
+      deadlineDayKind: "business",
+      rejectAtDeadline: true,
+      includeOptOutLink: true,
+    },
+  },
+  {
+    id: "metaview.application-review-decide",
+    input: {
+      applicationReviewId: WIDE.repeat(66),
+      candidateIds: Array.from({ length: 100 }, (_, index) => `${WIDE}${index}`.padEnd(198, "x")),
+      decision: "REJECT",
+      feedbackText: WIDE.repeat(1_333),
+      rejectionReasonId: WIDE.repeat(66),
+      rejectionEmailTemplateId: WIDE.repeat(66),
     },
   },
 ]
@@ -896,6 +1127,14 @@ test("every action previews a multi-byte plan inside the byte budget, with clamp
           questions: [{ question_id: `q-${index}`, prompt: WIDE.repeat(60), kind: "conversational", output_type: "FIT" }],
         })),
       },
+    },
+    {
+      id: "metaview.screen-outreach",
+      input: { screenId: "scr-\u4e2d\u6587", baseVersion: 1, subject: WIDE.repeat(30), bodyHtml: `<p>${WIDE.repeat(20)}</p>` },
+    },
+    {
+      id: "metaview.application-review-decide",
+      input: { applicationReviewId: "rev-\u4e2d\u6587", candidateIds: ["cand-\u4e2d\u6587"], decision: "PROGRESS", feedbackText: WIDE.repeat(30) },
     },
   ]
   try {

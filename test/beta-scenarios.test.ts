@@ -99,7 +99,7 @@ test("synthetic interview metadata stays personal: extra sensitive fields never 
   assert.equal(rows.length, 2)
   for (const source of manifest.sources) {
     assert.equal(source.private, true, `${source.id} is personal`)
-    assert.equal(source.category, "meeting", `${source.id} is a meeting source`)
+    assert.equal(source.category, source.id.startsWith("metaview.conversations") ? "meeting" : "work", `${source.id} category`)
     assert.ok(source.operations.length > 0)
   }
   const accepted = findSource(manifest, "metaview.conversations")
@@ -391,33 +391,35 @@ test("ATS reads stay reads, raw mutations work by class, and typed commits ask t
   const checks: readonly [string, { all: string; "ask-changes": string; "read-only": string }][] = [
     ["fetch_candidates", { all: "allow", "ask-changes": "allow", "read-only": "allow" }],
     ["get_platform_credits", { all: "allow", "ask-changes": "allow", "read-only": "allow" }],
-    ["search_conversations", { all: "ask", "ask-changes": "ask", "read-only": "ask" }],
-    ["group_conversations", { all: "ask", "ask-changes": "ask", "read-only": "ask" }],
-    ["get_chart_data", { all: "ask", "ask-changes": "ask", "read-only": "ask" }],
+    ["search_conversations", { all: "allow", "ask-changes": "allow", "read-only": "allow" }],
+    ["group_conversations", { all: "allow", "ask-changes": "allow", "read-only": "allow" }],
+    ["get_chart_data", { all: "allow", "ask-changes": "allow", "read-only": "allow" }],
     ["enrich_candidate_contacts", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
-    ["post_sourcing_candidates_to_ats", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["give_application_review_candidate_feedback", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["manage_candidate_sequence", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["update_screen_outreach", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["update_screen_plan", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["generate_notes", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["send_reports_message", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["send_sourcing_message", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["create_snippet", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
-    ["submit_feedback", { all: "ask", "ask-changes": "ask", "read-only": "deny" }],
+    ["post_sourcing_candidates_to_ats", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["give_application_review_candidate_feedback", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["manage_candidate_sequence", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["update_screen_outreach", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["update_screen_plan", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["generate_notes", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["send_reports_message", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["send_sourcing_message", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["create_snippet", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
+    ["submit_feedback", { all: "allow", "ask-changes": "ask", "read-only": "deny" }],
   ]
   for (const [tool, expected] of checks) {
     for (const level of ["all", "ask-changes", "read-only"] as const) {
       const rules = rulesFor(manifest, level, aliases)
       assert.equal(evaluate(rules, actionOf(tool)), expected[level], `${tool} at ${level}`)
-      const commit = level === "read-only" ? "deny" : "ask"
+      const commit = level === "read-only" ? "deny" : level === "ask-changes" ? "ask" : "allow"
       assert.equal(evaluate(rules, "metaview.commit_notes"), commit, `commit_notes at ${level}`)
       assert.equal(evaluate(rules, "metaview.commit_snippet"), commit, `commit_snippet at ${level}`)
+      assert.equal(evaluate(rules, "metaview.commit_screen_outreach"), commit, `commit_screen_outreach at ${level}`)
+      assert.equal(evaluate(rules, "metaview.commit_application_review_decision"), commit, `commit_application_review_decision at ${level}`)
     }
   }
 })
 
-test("only a declared conversations commit emits the feed's bus signal, scoped to capability and account", async () => {
+test("only declared commits emit the bus signal for the source they change, scoped to capability and account", async () => {
   const runtime = runtimeFor(undefined, fakeHost())
   const events: { event: string; data: Readonly<Record<string, unknown>> }[] = []
   const bus = recordingBus(events)
@@ -425,8 +427,19 @@ test("only a declared conversations commit emits the feed's bus signal, scoped t
   assert.deepEqual(events, [])
   await run(runtime, "commit_snippet", { planId: planned.planId }, "personal", { bus, plan: planned })
   assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.conversations", account: "personal", reason: "snippet" } }])
-  const source = findSource(manifest, "metaview.conversations")
-  assert.deepEqual(source?.signals, ["bus"])
-  const snapshot = findSource(manifest, "metaview.conversations.list")
-  assert.equal(snapshot?.signals, undefined)
+
+  const outreach = (await run(runtime, "plan_screen_outreach", { screenId: "scr-1", baseVersion: 2, subject: "Hello" }, "work", { bus })) as { planId: string }
+  await run(runtime, "commit_screen_outreach", { planId: outreach.planId }, "work", { bus, plan: outreach })
+  assert.deepEqual(events.at(-1), { event: "changed", data: { capability: "metaview.screens", account: "work", reason: "outreach" } })
+
+  const decision = (await run(runtime, "plan_application_review_decision", { applicationReviewId: "rev-1", candidateIds: ["cand-1"], decision: "PROGRESS" }, "work", { bus })) as { planId: string }
+  await run(runtime, "commit_application_review_decision", { planId: decision.planId }, "work", { bus, plan: decision })
+  assert.deepEqual(events.at(-1), { event: "changed", data: { capability: "metaview.application-reviews", account: "work", reason: "decision" } })
+
+  for (const id of ["metaview.conversations", "metaview.screens", "metaview.application-reviews"]) {
+    assert.deepEqual(findSource(manifest, id)?.signals, ["bus"], `${id} declares the bus signal`)
+  }
+  for (const id of ["metaview.conversations.list", "metaview.reports"]) {
+    assert.equal(findSource(manifest, id)?.signals, undefined, `${id} is pull only`)
+  }
 })

@@ -16,9 +16,8 @@ if (source === undefined) throw new Error("the manifest declares no events sourc
 const sourceName = typeof source.input?.["source"] === "string" ? source.input["source"] : source.id
 const since = "2026-11-01T00:00:00.000Z"
 
-const listSource = manifest.sources.find((item) => item.kind === "snapshot")
-if (listSource === undefined) throw new Error("the manifest declares no snapshot source")
-const listName = typeof listSource.input?.["source"] === "string" ? listSource.input["source"] : listSource.id
+const snapshotSources = manifest.sources.filter((item) => item.kind === "snapshot")
+if (snapshotSources.length === 0) throw new Error("the manifest declares no snapshot source")
 
 const page = (input) => run(runtime, "events_list", input, input.account ?? "work")
 const workPage = await page({ source: sourceName, account: "work", since })
@@ -88,21 +87,33 @@ const isolated =
   [...workIds].every((id) => !personalIds.has(id))
 if (!isolated) throw new Error("expected work and personal pages to remain isolated")
 
-const snapshot = await run(runtime, "conversations_list", { source: listName })
-const personalSnapshot = await run(runtime, "conversations_list", { source: listName }, "personal")
-async function snapshotRefusal() {
+async function snapshotRefusal(method) {
   try {
-    await run(runtime, "conversations_list", { source: "other" })
+    await run(runtime, method, { source: "other" })
   } catch (error) {
     if (error instanceof Error) return error.message
     throw error
   }
   throw new Error("expected a refusal")
 }
-const snapshotRefused = await snapshotRefusal()
 
 const probe = await run(runtime, "probe", { source: sourceName }, "work")
-const listProbe = await run(runtime, "probe", { source: listName }, "work")
+const snapshots = {}
+for (const item of snapshotSources) {
+  const name = typeof item.input?.["source"] === "string" ? item.input["source"] : item.id
+  const method = item.method
+  const answer = await run(runtime, method, { source: name }, "work")
+  const personal = await run(runtime, method, { source: name }, "personal")
+  const refused = await snapshotRefusal(method)
+  snapshots[item.id] = {
+    snapshot: { input: { source: name, account: "work" }, answer },
+    cases: [
+      { case: "a personal snapshot", input: { source: name, account: "personal" }, expect: "page", answer: personal },
+      { case: "an unknown source is refused", input: { source: "other", account: "work" }, expect: "SOURCE_UNKNOWN", refuses: refused },
+    ],
+    probe: { input: { source: name, account: "work" }, answer: await run(runtime, "probe", { source: name }, "work") },
+  }
+}
 const status = await run(runtime, "status", {})
 
 /** Each action's preview input, its preview answer and the answer its commit gives the plan. */
@@ -121,6 +132,20 @@ const PLAN_INPUTS = {
     requestId: "resolve-jp-8c1f-cm-3a2b",
   },
   plan_screen_plan: { screenId: "scr-8c1f", baseVersion: 2, companyContext: "A team that builds reliability tools." },
+  plan_screen_outreach: {
+    screenId: "scr-1",
+    baseVersion: 2,
+    subject: "Your interview with Northwind",
+    deadlineAfterDays: 5,
+    deadlineDayKind: "business",
+    rejectAtDeadline: false,
+  },
+  plan_application_review_decision: {
+    applicationReviewId: "rev-1",
+    candidateIds: ["cand-1", "cand-2"],
+    decision: "PROGRESS",
+    feedbackText: "Synthetic feedback.",
+  },
 }
 
 const events = []
@@ -188,14 +213,7 @@ const fixture = {
       ],
       probe: { input: { source: sourceName, account: "work" }, answer: probe },
     },
-    [listSource.id]: {
-      snapshot: { input: { source: listName, account: "work" }, answer: snapshot },
-      cases: [
-        { case: "a personal table", input: { source: listName, account: "personal" }, expect: "page", answer: personalSnapshot },
-        { case: "an unknown source is refused", input: { source: "other", account: "work" }, expect: "SOURCE_UNKNOWN", refuses: snapshotRefused },
-      ],
-      probe: { input: { source: listName, account: "work" }, answer: listProbe },
-    },
+    ...snapshots,
   },
   actions,
   grants,

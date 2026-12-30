@@ -19,11 +19,11 @@ The full table of codes is generated from the contract into the
 - **`CURSOR_EXPIRED`**: Metaview no longer keeps the history the cursor names. Read again without the cursor and accept
   the window that is gone.
 - **`GRANT_INVALID`**: this plugin wires no action-grant verifier or key, so a call that carries a signed grant token
-  fails closed. Commit through the tool or RPC permission ask path instead.
+  fails closed. Commit through the host permission rule or ask path instead.
 - **`BUDGET_EXCEEDED`**: a paid Metaview write (notes, a Reports message, a sourcing search or a screen plan scoring
-  change) has no published USD price or credit count, no finite bound and no provider-reported measured usage, so its
-  commit asks freshly with an unknown-price credit cost and runs after confirmation; never retry an uncertain outcome
-automatically.
+  change) has no published USD price or credit count, no finite bound and no provider-reported measured usage; its
+  preview shows an unknown-price credit cost, and under `ask-changes` its commit asks freshly before running. Never
+  retry an uncertain outcome automatically.
 - **`RATE_LIMITED`**: Metaview asked the plugin to slow down. Wait, then retry; do not retry in a tight loop.
 - **`HOST_UNTESTED`**: the OpenCode release is untested, and the beta targets `2.6.7`. The plugin
   starts and reports untested status; only a missing required API refuses.
@@ -42,8 +42,8 @@ frontmatter is parsed as YAML, so `>` and `|` block-scalar descriptions register
 
 ## A refused page
 
-- **`TOO_LARGE`**: the answer is larger than the source's own limit: 256 KB for the feed, 64 KB for the table. Read a
-  smaller window with `since` or `limit`, or ask the table for fewer rows.
+- **`TOO_LARGE`**: the answer is larger than the source's own limit: 256 KB for the feed, 64 KB for each snapshot.
+  Read a smaller window with `since` or `limit`, or ask the snapshot for fewer rows.
 - **`SOURCE_DISABLED`**: the source is turned off for the consumer that asked for it. Turn it on again to read it.
 
 ## Next

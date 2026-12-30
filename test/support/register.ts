@@ -78,6 +78,8 @@ export interface Door {
 /** A test-controlled answer for the permission gate: absent decline leaves every ask allowed. */
 export interface DoorAsk {
   decline?: boolean
+  /** The plugin's `access` option; absent is `all`, the allow-by-default level. */
+  access?: "all" | "ask-changes" | "read-only"
   /** When present, every permission assertion is recorded here. */
   asks?: unknown[]
 }
@@ -93,7 +95,7 @@ export async function doorFor(runtime: HandlerRuntime, publicKey: string, ask: D
   let opened = 0
 
   const context = {
-    options: { access: "all", accounts: { work: {}, personal: {} } },
+    options: { access: ask.access ?? "all", accounts: { work: {}, personal: {} } },
     agent: {
       list: async () => ({ data: agents }),
       get: async (input: { readonly agentID: string }) => ({ data: { permissions: agents.find((agent) => agent.id === input.agentID)?.permissions ?? [] } }),

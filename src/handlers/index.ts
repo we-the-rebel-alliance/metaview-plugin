@@ -11,21 +11,26 @@ import type { AccountListEntry } from "../accounts.ts"
 import { accountsAddHandler, accountsHandler, accountsRemoveHandler } from "./accounts.ts"
 import {
   createCommitAiFieldHandler,
+  createCommitApplicationReviewDecisionHandler,
   createCommitJobPostSuggestionHandler,
   createCommitNotesHandler,
   createCommitReportMessageHandler,
+  createCommitScreenOutreachHandler,
   createCommitScreenPlanHandler,
   createCommitSnippetHandler,
   createCommitSourcingHandler,
   createPlanAiFieldHandler,
+  createPlanApplicationReviewDecisionHandler,
   createPlanJobPostSuggestionHandler,
   createPlanNotesHandler,
   createPlanReportMessageHandler,
+  createPlanScreenOutreachHandler,
   createPlanScreenPlanHandler,
   createPlanSnippetHandler,
   createPlanSourcingHandler,
 } from "./actions.ts"
 import { conversationsListHandler } from "./conversations-list.ts"
+import { applicationReviewsListHandler, reportsListHandler, screensListHandler } from "./snapshots.ts"
 import { eventsListHandler } from "./events-list.ts"
 import { probeHandler } from "./probe.ts"
 import { statusHandler } from "./status.ts"
@@ -71,6 +76,9 @@ export function handlersFor(runtime: HandlerRuntime): HandlerTable {
     probe: probeHandler(runtime),
     events_list: eventsListHandler(runtime),
     conversations_list: conversationsListHandler(runtime),
+    screens_list: screensListHandler(runtime),
+    application_reviews_list: applicationReviewsListHandler(runtime),
+    reports_list: reportsListHandler(runtime),
     plan_notes: createPlanNotesHandler(parts),
     commit_notes: createCommitNotesHandler(parts),
     plan_snippet: createPlanSnippetHandler(parts),
@@ -85,5 +93,9 @@ export function handlersFor(runtime: HandlerRuntime): HandlerTable {
     commit_job_post_suggestion: createCommitJobPostSuggestionHandler(parts),
     plan_screen_plan: createPlanScreenPlanHandler(parts),
     commit_screen_plan: createCommitScreenPlanHandler(parts),
+    plan_screen_outreach: createPlanScreenOutreachHandler(parts),
+    commit_screen_outreach: createCommitScreenOutreachHandler(parts),
+    plan_application_review_decision: createPlanApplicationReviewDecisionHandler(parts),
+    commit_application_review_decision: createCommitApplicationReviewDecisionHandler(parts),
   }
 }

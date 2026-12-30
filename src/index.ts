@@ -26,6 +26,8 @@ const ACTION_ROUTES = {
   generate_notes: "metaview.notes",
   send_reports_message: "metaview.report-message",
   send_sourcing_message: "metaview.sourcing-search",
+  update_screen_outreach: "metaview.screen-outreach",
+  give_application_review_candidate_feedback: "metaview.application-review-decide",
 } as const
 
 /** Dynamic allowance wrapper that stays current as Way B accounts are added or removed at runtime. */

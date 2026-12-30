@@ -2,10 +2,12 @@
 
 Every read of a conversation's content is one of Metaview's own tools. The plugin's own read, `events_list`, lists
 conversations as metadata: the start, the candidate and interviewers by name and Metaview id, and a link into Metaview.
-It never carries a transcript, a summary, an AI field, an email, a phone number or a scorecard. The plugin's two
-sources are free metadata reads: they call `get_user_context` and `search_conversations` with `fields` pinned to
-`default:start_time`, `default:candidate` and `default:interviewer`, overriding a saved report's configured fields
-even when `report_id` is sent, so they do not generate summaries or evaluate `AI:*` fields and report no cost.
+It never carries a transcript, a summary, an AI field, an email, a phone number or a scorecard. The plugin's five
+metadata sources are free reads: the conversation sources call `get_user_context` and `search_conversations` with
+`fields` pinned to `default:start_time`, `default:candidate` and `default:interviewer`, overriding a saved report's
+configured fields even when `report_id` is sent, so they do not generate summaries or evaluate `AI:*` fields and report
+no cost. The screens and Application Review tables call `list_screens` and `list_application_reviews` for job-level
+metadata and counts only, and the Reports list calls `search_reports` with `include_detail: false` for ids and names.
 
 Reads of content are not all the same. Already-stored data and ordinary reads include the transcript, an existing
 scorecard, `get_report`'s latest saved output, saved report configurations, metadata listings and the credit ledger
@@ -14,8 +16,9 @@ generate on the fly and AI fields evaluate every matching conversation, and in a
 `notes_on_platform_credits` appears those reads may draw shared credits. Metaview publishes no USD price or credit
 count for that optional evaluation and reports no measured usage, so say the cost is unknown before a bulk read or
 AI field evaluation and ask for explicit approval. Raw `search_conversations`, `group_conversations` and
-`get_chart_data` keep class `read` and carry `effect: "ask"` for that reason. Prefer already-stored data over
-generating summaries or evaluating AI fields at scale, and never present credits as dollars.
+`get_chart_data` keep class `read` and declare `effect: "ask"` for that reason: under `ask-changes` the host asks
+first, and under `all` a user rule decides. Prefer already-stored data over generating summaries or evaluating AI fields
+at scale, and never present credits as dollars.
 
 ## Find the conversation
 
@@ -39,9 +42,9 @@ which conversations the account can see at all.
 A saved report is now one message to the Reports agent: `search_reports` finds a table, chart or page, `get_report`
 reads it with its agent's status and latest saved output, and `send_reports_message` builds or refines one. The agent
 runs for minutes, so the agent polls `get_report` rather than reporting back early. `metaview.report-message` previews
-one such message with the unknown-price credit cost and asks freshly before dispatch, because the agent spends unpriced plan or
-credits with no finite bound or measured usage; use Metaview's app for that change. The vendor's own
-`send_reports_message` asks every time; the action shows more before you decide.
+one such message with the unknown-price credit cost, because the agent spends unpriced plan or credits with no finite
+bound or measured usage; under `ask-changes` its commit asks freshly before dispatch. The vendor's own
+`send_reports_message` declares `effect: "ask"`; the action shows more before you decide.
 
 ## Cited excerpts, counts and individual claims
 
