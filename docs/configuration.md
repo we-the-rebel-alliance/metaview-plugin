@@ -25,21 +25,22 @@ The options and their defaults, generated from `capabilities.options`.
 ```
 
 - `access` is the ceiling for this plugin's methods and Metaview's pass-through tools. Contract v0.8.3 permissions are
-  allow-by-default: `all` runs every non-denied method unless a user OpenCode rule asks or denies, `ask-changes` asks
-  before every mutating method, `read-only` denies every mutating method, and manifest `effect: "deny"` always refuses.
-  Raw `search_conversations`, `group_conversations` and `get_chart_data` keep class `read` and declare
-  `effect: "ask"` because they can generate summaries or evaluate AI fields with no reported price or measured usage:
-  under `ask-changes` the host asks before each, and under `all` a user rule decides. Paid typed writes preview an
-  unknown credit price; under `ask-changes` their commits ask freshly before dispatch. The plugin also declares every
-  raw Metaview mutation: the nine action-backed tools (`create_ai_field`, `create_snippet`, `generate_notes`,
-  `give_application_review_candidate_feedback`, `resolve_job_post_suggestion`, `send_reports_message`,
-  `send_sourcing_message`, `update_screen_outreach` and `update_screen_plan`) declare `effect: "ask"` and the action
-  shows more before you decide; every other raw mutation works by class, with send, share, admin and delete calls
-  declaring `effect: "ask"` and the credit-spending or reranking tools (`enrich_candidate_contacts`,
+  allow-by-default under `options.access: "all"`: every non-denied method runs by default unless a user OpenCode rule
+  asks or denies. `ask-changes` prompts before every mutating method, `read-only` denies every mutating method, and
+  manifest `effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply. Raw `search_conversations`,
+  `group_conversations` and `get_chart_data` keep class `read` because they can generate summaries or evaluate AI
+  fields with no reported price or measured usage; since they are reads they run at every level unless a user rule
+  asks or denies, so confirm in chat before a bulk call. Paid typed writes preview an unknown credit price and, under
+  `ask-changes`, ask freshly before dispatch with that unknown price on the prompt and no saved answer. The plugin also
+  declares every raw Metaview mutation: the nine action-backed tools (`create_ai_field`, `create_snippet`,
+  `generate_notes`, `give_application_review_candidate_feedback`, `resolve_job_post_suggestion`,
+  `send_reports_message`, `send_sourcing_message`, `update_screen_outreach` and `update_screen_plan`) route through
+  their typed action, which shows more before you decide; every other raw mutation works by class, with send, share,
+  admin and delete calls mutating and the credit-spending or reranking tools (`enrich_candidate_contacts`,
   `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`, `update_screen_outreach`,
-  `update_application_review_icp`, `restore_application_review_icp`) carrying the per-call classifier declaration.
-  Ordinary non-spending writes follow the person's rules. The plugin does not proxy those vendor tools, and `status`
-  names an agent whose own rules override the generated rules.
+  `update_application_review_icp`, `restore_application_review_icp`) carrying the per-call classifier declaration so
+  the agent confirms in chat first. Ordinary non-spending writes follow the person's rules. The plugin does not proxy
+  those vendor tools, and `status` names an agent whose own rules override the generated rules.
 - `accounts` is one profile per alias. Metaview decides the workspace at sign-in, so a profile has no fields; the alias
   is the name the MCP server and the permission resource use.
 - `allowUntestedHost` is reserved. Leave it `false`: the beta targets OpenCode 2.6.7; other releases start and report

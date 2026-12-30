@@ -22,17 +22,19 @@ OpenCode holds every credential and owns sign-in. The plugin stores no token, ve
 workspace through `probe` (not OAuth scopes), and reads a conversation's content through Metaview's own tools under
 that tool's permission rule. The five metadata sources stay free: the conversation sources pin explicit metadata-only
 fields even for report-scoped reads, and the screens, Application Reviews and Reports snapshots read job-level metadata
-only; raw reads that can generate summaries or evaluate AI fields declare `effect: "ask"`. Only nine typed changes are
-journaled by this plugin: free paths (`plan_snippet`, `plan_ai_field`, `plan_job_post_suggestion`, company-context-only
-`plan_screen_plan`, `plan_screen_outreach` and `plan_application_review_decision`) and paid paths (notes, Reports,
-sourcing and scoring screen-plan changes, which preview an unknown credit price) both dispatch after the person
-confirms. Contract v0.8.3 permissions are allow-by-default: under `all` every non-denied method runs unless a user
-OpenCode rule asks or denies, `ask-changes` asks for every mutating method, `read-only` denies them, and
-`effect: "deny"` always refuses. Raw mutation tools work by class: the nine action-backed tools declare
-`effect: "ask"` and the action shows more before you decide, sensitive credit-spending and reranking tools carry the
-per-call classifier declaration, and ordinary non-spending writes follow the person's rules. Each typed commit declares
-`effect: "ask"`, runs one declared tool, and under `ask-changes` asks freshly with an unknown credit price for paid
-paths and no saved answer. No action-grant verifier is wired, so a grant token fails closed with `GRANT_INVALID`.
+only; raw reads that can generate summaries or evaluate AI fields keep class `read` with unknown cost, so confirm in
+chat before a bulk call. Only nine typed changes are journaled by this plugin: free paths (`plan_snippet`,
+`plan_ai_field`, `plan_job_post_suggestion`, company-context-only `plan_screen_plan`, `plan_screen_outreach` and
+`plan_application_review_decision`) and paid paths (notes, Reports, sourcing and scoring screen-plan changes, which
+preview an unknown credit price) both dispatch after the person confirms. Contract v0.8.3 permissions are allow-by-default
+under `options.access: "all"`: every non-denied method runs by default unless a user OpenCode rule asks or denies;
+`ask-changes` prompts before every mutating method, `read-only` denies every mutating method, and manifest
+`effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply. Raw mutation tools work by class: the
+nine action-backed tools route through their typed action, which shows more before you decide, sensitive
+credit-spending and reranking tools carry the per-call classifier declaration so the agent confirms in chat first, and
+ordinary non-spending writes follow the person's rules. Each typed commit is a mutating method, runs one declared
+tool, and under `ask-changes` asks freshly with an unknown credit price on paid paths and no saved answer. No
+action-grant verifier is wired, so a grant token fails closed with `GRANT_INVALID`.
 
 ## Where to start
 
