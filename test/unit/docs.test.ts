@@ -174,3 +174,14 @@ test("docs and skills keep scope verification, raw mutation and provenance claim
   assert.match(read("docs/development/architecture.md"), /no action-grant verifier/)
   assert.doesNotMatch(read("README.md"), /Still not yet working on stock OpenCode elsewhere in the family/)
 })
+
+test("the guides keep quote provenance and missing evidence explicit", () => {
+  const interviews = read("docs/guides/interviews.md")
+  assert.match(interviews, /match every displayed quote\s+character for character to the cited conversation and speaker/)
+  assert.match(interviews, /Never rebuild a quote from a summary or present an AI note or summary as transcript or verbatim text/)
+  assert.match(interviews, /When evidence is missing or a transcript is unavailable, say so explicitly/)
+  const security = read("docs/security.md")
+  assert.match(security, /match every displayed quote character for\s+character to the cited conversation and speaker/)
+  assert.match(security, /A summary or AI note is never presented as verbatim transcript text/)
+  assert.match(security, /missing evidence stays explicitly unavailable/)
+})

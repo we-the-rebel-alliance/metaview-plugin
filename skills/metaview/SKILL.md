@@ -190,7 +190,10 @@ another source.
 - Cite each conversation by title, date and `url`; lines read `Name (Role) @M:SS-M:SS: text`, and `?t=<seconds>` on
   the `url` links a moment. Never show conversation, participant or template ids. A cited excerpt quotes only text a
   tool returned, with its speaker label and time range; never merge speakers, reconstruct a quote from a summary, or
-  present an AI note or summary as transcript.
+  present an AI note or summary as transcript. Match each displayed quote character for character to the cited
+  conversation and speaker before showing it, and keep distinct source ids distinct when passages sound similar. When
+  evidence is missing or a transcript is unavailable, say so explicitly and name what remains unknown; never fill the
+  gap with a reconstructed quote or present a summary as verbatim text.
 - Label Metaview's AI notes, summaries, AI fields, check verdicts and scorecards as Metaview's, not as what was said.
 - Report what was said in your own words; quote only when asked, and only transcript text a tool returned. Attribute a
   line only by its speaker label, which can be wrong. Say which window, filters and conversations you searched.
