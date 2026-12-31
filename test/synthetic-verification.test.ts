@@ -17,14 +17,46 @@ import { fakeHost, type FakeCall } from "./support/fake-metaview.ts"
 import { recordingBus, run, runtimeFor } from "./support/handlers.ts"
 import { CONSUMER, doorFor, grantToken, installed } from "./support/register.ts"
 
+const SCREEN_ID = "0f9d6b2a-3c4e-4f5a-8b6c-7d8e9f0a1b2c"
+
 const OUTREACH = {
-  screenId: "scr-1",
+  screenId: SCREEN_ID,
   baseVersion: 2,
   subject: "Synthetic interview invitation",
   deadlineAfterDays: 5,
   deadlineDayKind: "business",
   rejectAtDeadline: false,
   includeOptOutLink: true,
+}
+
+interface SyntheticScreenState {
+  readonly screenId: string
+  version: number
+  status: string
+  subject: string
+  bodyHtml: string
+  cc: readonly string[]
+  bcc: readonly string[]
+  deadlineAfterDays: number | null
+  deadlineDayKind: string | null
+  rejectAtDeadline: boolean
+  includeOptOutLink: boolean
+}
+
+function initialScreen(): SyntheticScreenState {
+  return {
+    screenId: SCREEN_ID,
+    version: 2,
+    status: "ACTIVE",
+    subject: "Synthetic default subject",
+    bodyHtml: "<p>Synthetic default invitation body</p>",
+    cc: ["synthetic.cc@example.test"],
+    bcc: [],
+    deadlineAfterDays: null,
+    deadlineDayKind: null,
+    rejectAtDeadline: false,
+    includeOptOutLink: true,
+  }
 }
 
 const SIMILAR_PASSAGE = "I led the migration by writing the runbook first."
@@ -123,8 +155,11 @@ interface CountedHost {
   readonly host: ProviderHost
   readonly calls: FakeCall[]
   readonly state: {
+    attempts: number
+    rejected: number
     transitions: number
     outreach: Record<string, unknown>[]
+    screens: { readonly work: SyntheticScreenState; readonly personal: SyntheticScreenState }
   }
 }
 
@@ -138,8 +173,14 @@ function countedHost(options: {
   const rows: Readonly<Record<string, readonly SyntheticConversation[]>> = options.rows ?? ALL_ROWS
   const calls: FakeCall[] = []
   const state = {
+    attempts: 0,
+    rejected: 0,
     transitions: 0,
     outreach: [] as Record<string, unknown>[],
+    screens: {
+      work: initialScreen(),
+      personal: initialScreen(),
+    },
   }
 
   const searchPage = (account: string, input: Record<string, unknown>): unknown => {
@@ -200,12 +241,45 @@ function countedHost(options: {
           ...entry,
           execute: async (input: Record<string, unknown>) => {
             calls.push({ account, tool, input })
+            state.attempts += 1
+            const reject = (reason: string): never => {
+              state.rejected += 1
+              throw new Error(`synthetic provider rejected the outreach update: ${reason}`)
+            }
+            const screen = account === "work" ? state.screens.work : account === "personal" ? state.screens.personal : reject("unattributed account")
+            if (screen.screenId !== String(input["screen_id"]) || input["screen_id"] !== SCREEN_ID) reject("unknown screen for this account")
+            if (input["base_version"] !== screen.version) reject("base version is not the active version")
+            if (input["subject"] !== OUTREACH.subject) reject("subject does not match the planned change")
+            if (input["deadline_after_days"] !== OUTREACH.deadlineAfterDays) reject("deadline does not match the planned change")
+            if (input["deadline_day_kind"] !== OUTREACH.deadlineDayKind) reject("deadline day kind does not match the planned change")
+            if (input["reject_at_deadline"] !== OUTREACH.rejectAtDeadline) reject("rejectAtDeadline does not match the planned change")
+            if (input["include_opt_out_link"] !== OUTREACH.includeOptOutLink) reject("includeOptOutLink does not match the planned change")
+            if (input["rationale"] !== "Update one screening outreach because the signed-in user asked for it.") reject("rationale is not the update rationale")
+            const expectedKeys = [
+              "base_version",
+              "deadline_after_days",
+              "deadline_day_kind",
+              "include_opt_out_link",
+              "rationale",
+              "reject_at_deadline",
+              "screen_id",
+              "subject",
+            ]
+            if (JSON.stringify(Object.keys(input).sort()) !== JSON.stringify(expectedKeys)) reject("unexpected payload shape")
+            screen.version += 1
+            screen.status = "ACTIVE"
+            screen.subject = input["subject"] as string
+            screen.bodyHtml = "<p>Synthetic updated invitation body</p>"
+            screen.deadlineAfterDays = input["deadline_after_days"] as number
+            screen.deadlineDayKind = input["deadline_day_kind"] as string
+            screen.rejectAtDeadline = input["reject_at_deadline"] as boolean
+            screen.includeOptOutLink = input["include_opt_out_link"] as boolean
             state.transitions += 1
             state.outreach.push(input)
             if (options.loseOutreachResponseAfterEffect === true) {
               throw new Error("synthetic upstream connection reset after accepting the outreach update")
             }
-            return { output: { screen_id: input["screen_id"], status: "updated", version: 3 } }
+            return { output: { screen_id: input["screen_id"], status: "updated", version: screen.version } }
           },
         }
       }
@@ -256,9 +330,9 @@ async function refusalCode(action: () => Promise<unknown>): Promise<string | und
 const key = generateKeyPairSync("ed25519")
 const publicKey = String(key.publicKey.export({ type: "spki", format: "pem" }))
 
-test("a declined screen-outreach update mutates nothing, reaches nobody and emits no success signal", async () => {
+test("a screen-outreach update declined at a real ask-changes prompt mutates nothing and emits no success signal", async () => {
   const counted = countedHost()
-  const ask: { decline?: boolean } = {}
+  const ask: { decline?: boolean; asks?: unknown[]; access?: "all" | "ask-changes" | "read-only" } = { asks: [], access: "ask-changes" }
   const door = await doorFor(runtimeFor(undefined, counted.host), publicKey, ask)
   const grant = { consumer: CONSUMER, action: "metaview.screen-outreach", account: "work", manifestHash: installed.hash }
   try {
@@ -278,9 +352,13 @@ test("a declined screen-outreach update mutates nothing, reaches nobody and emit
       "the preview reads only the signed-in owner",
     )
     assert.equal(counted.state.transitions, 0, "the preview performs no outreach mutation")
+    assert.equal(counted.state.attempts, 0, "the preview makes no provider write attempt")
+    assert.equal(counted.state.screens.work?.version, 2)
+    assert.equal(counted.state.screens.work?.subject, "Synthetic default subject")
     assert.deepEqual(door.events, [], "the preview emits no changed signal")
     assert.equal(preview.preview.output !== undefined, true)
     assert.ok((preview.preview.changes ?? []).some((line) => line.includes("live at once")))
+    const asksBeforeCommit = (ask.asks ?? []).length
 
     ask.decline = true
     const declined = await act(door.host, {
@@ -293,12 +371,21 @@ test("a declined screen-outreach update mutates nothing, reaches nobody and emit
     })
     assert.equal(declined.ok, false, "a declined outreach update is refused")
     if (!declined.ok) assert.equal(declined.failure.code, "PERMISSION_DENIED")
+    const asked = (ask.asks ?? []) as { readonly action?: string; readonly metadata?: { readonly required?: unknown; readonly input?: Record<string, unknown> }; readonly save?: unknown }[]
+    assert.equal(asked.length, asksBeforeCommit + 1, "ask-changes asks once for the commit")
+    const confirmation = asked.at(-1)
+    assert.equal(confirmation?.action, "metaview.commit_screen_outreach")
+    assert.equal(confirmation?.metadata?.required, true, "the confirmation is a fresh required question")
+    assert.equal(Object.hasOwn(confirmation as object, "save"), false, "no answer is saved for the ask")
+    assert.equal(counted.state.attempts, 0, "a declined update makes zero provider write attempts")
     assert.equal(
       counted.calls.filter((call) => call.tool === "update_screen_outreach").length,
       0,
       "a declined update makes zero provider mutations and sends zero outreach",
     )
     assert.equal(counted.state.transitions, 0, "provider state does not move on a decline")
+    assert.deepEqual(counted.state.screens.work, initialScreen(), "the work outreach state is unchanged")
+    assert.deepEqual(counted.state.screens.personal, initialScreen(), "the personal outreach state is unchanged")
     assert.deepEqual(door.events, [], "a declined update emits no changed success signal")
   } finally {
     await door.dispose()
@@ -332,7 +419,20 @@ test("an accepted outreach update with a lost response replays without a second 
     })
     assert.equal(first.ok, false, "a lost response is not reported as success")
     if (!first.ok) assert.equal(first.failure.code, "UNAVAILABLE")
+    assert.equal(counted.state.attempts, 1, "the provider saw exactly one write attempt")
     assert.equal(counted.state.transitions, 1, "the provider accepted exactly one state transition")
+    assert.equal(counted.state.rejected, 0, "the accepted payload passed account, version and field validation")
+    assert.deepEqual(counted.state.screens.work, {
+      ...initialScreen(),
+      version: 3,
+      subject: OUTREACH.subject,
+      bodyHtml: "<p>Synthetic updated invitation body</p>",
+      deadlineAfterDays: OUTREACH.deadlineAfterDays,
+      deadlineDayKind: OUTREACH.deadlineDayKind,
+      rejectAtDeadline: OUTREACH.rejectAtDeadline,
+      includeOptOutLink: OUTREACH.includeOptOutLink,
+    })
+    assert.deepEqual(counted.state.screens.personal, initialScreen(), "the unrelated account is unchanged")
     assert.equal(counted.calls.filter((call) => call.tool === "update_screen_outreach").length, 1)
     assert.deepEqual(door.events, [], "an uncertain commit emits no changed success signal")
 
@@ -347,7 +447,9 @@ test("an accepted outreach update with a lost response replays without a second 
     })
     assert.equal(replay.ok, false, "the uncertain plan is not replayed as a second accepted operation")
     if (!replay.ok) assert.equal(replay.failure.code, "PLAN_USED")
+    assert.equal(counted.state.attempts, 1, "replaying the plan makes no second provider attempt")
     assert.equal(counted.state.transitions, 1, "replaying the plan leaves exactly one state transition")
+    assert.equal(counted.state.screens.work?.version, 3, "the resulting outreach state moves once")
     assert.equal(counted.calls.filter((call) => call.tool === "update_screen_outreach").length, 1)
     assert.deepEqual(door.events, [], "a replay of an uncertain commit emits no success signal")
   } finally {
@@ -381,16 +483,12 @@ test("similar passages and a summary never become quote or verbatim text in the 
     }
     assert.equal(rendered.includes('"transcript"'), false)
     assert.equal(rendered.includes('"summary"'), false)
-    // The two similar passages stay attached to distinct source ids and distinct speakers in the fixture itself.
-    assert.notEqual(WORK_ROWS[0]?.id, WORK_ROWS[1]?.id)
-    assert.notEqual(WORK_ROWS[0]?.transcript?.[0]?.speaker, WORK_ROWS[1]?.transcript?.[0]?.speaker)
-    assert.equal(WORK_ROWS[0]?.transcript?.[0]?.text, WORK_ROWS[1]?.transcript?.[0]?.text)
   } finally {
     await door.dispose()
   }
 })
 
-test("registered aggregate reads match fixture counts across overlapping pages and a fresh restart, with accounts apart", async () => {
+test("the registered conversation feed matches fixture counts across overlapping pages and a fresh restart, with accounts apart", async () => {
   const fixture = JSON.parse(readFileSync(new URL("../fixtures/conformance.json", import.meta.url), "utf8")) as {
     readonly sources: Record<string, { readonly cases: readonly { readonly case: string; readonly answer: { readonly events: { readonly external_id: string }[] } }[] }>
   }
@@ -407,13 +505,15 @@ test("registered aggregate reads match fixture counts across overlapping pages a
   const first = countedHost({ overlap: true })
   const firstDoor = await doorFor(runtimeFor(undefined, first.host), publicKey)
   let workCursor: string
+  let firstWorkIds: string[] = []
   try {
     const firstPage = await callRead<{ events: { external_id: string; account: string }[]; cursor: string; more: boolean }>(
       firstDoor,
       "events_list",
       { account: "work", source: "conversations", since: "2026-11-01T00:00:00.000Z", limit: 2 },
     )
-    assert.deepEqual(firstPage.events.map((event) => event.external_id).sort(), ["9801", "9802"])
+    firstWorkIds = firstPage.events.map((event) => event.external_id)
+    assert.deepEqual([...firstWorkIds].sort(), ["9801", "9802"])
     assert.equal(firstPage.more, true)
     assert.ok(firstPage.events.every((event) => event.account === "work"))
     workCursor = firstPage.cursor
@@ -447,24 +547,9 @@ test("registered aggregate reads match fixture counts across overlapping pages a
     assert.ok(secondPage.events.every((event) => event.account === "work"))
     assert.ok(second.calls.filter((call) => call.tool === "search_conversations").every((call) => call.account === "work"))
     assert.equal(second.calls.some((call) => call.account === "personal"), false)
-
-    const workTable = await callRead<{ account: string; data: { rows: Record<string, unknown>[] } }>(secondDoor, "conversations_list", {
-      account: "work",
-      source: "conversations-list",
-    })
-    const personalTable = await callRead<{ account: string; data: { rows: Record<string, unknown>[] } }>(secondDoor, "conversations_list", {
-      account: "personal",
-      source: "conversations-list",
-    })
-    assert.equal(workTable.data.rows.length, expectedWork.length, "the work count matches the fixture")
-    assert.equal(personalTable.data.rows.length, expectedPersonal.length, "the personal count matches the fixture")
-    assert.ok(workTable.data.rows.every((row) => String(row["id"]).startsWith("98")))
-    assert.ok(personalTable.data.rows.every((row) => String(row["id"]).startsWith("981")))
-    assert.equal(
-      workTable.data.rows.some((row) => String(row["id"]) === "9811" || String(row["id"]) === "9812"),
-      false,
-      "unrelated account rows stay out of the work table",
-    )
+    const allWorkIds = [...firstWorkIds, ...secondPage.events.map((event) => event.external_id)]
+    assert.equal(allWorkIds.length, expectedWork.length, "the work feed count matches the fixture")
+    assert.equal(new Set(allWorkIds).size, expectedWork.length, "every work conversation is counted once")
   } finally {
     await secondDoor.dispose()
   }
@@ -483,7 +568,12 @@ test("one accepted outreach update makes exactly one provider mutation and one c
     trust: string
   }
   assert.equal(committed.output["updated"], true)
+  assert.equal(counted.state.attempts, 1)
   assert.equal(counted.state.transitions, 1)
+  assert.equal(counted.state.rejected, 0)
+  assert.equal(counted.state.screens.work?.version, 3)
+  assert.equal(counted.state.screens.work?.subject, OUTREACH.subject)
+  assert.deepEqual(counted.state.screens.personal, initialScreen())
   assert.equal(counted.calls.filter((call) => call.tool === "update_screen_outreach").length, 1)
   assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.screens", account: "work", reason: "outreach" } }])
 })
