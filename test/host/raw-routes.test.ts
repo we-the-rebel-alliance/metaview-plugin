@@ -361,11 +361,16 @@ test("raw aggregate routes and cited transcript responses on the embedded OpenCo
   })
   try {
     const session = await host.sessions.create({ location: { directory: project }, agent: "build", permissions: [] })
-    await host.sessions.prompt({ sessionID: session.id, text: "activate the synthetic raw vendor routes", delivery: "queue" }).catch(() => undefined)
+    await host.sessions.prompt({
+      sessionID: session.id,
+      text: "activate the synthetic raw vendor routes",
+      delivery: "queue",
+      resume: false,
+    })
     await waitForActivation({
       isActive: async () => {
-        const list = await host.plugin.list({ location: { directory: project } }).catch(() => undefined)
-        return list?.data.some((entry: { readonly id?: string }) => entry.id === definition.id) ?? false
+        const list = await host.plugin.list({ location: { directory: project } })
+        return list.data.some((entry: { readonly id?: string }) => entry.id === definition.id)
       },
       timeoutMs: 60_000,
     })
