@@ -269,7 +269,6 @@ function countedHost(options: {
             screen.version += 1
             screen.status = "ACTIVE"
             screen.subject = input["subject"] as string
-            screen.bodyHtml = "<p>Synthetic updated invitation body</p>"
             screen.deadlineAfterDays = input["deadline_after_days"] as number
             screen.deadlineDayKind = input["deadline_day_kind"] as string
             screen.rejectAtDeadline = input["reject_at_deadline"] as boolean
@@ -426,7 +425,6 @@ test("an accepted outreach update with a lost response replays without a second 
       ...initialScreen(),
       version: 3,
       subject: OUTREACH.subject,
-      bodyHtml: "<p>Synthetic updated invitation body</p>",
       deadlineAfterDays: OUTREACH.deadlineAfterDays,
       deadlineDayKind: OUTREACH.deadlineDayKind,
       rejectAtDeadline: OUTREACH.rejectAtDeadline,
@@ -573,6 +571,9 @@ test("one accepted outreach update makes exactly one provider mutation and one c
   assert.equal(counted.state.rejected, 0)
   assert.equal(counted.state.screens.work?.version, 3)
   assert.equal(counted.state.screens.work?.subject, OUTREACH.subject)
+  assert.equal(counted.state.screens.work?.bodyHtml, initialScreen().bodyHtml, "an omitted bodyHtml is preserved")
+  assert.deepEqual(counted.state.screens.work?.cc, initialScreen().cc, "an omitted cc list is preserved")
+  assert.deepEqual(counted.state.screens.work?.bcc, initialScreen().bcc, "an omitted bcc list is preserved")
   assert.deepEqual(counted.state.screens.personal, initialScreen())
   assert.equal(counted.calls.filter((call) => call.tool === "update_screen_outreach").length, 1)
   assert.deepEqual(events, [{ event: "changed", data: { capability: "metaview.screens", account: "work", reason: "outreach" } }])

@@ -3,8 +3,10 @@
  *
  * A synthetic vendor plugin supplies get_user_context, search_conversations with transcripts and summaries,
  * group_conversations and get_chart_data for two unrelated accounts. The test calls those tools through the embedded
- * SDK tool domain after setup, checks the real aggregate routes against the fixture counts, and verifies displayed
- * citations character for character against the actual transcript response, including a missing transcript.
+ * SDK tool domain after setup, checks the real aggregate routes with recorded-only defaults and with unrecorded rows
+ * included, and checks the structural transcript response fields, including a missing transcript. Generated prose and
+ * displayed citations are agent behaviour guided by the shipped skills, outside plugin control; this test makes no
+ * answer-generation or LLM call.
  */
 import assert from "node:assert/strict"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
@@ -148,9 +150,10 @@ function transcriptLine(row: VendorConversation): string {
 }
 
 function searchConversations(alias: "work" | "personal", input: Readonly<Record<string, unknown>>): unknown {
-  const all = DATASETS[alias]
+  const recordedOnly = input["only_show_recorded_conversations"] !== false
+  const available = recordedOnly ? DATASETS[alias].filter((row) => row.hasTranscript) : DATASETS[alias]
   const requested = Array.isArray(input["conversation_ids"]) ? input["conversation_ids"].map(String) : undefined
-  const rows = requested === undefined ? all : all.filter((row) => requested.includes(String(row.id)))
+  const rows = requested === undefined ? available : available.filter((row) => requested.includes(String(row.id)))
   const fields = Array.isArray(input["fields"]) ? input["fields"].map(String) : ["default:start_time", "default:candidate", "default:interviewer"]
   return {
     field_definitions: [
@@ -181,7 +184,9 @@ function searchConversations(alias: "work" | "personal", input: Readonly<Record<
 
 function groupConversations(alias: "work" | "personal", input: Readonly<Record<string, unknown>>): unknown {
   assert.equal(typeof input["group_by"], "string", "group_conversations receives a group_by field")
-  const groups = DATASETS[alias].map((row) => ({
+  const recordedOnly = input["only_show_recorded_conversations"] !== false
+  const rows = recordedOnly ? DATASETS[alias].filter((row) => row.hasTranscript) : DATASETS[alias]
+  const groups = rows.map((row) => ({
     label: row.candidate.label,
     value: row.candidate.value,
     conversation_count: 1,
@@ -198,7 +203,8 @@ function groupConversations(alias: "work" | "personal", input: Readonly<Record<s
 function chartData(alias: "work" | "personal", input: Readonly<Record<string, unknown>>): unknown {
   const chartInputs = Array.isArray(input["chart_inputs"]) ? input["chart_inputs"] : []
   assert.ok(chartInputs.length > 0, "get_chart_data receives at least one chart specification")
-  const count = DATASETS[alias].length
+  const recordedOnly = input["only_show_recorded_conversations"] !== false
+  const count = (recordedOnly ? DATASETS[alias].filter((row) => row.hasTranscript) : DATASETS[alias]).length
   return {
     charts: chartInputs.map((raw) => {
       const spec = raw as Record<string, unknown>
@@ -281,41 +287,6 @@ interface RawSearchResponse {
     readonly has_transcript: boolean
     readonly fields?: Readonly<Record<string, readonly { readonly value?: unknown; readonly label?: unknown }[]>>
   }[]
-}
-
-interface Citation {
-  readonly conversationId: string
-  readonly speaker: string
-  readonly range: string
-  readonly quote: string
-}
-
-type QuoteVerdict =
-  | { readonly status: "matched"; readonly conversationId: string; readonly speaker: string; readonly range: string; readonly quote: string }
-  | { readonly status: "unavailable"; readonly reason: string }
-  | { readonly status: "mismatch"; readonly reason: string }
-
-/** Independently match a displayed quote to the actual transcript line returned by the raw tool. */
-function verifyCitation(response: RawSearchResponse, citation: Citation): QuoteVerdict {
-  const conversation = response.conversations.find((entry) => String(entry.id) === citation.conversationId)
-  if (conversation === undefined) return { status: "mismatch", reason: "cited conversation is not in the response" }
-  if (conversation.has_transcript !== true || conversation.url === null) {
-    return { status: "unavailable", reason: "no captured transcript is available" }
-  }
-  const transcript = conversation.fields?.["default:transcript"]
-  if (!Array.isArray(transcript) || transcript.length === 0) {
-    return { status: "unavailable", reason: "the transcript field is unavailable" }
-  }
-  for (const entry of transcript) {
-    const line = typeof entry.value === "string" ? entry.value : ""
-    const match = /^(.+) \([^()]+\) @(\d+:\d{2}-\d+:\d{2}): ([\s\S]*)$/.exec(line)
-    if (match === null) continue
-    const [, speaker, range, text] = match
-    if (speaker === citation.speaker && range === citation.range && text === citation.quote) {
-      return { status: "matched", conversationId: citation.conversationId, speaker: speaker ?? "", range: range ?? "", quote: text ?? "" }
-    }
-  }
-  return { status: "mismatch", reason: "no transcript line matches the cited conversation, speaker, range and exact text" }
 }
 
 function toolContext(sessionID: string, index: number): unknown {
@@ -410,14 +381,18 @@ test("raw aggregate routes and cited transcript responses on the embedded OpenCo
     ]) {
       assert.ok(has(id), `the embedded SDK exposes ${id}`)
     }
+    const recordedWork = DATASETS.work.filter((row) => row.hasTranscript).length
+    const recordedPersonal = DATASETS.personal.filter((row) => row.hasTranscript).length
+    assert.equal(recordedWork, 3)
+    assert.equal(recordedPersonal, 1)
+
     const workGroups = await callTool(
       tools,
       session.id,
       "metaview-work_group_conversations",
       {
         group_by: "default:candidate",
-        only_show_recorded_conversations: true,
-        rationale: "Group synthetic work conversations for the aggregate count check.",
+        rationale: "Group recorded synthetic work conversations by default.",
       },
       1,
     )
@@ -427,17 +402,45 @@ test("raw aggregate routes and cited transcript responses on the embedded OpenCo
       "metaview-personal_group_conversations",
       {
         group_by: "default:candidate",
-        only_show_recorded_conversations: true,
-        rationale: "Group synthetic personal conversations for the aggregate count check.",
+        rationale: "Group recorded synthetic personal conversations by default.",
       },
       2,
     )
-    assert.equal(workGroups["total_conversation_count"], expectedWork, "group_conversations counts the work fixture")
-    assert.equal(personalGroups["total_conversation_count"], expectedPersonal, "group_conversations counts the personal fixture")
-    const workGroupRows = workGroups["groups"] as readonly { readonly conversation_count: number }[]
-    const personalGroupRows = personalGroups["groups"] as readonly { readonly conversation_count: number }[]
-    assert.equal(workGroupRows.reduce((sum, group) => sum + group.conversation_count, 0), expectedWork)
-    assert.equal(personalGroupRows.reduce((sum, group) => sum + group.conversation_count, 0), expectedPersonal)
+    const workGroupsAll = await callTool(
+      tools,
+      session.id,
+      "metaview-work_group_conversations",
+      {
+        group_by: "default:candidate",
+        only_show_recorded_conversations: false,
+        rationale: "Group all synthetic work conversations including unrecorded ones.",
+      },
+      3,
+    )
+    const personalGroupsAll = await callTool(
+      tools,
+      session.id,
+      "metaview-personal_group_conversations",
+      {
+        group_by: "default:candidate",
+        only_show_recorded_conversations: false,
+        rationale: "Group all synthetic personal conversations including unrecorded ones.",
+      },
+      4,
+    )
+    assert.equal(workGroups["total_conversation_count"], recordedWork, "group_conversations defaults to recorded work rows")
+    assert.equal(personalGroups["total_conversation_count"], recordedPersonal, "group_conversations defaults to recorded personal rows")
+    assert.equal(workGroupsAll["total_conversation_count"], expectedWork, "group_conversations with false counts all work fixture rows")
+    assert.equal(personalGroupsAll["total_conversation_count"], expectedPersonal, "group_conversations with false counts all personal fixture rows")
+    for (const [groups, expected] of [
+      [workGroups, recordedWork],
+      [personalGroups, recordedPersonal],
+      [workGroupsAll, expectedWork],
+      [personalGroupsAll, expectedPersonal],
+    ] as const) {
+      const rows = groups["groups"] as readonly { readonly conversation_count: number }[]
+      assert.equal(rows.reduce((sum, group) => sum + group.conversation_count, 0), expected)
+    }
 
     const workChart = await callTool(
       tools,
@@ -445,9 +448,9 @@ test("raw aggregate routes and cited transcript responses on the embedded OpenCo
       "metaview-work_get_chart_data",
       {
         chart_inputs: [{ metric_id: "aggregation:conversation_count", function: "Count", interval: "month" }],
-        rationale: "Chart the synthetic work conversation count.",
+        rationale: "Chart the recorded synthetic work conversation count by default.",
       },
-      3,
+      5,
     )
     const personalChart = await callTool(
       tools,
@@ -455,23 +458,66 @@ test("raw aggregate routes and cited transcript responses on the embedded OpenCo
       "metaview-personal_get_chart_data",
       {
         chart_inputs: [{ metric_id: "aggregation:conversation_count", function: "Count", interval: "month" }],
-        rationale: "Chart the synthetic personal conversation count.",
+        rationale: "Chart the recorded synthetic personal conversation count by default.",
       },
-      4,
+      6,
     )
-    const workChartRows = workChart["charts"] as readonly { readonly data: readonly { readonly value: number }[] }[]
-    const personalChartRows = personalChart["charts"] as readonly { readonly data: readonly { readonly value: number }[] }[]
-    assert.equal(workChartRows[0]?.data[0]?.value, expectedWork, "get_chart_data counts the work fixture")
-    assert.equal(personalChartRows[0]?.data[0]?.value, expectedPersonal, "get_chart_data counts the personal fixture")
+    const workChartAll = await callTool(
+      tools,
+      session.id,
+      "metaview-work_get_chart_data",
+      {
+        chart_inputs: [{ metric_id: "aggregation:conversation_count", function: "Count", interval: "month" }],
+        only_show_recorded_conversations: false,
+        rationale: "Chart all synthetic work conversations including unrecorded ones.",
+      },
+      7,
+    )
+    const personalChartAll = await callTool(
+      tools,
+      session.id,
+      "metaview-personal_get_chart_data",
+      {
+        chart_inputs: [{ metric_id: "aggregation:conversation_count", function: "Count", interval: "month" }],
+        only_show_recorded_conversations: false,
+        rationale: "Chart all synthetic personal conversations including unrecorded ones.",
+      },
+      8,
+    )
+    const chartValue = (answer: Record<string, unknown>): number | undefined => {
+      const charts = answer["charts"] as readonly { readonly data: readonly { readonly value: number }[] }[]
+      return charts[0]?.data[0]?.value
+    }
+    assert.equal(chartValue(workChart), recordedWork, "get_chart_data defaults to recorded work rows")
+    assert.equal(chartValue(personalChart), recordedPersonal, "get_chart_data defaults to recorded personal rows")
+    assert.equal(chartValue(workChartAll), expectedWork, "get_chart_data with false counts all work fixture rows")
+    assert.equal(chartValue(personalChartAll), expectedPersonal, "get_chart_data with false counts all personal fixture rows")
     assert.equal(
       calls.filter((call) => call.alias === "work" && (call.tool === "group_conversations" || call.tool === "get_chart_data")).length,
-      2,
+      4,
       "the work aggregate routes called only the work vendor",
     )
     assert.equal(
       calls.filter((call) => call.alias === "personal" && (call.tool === "group_conversations" || call.tool === "get_chart_data")).length,
-      2,
+      4,
       "the personal aggregate routes called only the personal vendor",
+    )
+
+    const defaultResponse = (await callTool(
+      tools,
+      session.id,
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9801, 9802, 9803, 9804],
+        fields: ["default:transcript", "default:summary"],
+        rationale: "Read the default recorded synthetic transcript responses.",
+      },
+      9,
+    )) as unknown as RawSearchResponse
+    assert.deepEqual(
+      defaultResponse.conversations.map((entry) => String(entry.id)),
+      ["9801", "9802", "9803"],
+      "search_conversations defaults to recorded conversations and leaves the unrecorded row out",
     )
 
     const response = (await callTool(
@@ -481,50 +527,38 @@ test("raw aggregate routes and cited transcript responses on the embedded OpenCo
       {
         conversation_ids: [9801, 9802, 9803, 9804],
         fields: ["default:transcript", "default:summary"],
-        rationale: "Read synthetic transcript lines for citation provenance verification.",
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic transcript responses including the unrecorded missing case.",
       },
-      5,
+      10,
     )) as unknown as RawSearchResponse
-    const citations: readonly { readonly citation: Citation; readonly expect: "matched" | "mismatch" | "unavailable" }[] = [
-      {
-        citation: { conversationId: "9801", speaker: "Synthetic Candidate Alpha", range: "12:10-12:25", quote: SIMILAR_PASSAGE },
-        expect: "matched",
-      },
-      {
-        citation: { conversationId: "9802", speaker: "Synthetic Candidate Beta", range: "12:10-12:25", quote: SIMILAR_PASSAGE },
-        expect: "matched",
-      },
-      {
-        citation: { conversationId: "9801", speaker: "Synthetic Candidate Beta", range: "12:10-12:25", quote: SIMILAR_PASSAGE },
-        expect: "mismatch",
-      },
-      {
-        citation: { conversationId: "9801", speaker: "Synthetic Candidate Alpha", range: "12:10-12:25", quote: SIMILAR_PASSAGE.replace(/\.$/, "") },
-        expect: "mismatch",
-      },
-      {
-        citation: { conversationId: "9801", speaker: "Synthetic Candidate Alpha", range: "12:10-12:25", quote: `Synthetic summary: ${SIMILAR_PASSAGE}` },
-        expect: "mismatch",
-      },
-      {
-        citation: { conversationId: "9804", speaker: "Synthetic Candidate Delta", range: "00:00-00:00", quote: "Metaview summary only: no captured transcript is available." },
-        expect: "unavailable",
-      },
-    ]
-    for (const item of citations) {
-      const verdict = verifyCitation(response, item.citation)
-      assert.equal(verdict.status, item.expect, `${item.citation.conversationId} ${item.citation.speaker} ${item.citation.range}`)
-      if (verdict.status === "matched") {
-        assert.equal(verdict.quote, item.citation.quote, "the matched quote is character for character the cited text")
-        assert.equal(verdict.speaker, item.citation.speaker)
-        assert.equal(verdict.range, item.citation.range)
-      }
-    }
+    assert.deepEqual(response.conversations.map((entry) => String(entry.id)), ["9801", "9802", "9803", "9804"])
+    const transcriptOf = (id: string): readonly { readonly value?: unknown }[] | undefined =>
+      response.conversations.find((entry) => String(entry.id) === id)?.fields?.["default:transcript"]
+    const summaryOf = (id: string): readonly { readonly value?: unknown }[] | undefined =>
+      response.conversations.find((entry) => String(entry.id) === id)?.fields?.["default:summary"]
+    assert.equal(
+      transcriptOf("9801")?.[0]?.value,
+      "Synthetic Candidate Alpha (Candidate) @12:10-12:25: I led the migration by writing the runbook first.",
+      "the surfaced transcript response carries the exact 9801 speaker, range and quote text",
+    )
+    assert.equal(
+      transcriptOf("9802")?.[0]?.value,
+      "Synthetic Candidate Beta (Candidate) @12:10-12:25: I led the migration by writing the runbook first.",
+      "the same passage stays attached to the other conversation and speaker",
+    )
+    assert.equal(
+      transcriptOf("9803")?.[0]?.value,
+      "Synthetic Candidate Gamma (Candidate) @15:00-15:12: I led the migration by writing the checklist first.",
+    )
+    assert.equal(summaryOf("9801")?.[0]?.value, `Synthetic summary: ${SIMILAR_PASSAGE}`)
+    assert.equal(transcriptOf("9801")?.[0]?.value === summaryOf("9801")?.[0]?.value, false, "summary text is a separate field from the transcript")
     const missing = response.conversations.find((entry) => String(entry.id) === "9804")
     assert.ok(missing !== undefined)
     assert.equal(missing.has_transcript, false)
     assert.equal(missing.url, null)
     assert.equal(missing.fields?.["default:transcript"], undefined, "a missing transcript is not fabricated")
+    assert.equal(missing.fields?.["default:summary"]?.[0]?.value, "Metaview summary only: no captured transcript is available.")
   } finally {
     await host.close()
     isolated.restore()
