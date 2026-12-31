@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.11] - 2026-12-30
+
+- Unifies README, docs and skills on the `plugin-contract` v0.8.3 allow-by-default permission model: under `options.access: "all"` every non-denied method runs by default unless a user OpenCode rule asks or denies; `ask-changes` prompts before every mutating method; `read-only` denies every mutating method; manifest `effect: "deny"` entries and explicit user OpenCode `ask` or `deny` rules always apply. Paid writes show an unknown credit price on the preview and any prompt.
+- Removes stale pre-v0.8.3 forced-ask prose from the README, docs, skills and the package summary.
+- Documents all five declared sources and all nine declared actions in the skills, including `metaview.application-review-decide` alongside `metaview.screen-outreach`.
+- Aligns the README with the canonical ten-section layout and pins the install snippet to `v0.0.11`.
+
 ## [0.0.10] - 2026-12-30
 
 - **Contract:** updates `@we-the-rebel-alliance/plugin-contract` to `v0.8.3` (commit `cccf84a31421717b335bde9f7d06bf86e5a863ec`) and rebuilds `dist/index.js`.
@@ -105,7 +112,7 @@
   follow-up review pinned explicit metadata fields on report-scoped reads, removed unreachable dispatch code and stale
   commit descriptions, verified tool description and namespace budgets, and added skill routing across neighbouring tools.
 - **Review hardening.** Classify `update_application_review_rules` as `admin` (`effect: "ask"`), keep `effect: "ask"`
-  on the seven action-backed vendor tools (the vendor's own tool asks every time; the action shows more before you decide,
+  on the seven action-backed vendor tools (the vendor's own tool required confirmation; the action shows more before you decide,
   `read-only` still refuses them, and a commit asks once), and make each typed `commit_*` host-asked with
   `effect: "ask"` and keep the contract's single-use plan journal and replay, with deterministic request keys where the
   vendor supports them;

@@ -91,21 +91,23 @@ calls `get_user_context` and `search_reports` with `include_detail: false`. Read
 through Metaview's own tools are different: the recorded `search_conversations`, `group_conversations` and
 `get_chart_data` descriptions say summaries generate on demand and AI fields evaluate matching conversations, and the
 `get_user_context` description says a workspace with `notes_on_platform_credits` unlocks conversations on shared
-credits. Those three raw reads keep class `read` and carry `effect: "ask"` as a declaration: under `ask-changes` the
-host asks first, and under `all` a user rule decides; their cost and measured usage are unknown and no USD estimate is
-claimed. Passive reads of stored data, metadata or aggregates (`get_report`, `get_screen_interview`, `list_*`,
-`get_platform_credits`, `get_enrichment_status`, `fetch_candidates`, `search_snippets`) carry no `effect`; the recorded
-tool descriptions state no per-call credit charge for them. `get_platform_credits` reads the actual charge ledger and
-`get_enrichment_status` reads the enrichment balance; credits are never converted to dollars.
+credits. Those three raw reads keep class `read`: since they are reads they run at every access level unless a user
+OpenCode rule asks or denies, so confirm in chat before a bulk call; their cost and measured usage are unknown and no
+USD estimate is claimed. Passive reads of stored data, metadata or aggregates (`get_report`, `get_screen_interview`,
+`list_*`, `get_platform_credits`, `get_enrichment_status`, `fetch_candidates`, `search_snippets`) carry no effect
+declaration; the recorded tool descriptions state no per-call credit charge for them. `get_platform_credits` reads the
+actual charge ledger and `get_enrichment_status` reads the enrichment balance; credits are never converted to dollars.
 
-Contract v0.8.3 permissions are allow-by-default under `access: "all"`: every non-denied method runs unless a user
-OpenCode rule asks or denies, `effect: "deny"` always refuses, `ask-changes` asks for every mutating method, and
-`read-only` denies every mutating method. Credit-spending raw mutation routes carry their class and effect declarations
-(and the per-call classifier): `enrich_candidate_contacts` documents 3 credits per net-new email or 10 per net-new
-phone, `list_screens` documents that screening admission and invitation spends credits, so `update_screen_outreach`
-declares `effect: "ask"`, and `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`,
-`update_application_review_icp` and `restore_application_review_icp` also carry the classifier declaration. Under
-`all` a user ask rule can require confirmation for them; under `ask-changes` they ask like every mutating call.
+Contract v0.8.3 permissions are allow-by-default under `options.access: "all"`: every non-denied method runs by default
+unless a user OpenCode rule asks or denies, `ask-changes` prompts before every mutating method, `read-only` denies
+every mutating method, and manifest `effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply.
+Credit-spending raw mutation routes carry their class and effect declarations (and the per-call classifier):
+`enrich_candidate_contacts` documents 3 credits per net-new email or 10 per net-new phone, `list_screens` documents
+that screening admission and invitation spends credits, `update_screen_outreach` is a mutating send call, and
+`manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`, `update_application_review_icp` and
+`restore_application_review_icp` also carry the classifier declaration. Under `all` a user ask rule can require
+confirmation for them; under `ask-changes` they prompt like every mutating call, and under `read-only` they are
+denied.
 
 ## Confirmation and effects
 
@@ -120,10 +122,10 @@ sourcing search and a screen plan change to sections or role context that can re
 because Metaview publishes no USD price or credit count for them and reports no measured usage. Creating an AI field,
 saving a snippet, resolving a job post suggestion, changing only a screen's company context, updating a screening
 outreach and recording an Application Review decision stay free; creating an AI field warns that reading its values
-over many conversations can spend plan or shared credits. Each `commit_*` method declares `effect: "ask"`: under
-`ask-changes` the host asks freshly with `metadata: { required: true, input }` and no saved answer before the commit,
-under `all` a user OpenCode rule decides, and under `read-only` it is denied. Free and paid commits alike run their one
-declared tool after the gate allows them. The commit needs the single-use plan the contract register stored, and a
+over many conversations can spend plan or shared credits. Each `commit_*` method is mutating: under `ask-changes` the
+host asks freshly with `metadata: { required: true, input }`, the unknown credit price on a paid path and no saved
+answer before the commit; under `all` a user OpenCode rule decides, and under `read-only` it is denied. Free and paid
+commits alike run their one declared tool after the gate allows them. The commit needs the single-use plan the contract register stored, and a
 declined or denied approval, stale plan, wrong account or wrong method stops before dispatch. The plugin wires no
 production action-grant verifier and ships no grant key: it claims no production signed grant, no host can supply a
 verifier through this plugin, and any call carrying a grant token fails closed with `GRANT_INVALID`. Commits use the
@@ -142,14 +144,15 @@ content, and a job post resolve carries the caller's `request_id`.
 Raw Metaview mutation tools still have no plan journal or duplicate-dispatch protection here. The nine action-backed
 tools (`create_ai_field`, `create_snippet`, `generate_notes`, `give_application_review_candidate_feedback`,
 `resolve_job_post_suggestion`, `send_reports_message`, `send_sourcing_message`, `update_screen_outreach` and
-`update_screen_plan`) declare `effect: "ask"` and the action shows more before you decide; each commit runs its vendor
-tool under a fresh `call_<uuid>` inner call id. Every other raw mutation works by class: send, share, admin and delete
-calls declare `effect: "ask"`, and `enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`,
+`update_screen_plan`) route through their typed action, which shows more before you decide, and each commit runs its
+vendor tool under a fresh `call_<uuid>` inner call id. Every other raw mutation works by class: send, share, admin and
+delete calls are mutating, and `enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`,
 `give_sourcing_feedback`, `update_application_review_icp` and `restore_application_review_icp` carry the per-call
-classifier declaration. Under `all` every non-denied tool follows the person's rules, under `ask-changes` every mutating
-tool asks first, and under `read-only` every non-read call is denied. The plugin does not register or proxy those vendor
-tools, and `status` names any agent whose own rules override the generated rules. Prefer the typed action over the
-vendor's own tool; `submit_feedback` has no typed action and is a send call that declares `effect: "ask"`. A person's
+classifier declaration so the agent confirms in chat first. Under `all` every non-denied tool follows the person's
+rules, under `ask-changes` every mutating tool prompts, and under `read-only` every non-read call is denied; manifest
+`effect: "deny"` entries and explicit user OpenCode `ask` or `deny` rules always apply. The plugin does not register
+or proxy those vendor tools, and `status` names any agent whose own rules override the generated rules. Prefer the
+typed action over the vendor's own tool; `submit_feedback` has no typed action and is a mutating send call. A person's
 own rule still wins for one tool. The plugin never widens the level and never works around a rule that asks or denies.
 
 ## Reporting

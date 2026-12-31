@@ -16,9 +16,10 @@ generate on the fly and AI fields evaluate every matching conversation, and in a
 `notes_on_platform_credits` appears those reads may draw shared credits. Metaview publishes no USD price or credit
 count for that optional evaluation and reports no measured usage, so say the cost is unknown before a bulk read or
 AI field evaluation and ask for explicit approval. Raw `search_conversations`, `group_conversations` and
-`get_chart_data` keep class `read` and declare `effect: "ask"` for that reason: under `ask-changes` the host asks
-first, and under `all` a user rule decides. Prefer already-stored data over generating summaries or evaluating AI fields
-at scale, and never present credits as dollars.
+`get_chart_data` keep class `read` with unknown cost for that reason: since they are reads they run at every access
+level unless a user OpenCode rule asks or denies, so confirm in chat first and add a user rule to prompt or deny.
+Prefer already-stored data over generating summaries or evaluating AI fields at scale, and never present credits as
+dollars.
 
 ## Find the conversation
 
@@ -43,8 +44,9 @@ A saved report is now one message to the Reports agent: `search_reports` finds a
 reads it with its agent's status and latest saved output, and `send_reports_message` builds or refines one. The agent
 runs for minutes, so the agent polls `get_report` rather than reporting back early. `metaview.report-message` previews
 one such message with the unknown-price credit cost, because the agent spends unpriced plan or credits with no finite
-bound or measured usage; under `ask-changes` its commit asks freshly before dispatch. The vendor's own
-`send_reports_message` declares `effect: "ask"`; the action shows more before you decide.
+bound or measured usage; under `ask-changes` its commit asks freshly before dispatch with that unknown price on the
+prompt. The vendor's own `send_reports_message` is a mutating send call that follows the access level; the action
+shows more before you decide.
 
 ## Cited excerpts, counts and individual claims
 
@@ -92,6 +94,6 @@ verdict only as you stated it, never from a fit band, a score or an AI field.
 
 ## Next
 
-- [Writing changes](changes.md): what a change reaches, and when the agent asks first.
+- [Writing changes](changes.md): what a change reaches, and when the agent confirms in chat first.
 - [Security](../security.md): what leaves the machine and how untrusted data is handled.
 - [Capabilities](../capabilities.md): every method and every declared tool.

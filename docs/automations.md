@@ -39,5 +39,7 @@ configured fields even when the scope sends `report_id`, so a scheduled read tri
 field evaluation. To read a
 transcript or a summary, the automation uses Metaview's own tools through the agent; the source never carries
 conversation content. Those content reads can draw plan or shared credits where `notes_on_platform_credits` appears,
-and the raw tools that can evaluate AI fields or generate summaries declare `effect: "ask"`; under `ask-changes` they
-ask first, and under `all` a user rule decides. Do not put them in an automation that may run without approval.
+and the raw tools that can evaluate AI fields or generate summaries keep class `read` with unknown cost: they run
+under every access level unless a user OpenCode rule asks or denies, so do not put them in an automation that may run
+without approval and ask in chat before a bulk call. Paid typed writes show an unknown credit price on the preview and
+on any `ask-changes` prompt.

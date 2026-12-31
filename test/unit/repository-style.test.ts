@@ -47,7 +47,7 @@ function prose(text: string): string {
     .replace(/\]\(#[^)]*\)/g, "]")
 }
 
-const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Development", "Release", "Licence"]
+const SECTIONS = ["What it does", "Contract", "Highlights", "30-second start", "Documentation", "Capabilities", "Errors", "Development", "Release", "Licence"]
 const CONTRACT = ["For", "Not for", "Publishes", "Consumes", "Run by"]
 
 /** The five labelled lines of a Contract section, in the standard's order, with their text. */
@@ -339,7 +339,7 @@ test("the repository names the release it carries: the package, the contract and
     readonly devDependencies?: Readonly<Record<string, string>>
     readonly capabilities: { readonly plugin: { readonly host: { readonly opencode: string; readonly tested: readonly string[] } } }
   }
-  assert.equal(pkg.version, "0.0.10")
+  assert.equal(pkg.version, "0.0.11")
   assert.equal(
     pkg.devDependencies?.["@we-the-rebel-alliance/plugin-contract"],
     "git+https://github.com/we-the-rebel-alliance/plugin-contract.git#v0.8.3",

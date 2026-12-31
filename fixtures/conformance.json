@@ -1676,7 +1676,7 @@
     ],
     "status": {
       "name": "metaview",
-      "version": "0.0.10",
+      "version": "0.0.11",
       "host": {
         "version": "2.6.7",
         "range": "2.6.7",
@@ -1706,5 +1706,5 @@
       "nextStep": null
     }
   },
-  "namespace": "Metaview: interviews, transcripts, AI notes, candidates, reports, sourcing, screening and job posts. Load metaview-write before a change; paid writes show an unknown price. Never guess traits or rank people. Raw mutations work by class; ask-changes asks before changes."
+  "namespace": "Metaview: interviews, transcripts, notes, candidates, reports, sourcing, screening, job posts. Load metaview-write before changes; paid writes show an unknown price. Never guess traits or rank people. Allow-by-default: ask-changes prompts changes, read-only denies; effect deny and user rules apply."
 }

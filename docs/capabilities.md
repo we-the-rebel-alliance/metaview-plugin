@@ -193,8 +193,9 @@ Every method, source, action and bus event the manifest declares.
   or `search_reports` (with `include_detail: false`) beside `get_user_context`; none reads conversations or candidate
   rows. Content reads through Metaview's own tools can generate summaries or evaluate AI fields; in a workspace where
   `notes_on_platform_credits` appears, those reads may draw shared credits, and `search_conversations`,
-  `group_conversations` and `get_chart_data` declare `effect: "ask"` for that reason (under `ask-changes` the host asks
-  first; under `all` a user rule decides). No price or measured usage is reported for those optional reads, so no USD
+  `group_conversations` and `get_chart_data` keep class `read` with unknown cost for that reason; since they are reads
+  they run at every access level unless a user OpenCode rule asks or denies, so confirm in chat before a bulk call and
+  add a user rule to prompt or deny. No price or measured usage is reported for those optional reads, so no USD
   estimate is claimed. `metaview.conversations` is the free, 256 KB events feed, oldest first, with URLs on
   `app.metaview.ai`; its `reports` scope narrows a read to the saved reports a person confirms, and omitting the scope
   is explicit whole-source consent. A cursor is bound to the plugin, source, account and scope; another account's
@@ -213,21 +214,23 @@ Every method, source, action and bus event the manifest declares.
   aggregates. The recorded tool descriptions state no per-call credit charge for those reads, so they carry no
   `effect`. In contrast, `search_conversations`, `group_conversations` and `get_chart_data` can generate summaries on
   demand or evaluate AI fields, which the plugin and the recorded tool descriptions say can spend plan or shared
-  credits; they keep class `read` and declare `effect: "ask"`, and no price, bound or measured usage is reported for
-  the optional evaluation. Contract v0.8.3 permissions are allow-by-default: under `all` every non-denied method runs
-  unless a user OpenCode rule asks or denies, `ask-changes` asks every mutating method, `read-only` denies every
-  mutating method, and `effect: "deny"` always refuses. Every raw mutation row has no write journal here. The nine
-  action-backed tools (`create_ai_field`, `create_snippet`, `generate_notes`,
+  credits; they keep class `read` with unknown cost, and no price, bound or measured usage is reported for the optional
+  evaluation, so confirm in chat before a bulk call. Contract v0.8.3 permissions are allow-by-default under
+  `options.access: "all"`: every non-denied method runs by default unless a user OpenCode rule asks or denies;
+  `ask-changes` prompts before every mutating method, `read-only` denies every mutating method, and manifest
+  `effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply.
+  Every raw mutation row has no write journal here. The nine action-backed tools (`create_ai_field`, `create_snippet`, `generate_notes`,
   `give_application_review_candidate_feedback`, `resolve_job_post_suggestion`, `send_reports_message`,
-  `send_sourcing_message`, `update_screen_outreach` and `update_screen_plan`) declare `effect: "ask"` and the action
+  `send_sourcing_message`, `update_screen_outreach` and `update_screen_plan`) route through their typed action, which
   shows more before you decide; a commit runs its vendor tool under a fresh `call_<uuid>` inner call id. Every other
-  raw mutation row works by class: send, share, admin and delete calls declare `effect: "ask"`, and the credit-spending
-  or reranking tools (`enrich_candidate_contacts`, 3 credits per net-new email or 10 per net-new phone in the recorded
+  raw mutation row works by class: send, share, admin and delete calls are mutating, and the credit-spending or
+  reranking tools (`enrich_candidate_contacts`, 3 credits per net-new email or 10 per net-new phone in the recorded
   tool description, `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`, `update_screen_outreach`
   where screening admission and invitation spends credits in the recorded `list_screens` description,
-  `update_application_review_icp` and `restore_application_review_icp`) carry the per-call classifier declaration.
-  Ordinary non-spending writes follow the person's rules. The plugin does not register or proxy those vendor tools, and
-  `status` names any agent whose own rules override the generated rules. The typed actions are the preferred path.
+  `update_application_review_icp` and `restore_application_review_icp`) carry the per-call classifier declaration so
+  the agent confirms in chat first. Ordinary non-spending writes follow the person's rules. The plugin does not
+  register or proxy those vendor tools, and `status` names any agent whose own rules override the generated rules. The
+  typed actions are the preferred path.
 - **The nine actions are the plugin's typed writes.** Each is a preview then a commit: `plan_notes` and `commit_notes`
   for AI notes, `plan_snippet` and `commit_snippet` for a clip, `plan_report_message` and `commit_report_message` for a
   message to the Reports agent, `plan_ai_field` and `commit_ai_field` for an AI field, `plan_sourcing_search` and
@@ -241,10 +244,10 @@ Every method, source, action and bus event the manifest declares.
   `spend`. A paid path (notes, Reports message and sourcing search, or a screen plan change to sections or role context
   that can re-score undecided interviews) answers
   `{ "kind": "unknown", "unit": "credits", "note": "Metaview publishes no per-call price" }`, never `usd_micros: 0`,
-  because the recorded tools publish no USD price or credit count and report no measured usage. Each `commit_*` declares
-  `effect: "ask"`: under `ask-changes` the host asks freshly with `metadata: { required: true, input }` and no saved
-  answer before the commit, under `all` a user rule decides, and under `read-only` it is denied; it then runs the one
-  vendor tool. Creating an AI field, saving a snippet, resolving a job post suggestion, changing only a screen's
+  because the recorded tools publish no USD price or credit count and report no measured usage. Each `commit_*` is a
+  mutating method: under `ask-changes` the host asks freshly with `metadata: { required: true, input }`, the unknown
+  credit price on a paid path and no saved answer before the commit; under `all` a user rule decides, and under
+  `read-only` it is denied. It then runs the one vendor tool. Creating an AI field, saving a snippet, resolving a job post suggestion, changing only a screen's
   company context, updating screening outreach and recording an Application Review decision stay free. Creating an AI
   field warns that reading its values over many conversations can spend plan or shared credits. Every rendered input
   field has a title. `metaview.screen-outreach` and `metaview.application-review-decide` declare `notify` and
@@ -268,6 +271,6 @@ Every method, source, action and bus event the manifest declares.
   after an Application Review decision commit, each scoped to that capability and account. A Reports message, an AI
   field, a sourcing message, a job post suggestion and a screening plan change reach no declared source, so they emit
   nothing, and a consumer is never told to re-read a source that did not change.
-- **`submit_feedback` has no typed pair.** Its raw row is a send call that declares `effect: "ask"`, and no action or
-  commit names it: never send a report to Metaview's team unasked, and the user can send feedback in Metaview's app.
-  Every raw mutation works by class and the access level; the nine typed actions are the only journaled path.
+- **`submit_feedback` has no typed pair.** Its raw row is a mutating send call, and no action or commit names it:
+  never send a report to Metaview's team unasked, and the user can send feedback in Metaview's app. Every raw mutation
+  works by class and the access level; the nine typed actions are the only journaled path.

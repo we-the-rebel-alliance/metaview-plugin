@@ -10,16 +10,17 @@
  *
  * A paid write (notes, Reports message, sourcing search, or a screen plan change to sections or role context) has no
  * published USD price or credit count, no finite host spending ceiling and no provider-reported measured usage. Its
- * preview carries the contract's unknown-price cost shape in credits, and its commit asks freshly every time before
- * dispatching the one vendor tool. Creating an AI field, saving a snippet, resolving a job post suggestion and
+ * preview carries the contract's unknown-price cost shape in credits, and under `ask-changes` its commit prompts
+ * freshly with that unknown price before dispatching the one vendor tool. Creating an AI field, saving a snippet,
+ * resolving a job post suggestion and
  * changing only a screen's company context do not spend Metaview credits and stay available. Raw reads that can
- * evaluate AI fields or generate summaries on demand carry `effect: "ask"` in the manifest; metadata-only source reads
+ * evaluate AI fields or generate summaries on demand are called out with unknown cost; metadata-only source reads
  * stay free.
  *
  * The commit's account is the plan's own, resolved by the register from the plan it stored, so a plan made for one
- * alias can never be committed under another. Each commit method carries `effect: "ask"`, so the host asks before the
- * one dispatch, and the contract's plan journal accepts a plan once and replays a completed answer without a second
- * provider call. `submit_feedback` has no typed pair and asks every time as a `send` raw tool.
+ * alias can never be committed under another. Each commit method is mutating, so `ask-changes` prompts before the one
+ * dispatch while `all` follows user rules, and the contract's plan journal accepts a plan once and replays a completed
+ * answer without a second provider call. `submit_feedback` has no typed pair and is a mutating `send` raw tool.
  *
  * Idempotency keys are sent only where Metaview's own tool documents one: Reports messages carry a deterministic
  * `request_id` derived from their message and chat, and a job post resolve carries the caller's `request_id`. The

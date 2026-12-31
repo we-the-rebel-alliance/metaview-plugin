@@ -22,8 +22,8 @@ The full table of codes is generated from the contract into the
   fails closed. Commit through the host permission rule or ask path instead.
 - **`BUDGET_EXCEEDED`**: a paid Metaview write (notes, a Reports message, a sourcing search or a screen plan scoring
   change) has no published USD price or credit count, no finite bound and no provider-reported measured usage; its
-  preview shows an unknown-price credit cost, and under `ask-changes` its commit asks freshly before running. Never
-  retry an uncertain outcome automatically.
+  preview shows an unknown-price credit cost, and under `ask-changes` its commit asks freshly with that unknown price
+  on the prompt before running. Never retry an uncertain outcome automatically.
 - **`RATE_LIMITED`**: Metaview asked the plugin to slow down. Wait, then retry; do not retry in a tight loop.
 - **`HOST_UNTESTED`**: the OpenCode release is untested, and the beta targets `2.6.7`. The plugin
   starts and reports untested status; only a missing required API refuses.

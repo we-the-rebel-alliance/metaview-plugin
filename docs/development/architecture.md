@@ -17,22 +17,24 @@ the permission assertions on `<alias>:<operation>`, the access rules inserted in
 them for their class and per-alias rules, but registers neither a handler nor an agent tool for them. The nine
 action-backed raw mutation rows (`create_ai_field`, `create_snippet`, `generate_notes`,
 `give_application_review_candidate_feedback`, `resolve_job_post_suggestion`, `send_reports_message`,
-`send_sourcing_message`, `update_screen_outreach`, `update_screen_plan`) declare `effect: "ask"`: the action shows more
-before you decide, and a commit runs its vendor tool under a fresh `call_<uuid>` inner call id; every other raw mutation
-row works by class, and `src/mcp-classify.ts` classifies the credit-spending and reranking tools
+`send_sourcing_message`, `update_screen_outreach`, `update_screen_plan`) route through their typed action, which shows
+more before you decide, and a commit runs its vendor tool under a fresh `call_<uuid>` inner call id; every other raw
+mutation row works by class, and `src/mcp-classify.ts` classifies the credit-spending and reranking tools
 `enrich_candidate_contacts`, `manage_notes_sources`, `run_job_post_checks`, `give_sourcing_feedback`,
 `update_screen_outreach`, `update_application_review_icp` and `restore_application_review_icp`. Contract v0.8.3
-permissions are allow-by-default: under `all` every non-denied method runs unless a user rule asks or denies,
-`ask-changes` asks for every mutating method, `read-only` denies every mutating method, and `effect: "deny"` always
-refuses. A person's own later rule can override a generated rule, and `status` names any agent whose own rules override
-them; the plugin does not proxy the vendor tools beyond that permission hook. The raw read rows that can generate
-summaries or evaluate AI fields (`search_conversations`, `group_conversations`, `get_chart_data`) keep class `read` and
-declare `effect: "ask"`; passive stored-data and metadata reads carry no effect. The nine typed `commit_*` methods
-declare `effect: "ask"`; under `ask-changes` the host asks freshly and each commit runs its one declared tool through
-the contract's single-use plan journal. Paid paths preview the contract's unknown price
+permissions are allow-by-default under `options.access: "all"`: every non-denied method runs by default unless a user
+rule asks or denies, `ask-changes` prompts before every mutating method, `read-only` denies every mutating method, and
+manifest `effect: "deny"` entries and user OpenCode `ask` or `deny` rules always apply. A person's own later rule can
+override a generated rule, and `status` names any agent whose own rules override them; the plugin does not proxy the
+vendor tools beyond that permission hook. The raw read rows that can generate summaries or evaluate AI fields
+(`search_conversations`, `group_conversations`, `get_chart_data`) keep class `read` with unknown cost, so confirm in
+chat before a bulk call; passive stored-data and metadata reads carry no effect declaration. The nine typed `commit_*`
+methods are mutating; under `ask-changes` the host asks freshly with the unknown credit price on paid paths and no
+saved answer, and each commit runs its one declared tool through the contract's single-use plan journal. Paid paths
+preview the contract's unknown price
 `{ kind: "unknown", unit: "credits", note: "Metaview publishes no per-call price" }` and never a zero-dollar
-placeholder because the vendor reports no price or measured usage. `submit_feedback` has no typed pair and is a send
-call that declares `effect: "ask"`. This repository never calls `ctx.tool.transform`,
+placeholder because the vendor reports no price or measured usage. `submit_feedback` has no typed pair and is a
+mutating send call. This repository never calls `ctx.tool.transform`,
 `ctx.rpc.register` or `ctx.permission.assert` itself; `src/skills.ts` is the one other registration, for the plugin's
 skills.
 
