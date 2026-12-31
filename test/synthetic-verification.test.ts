@@ -8,7 +8,6 @@
  */
 import assert from "node:assert/strict"
 import { generateKeyPairSync } from "node:crypto"
-import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { act } from "@we-the-rebel-alliance/plugin-contract/act"
 import { packageName } from "../src/manifest.ts"
@@ -154,6 +153,7 @@ function providerRow(row: SyntheticConversation): Record<string, unknown> {
 interface CountedHost {
   readonly host: ProviderHost
   readonly calls: FakeCall[]
+  readonly search: (account: string, input: Record<string, unknown>) => unknown
   readonly state: {
     attempts: number
     rejected: number
@@ -184,7 +184,10 @@ function countedHost(options: {
   }
 
   const searchPage = (account: string, input: Record<string, unknown>): unknown => {
-    const accountRows = (rows[account] ?? []).map(providerRow)
+    const recordedOnly = input["only_show_recorded_conversations"] !== false
+    const accountRows = (rows[account] ?? [])
+      .filter((row) => !recordedOnly || row.hasTranscript)
+      .map(providerRow)
     const limit = typeof input["limit"] === "number" ? input["limit"] : 20
     const offset = typeof input["offset"] === "number" ? input["offset"] : 0
     const ascending = input["sort_ascending"] === true
@@ -296,7 +299,7 @@ function countedHost(options: {
     tool: { list: async () => tools },
     mcp: base.mcp,
   } as unknown as ProviderHost
-  return { host, calls, state }
+  return { host, calls, search: (account, input) => searchPage(account, input), state }
 }
 
 async function openAllowed(door: Awaited<ReturnType<typeof doorFor>>): Promise<{ sessionID: string; close(): Promise<void> }> {
@@ -468,13 +471,11 @@ test("similar passages and a summary never become quote or verbatim text in the 
       account: string
       data: { rows: Record<string, unknown>[] }
     }>(door, "conversations_list", { account: "work", source: "conversations-list" })
-    assert.deepEqual(page.events.map((event) => event.external_id).sort(), ["9801", "9802", "9803", "9804"])
+    assert.deepEqual(page.events.map((event) => event.external_id).sort(), ["9801", "9802", "9803"])
     assert.ok(page.events.every((event) => event.text === ""), "a summary is never presented as event verbatim text")
-    assert.equal(table.data.rows.length, 4)
-    const missing = table.data.rows.find((row) => row["id"] === "9804")
-    assert.ok(missing !== undefined)
-    assert.equal(missing["recorded"], false, "a missing transcript stays explicitly marked unavailable")
-    assert.equal(missing["url"], null, "a missing transcript has no fabricated link")
+    assert.equal(table.data.rows.length, 3)
+    assert.equal(table.data.rows.some((row) => row["id"] === "9804"), false, "the unrecorded conversation is excluded by the recorded-only default")
+    assert.ok(table.data.rows.every((row) => row["recorded"] === true))
     const rendered = JSON.stringify({ page, table })
     for (const forbidden of [SIMILAR_PASSAGE, OTHER_PASSAGE, "Synthetic summary", "Synthetic AI notes", "Synthetic scorecard", "synthetic.candidate@example.test"]) {
       assert.equal(rendered.includes(forbidden), false, `${forbidden} leaked into a metadata route`)
@@ -486,19 +487,13 @@ test("similar passages and a summary never become quote or verbatim text in the 
   }
 })
 
-test("the registered conversation feed matches fixture counts across overlapping pages and a fresh restart, with accounts apart", async () => {
-  const fixture = JSON.parse(readFileSync(new URL("../fixtures/conformance.json", import.meta.url), "utf8")) as {
-    readonly sources: Record<string, { readonly cases: readonly { readonly case: string; readonly answer: { readonly events: { readonly external_id: string }[] } }[] }>
-  }
-  const fixtureCase = (name: string) => {
-    const entry = fixture.sources["metaview.conversations"]?.cases.find((item) => item.case === name)
-    if (entry === undefined) throw new Error(`fixtures/conformance.json has no case ${name}`)
-    return entry.answer.events.map((event) => event.external_id)
-  }
-  const expectedWork = fixtureCase("a work page")
-  const expectedPersonal = fixtureCase("a personal page")
-  assert.equal(expectedWork.length, 4)
-  assert.equal(expectedPersonal.length, 2)
+test("the registered conversation feed returns recorded 3/1 alias totals across overlap, absence and restart, with accounts apart", async () => {
+  const recordedWork = WORK_ROWS.filter((row) => row.hasTranscript).map((row) => String(row.id)).sort()
+  const recordedPersonal = PERSONAL_ROWS.filter((row) => row.hasTranscript).map((row) => String(row.id)).sort()
+  assert.deepEqual(recordedWork, ["9801", "9802", "9803"])
+  assert.deepEqual(recordedPersonal, ["9811"])
+  assert.equal(recordedWork.length, 3)
+  assert.equal(recordedPersonal.length, 1)
 
   const first = countedHost({ overlap: true })
   const firstDoor = await doorFor(runtimeFor(undefined, first.host), publicKey)
@@ -514,10 +509,12 @@ test("the registered conversation feed matches fixture counts across overlapping
     assert.deepEqual([...firstWorkIds].sort(), ["9801", "9802"])
     assert.equal(firstPage.more, true)
     assert.ok(firstPage.events.every((event) => event.account === "work"))
+    assert.equal(firstWorkIds.includes("9804"), false, "the unrecorded work row is absent from the recorded-only feed")
     workCursor = firstPage.cursor
     const firstSearches = first.calls.filter((call) => call.account === "work" && call.tool === "search_conversations")
     assert.ok(firstSearches.length >= 2, "the overlapping raw search pages were each counted")
     assert.ok(firstSearches.every((call) => call.account === "work"))
+    assert.ok(firstSearches.every((call) => call.input["only_show_recorded_conversations"] === true), "the feed requests recorded conversations only")
     assert.equal(first.calls.some((call) => call.account === "personal"), false, "the work read touches no personal provider tool")
 
     const personal = await callRead<{ events: { external_id: string; account: string }[]; cursor: string }>(
@@ -525,9 +522,21 @@ test("the registered conversation feed matches fixture counts across overlapping
       "events_list",
       { account: "personal", source: "conversations", since: "2026-11-01T00:00:00.000Z", limit: 10 },
     )
-    assert.deepEqual(personal.events.map((event) => event.external_id).sort(), ["9811", "9812"])
+    assert.deepEqual(personal.events.map((event) => event.external_id).sort(), ["9811"])
     assert.ok(personal.events.every((event) => event.account === "personal"))
+    assert.equal(personal.events.some((event) => event.external_id === "9812"), false, "the unrecorded personal row is absent from the recorded-only feed")
     assert.equal(await refusalCode(() => callRead(firstDoor, "events_list", { account: "personal", source: "conversations", cursor: workCursor })), "CURSOR_INVALID")
+
+    // Separate direct reads of the double prove the inclusive mode when recorded-only is explicitly false, and the
+    // default stays recorded-only when the flag is omitted.
+    const defaultWork = first.search("work", {}) as { readonly conversations: readonly { readonly id: number }[] }
+    const defaultPersonal = first.search("personal", {}) as { readonly conversations: readonly { readonly id: number }[] }
+    const inclusiveWork = first.search("work", { only_show_recorded_conversations: false }) as { readonly conversations: readonly { readonly id: number }[] }
+    const inclusivePersonal = first.search("personal", { only_show_recorded_conversations: false }) as { readonly conversations: readonly { readonly id: number }[] }
+    assert.deepEqual(defaultWork.conversations.map((row) => String(row.id)).sort(), ["9801", "9802", "9803"])
+    assert.deepEqual(defaultPersonal.conversations.map((row) => String(row.id)).sort(), ["9811"])
+    assert.deepEqual(inclusiveWork.conversations.map((row) => String(row.id)).sort(), ["9801", "9802", "9803", "9804"])
+    assert.deepEqual(inclusivePersonal.conversations.map((row) => String(row.id)).sort(), ["9811", "9812"])
   } finally {
     await firstDoor.dispose()
   }
@@ -540,14 +549,16 @@ test("the registered conversation feed matches fixture counts across overlapping
       "events_list",
       { account: "work", source: "conversations", cursor: workCursor, limit: 10 },
     )
-    assert.deepEqual(secondPage.events.map((event) => event.external_id).sort(), ["9803", "9804"])
+    assert.deepEqual(secondPage.events.map((event) => event.external_id).sort(), ["9803"])
     assert.equal(secondPage.more, false)
     assert.ok(secondPage.events.every((event) => event.account === "work"))
     assert.ok(second.calls.filter((call) => call.tool === "search_conversations").every((call) => call.account === "work"))
     assert.equal(second.calls.some((call) => call.account === "personal"), false)
     const allWorkIds = [...firstWorkIds, ...secondPage.events.map((event) => event.external_id)]
-    assert.equal(allWorkIds.length, expectedWork.length, "the work feed count matches the fixture")
-    assert.equal(new Set(allWorkIds).size, expectedWork.length, "every work conversation is counted once")
+    assert.deepEqual([...allWorkIds].sort(), ["9801", "9802", "9803"])
+    assert.equal(allWorkIds.length, recordedWork.length, "the work feed count is the recorded alias total of 3")
+    assert.equal(new Set(allWorkIds).size, recordedWork.length, "every recorded work conversation is counted once")
+    assert.equal(allWorkIds.includes("9804"), false, "the unrecorded work row stays absent after restart")
   } finally {
     await secondDoor.dispose()
   }
