@@ -16,10 +16,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { after, test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { DatabaseSync } from "node:sqlite"
 import { Plugin } from "@opencode/plugin"
 import { OpenCode } from "@opencode/sdk"
 import type { PermissionRule } from "@we-the-rebel-alliance/plugin-contract/access"
-import { accountName } from "@we-the-rebel-alliance/plugin-contract/accounts"
+import { accountName, DYNAMIC_ACCOUNTS_STORAGE_KEY } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import { waitForActivation } from "@we-the-rebel-alliance/plugin-contract/kit"
 import { manifest } from "../../src/manifest.ts"
 import {
@@ -38,6 +39,20 @@ import { effectProblems, sameJson } from "../support/synthetic-effects.ts"
 const root = realpathSync(fileURLToPath(new URL("../..", import.meta.url)))
 const OPEN: readonly PermissionRule[] = [{ action: "*", resource: "*", effect: "allow" }]
 const ENV_KEYS = ["HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"] as const
+const DYNAMIC_ACCOUNT_KEY = `plugin:${[..."metaview"].map((character) => character.charCodeAt(0).toString(16).padStart(4, "0")).join("")}:${DYNAMIC_ACCOUNTS_STORAGE_KEY}`
+
+function persistedDynamicRecords(databasePath: string): Record<string, unknown>[] {
+  const database = new DatabaseSync(databasePath, { readOnly: true })
+  try {
+    const row = database.prepare("SELECT value FROM kv WHERE key = ?").get(DYNAMIC_ACCOUNT_KEY) as { readonly value?: unknown } | undefined
+    if (row === undefined) return []
+    const parsed = typeof row.value === "string" ? (JSON.parse(row.value) as unknown) : row.value
+    if (!Array.isArray(parsed)) throw new Error("the dynamic account storage row is not a list")
+    return parsed as Record<string, unknown>[]
+  } finally {
+    database.close()
+  }
+}
 
 const temporaryDirectories: string[] = []
 after(() => {
@@ -1346,7 +1361,13 @@ test("the packed host validates dynamic account durability, fresh permissions an
     assert.equal(harness.provider.attempts.length, 0, "dynamic account administration made a provider attempt")
     assert.equal(harness.provider.effects.length, 0, "dynamic account administration recorded a provider effect")
   }
-  const assertAliasesAndServers = async (harness: HostHarness, aliases: readonly Record<string, unknown>[], servers: readonly string[]) => {
+  const assertAliasesAndServers = async (
+    harness: HostHarness,
+    aliases: readonly Record<string, unknown>[],
+    servers: readonly string[],
+    stored: readonly Record<string, unknown>[],
+  ) => {
+    assert.deepEqual(persistedDynamicRecords(databasePath), stored, "the complete persisted alias storage")
     assert.deepEqual(await listAliases(harness), aliases, "the complete alias list")
     assert.deepEqual(await listedServers(harness), servers, "the complete relevant server list")
     expectNoProviderWork(harness)
@@ -1364,15 +1385,17 @@ test("the packed host validates dynamic account durability, fresh permissions an
   let before: Record<string, unknown>[]
   let beforeByAlias: Record<string, Record<string, unknown>>
   let stateBefore: Record<string, unknown>
-  let addedAt: string
-  let afterAdd: Record<string, unknown>[]
+  let addedAt = ""
+  let afterAdd: Record<string, unknown>[] = []
+  let storedAfterAdd: Record<string, unknown>[] = []
+  const initialServers = ["metaview-personal", "metaview-work"] as const
+  const addedServers = ["metaview-fixturetemp", "metaview-personal", "metaview-work"] as const
   try {
     before = await listAliases(first)
     assert.deepEqual(before.map((entry) => entry["account"]).sort(), ["personal", "work"])
-    assert.deepEqual(await listedServers(first), ["metaview-personal", "metaview-work"])
     beforeByAlias = Object.fromEntries(before.map((entry) => [String(entry["account"]), structuredClone(entry)]))
     stateBefore = structuredClone(first.provider.state)
-    expectNoProviderWork(first)
+    await assertAliasesAndServers(first, before, initialServers, [])
 
     const declinedAddSession = await first.session([...OPEN, { action: "metaview.accounts_add", resource: "*", effect: "ask" }])
     const addRejecter = answerPermissions(first.host, declinedAddSession, {
@@ -1381,7 +1404,9 @@ test("the packed host validates dynamic account durability, fresh permissions an
       alias: "default",
       decision: "reject",
       aliasCheck: askAdd,
-      beforeReply: () => expectNoProviderWork(first),
+      beforeReply: async () => {
+        await assertAliasesAndServers(first, before, initialServers, [])
+      },
     })
     let declinedAdd: RpcResult
     try {
@@ -1394,7 +1419,7 @@ test("the packed host validates dynamic account durability, fresh permissions an
     assert.equal(declinedAdd.code, "PERMISSION_DENIED")
     assert.ok((declinedAdd.message ?? "").includes("PERMISSION_DENIED: metaview.accounts_add was refused:"))
     assert.ok((declinedAdd.message ?? "").includes(DECLINED_NEXT))
-    await assertAliasesAndServers(first, before, ["metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(first, before, initialServers, [])
     assert.ok(sameJson(first.provider.state, stateBefore), "declined accounts_add changed provider state")
   } finally {
     await first.cleanup()
@@ -1402,7 +1427,7 @@ test("the packed host validates dynamic account durability, fresh permissions an
 
   let second = await startHarness(options)
   try {
-    await assertAliasesAndServers(second, before, ["metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(second, before, initialServers, [])
     const addSession = await second.session([...OPEN, { action: "metaview.accounts_add", resource: "*", effect: "ask" }])
     const adder = answerPermissions(second.host, addSession, {
       action: "metaview.accounts_add",
@@ -1410,7 +1435,9 @@ test("the packed host validates dynamic account durability, fresh permissions an
       alias: "default",
       decision: "once",
       aliasCheck: askAdd,
-      beforeReply: () => expectNoProviderWork(second),
+      beforeReply: async () => {
+        await assertAliasesAndServers(second, before, initialServers, [])
+      },
     })
     let added: RpcResult
     try {
@@ -1434,8 +1461,8 @@ test("the packed host validates dynamic account durability, fresh permissions an
     assert.deepEqual(afterAddByAlias["work"], beforeByAlias["work"], "work sibling identity changed")
     assert.deepEqual(afterAddByAlias["personal"], beforeByAlias["personal"], "personal sibling identity changed")
     assert.equal(afterAddByAlias["fixturetemp"]?.["server"], "metaview-fixturetemp")
-    assert.deepEqual(await listedServers(second), ["metaview-fixturetemp", "metaview-personal", "metaview-work"])
-    expectNoProviderWork(second)
+    storedAfterAdd = [{ alias: "fixturetemp", label: "Fixture temp account", addedAt }]
+    await assertAliasesAndServers(second, afterAdd, addedServers, storedAfterAdd)
     assert.ok(sameJson(second.provider.state, stateBefore), "accounts_add pretended to change provider state")
   } finally {
     await second.cleanup()
@@ -1443,7 +1470,7 @@ test("the packed host validates dynamic account durability, fresh permissions an
 
   let third = await startHarness(options)
   try {
-    await assertAliasesAndServers(third, afterAdd, ["metaview-fixturetemp", "metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(third, afterAdd, addedServers, storedAfterAdd)
     const declinedRemoveSession = await third.session([...OPEN, { action: "metaview.accounts_remove", resource: "*", effect: "ask" }])
     const removeRejecter = answerPermissions(third.host, declinedRemoveSession, {
       action: "metaview.accounts_remove",
@@ -1451,7 +1478,9 @@ test("the packed host validates dynamic account durability, fresh permissions an
       alias: "default",
       decision: "reject",
       aliasCheck: askRemove,
-      beforeReply: () => expectNoProviderWork(third),
+      beforeReply: async () => {
+        await assertAliasesAndServers(third, afterAdd, addedServers, storedAfterAdd)
+      },
     })
     let declinedRemove: RpcResult
     try {
@@ -1464,7 +1493,7 @@ test("the packed host validates dynamic account durability, fresh permissions an
     assert.equal(declinedRemove.code, "PERMISSION_DENIED")
     assert.ok((declinedRemove.message ?? "").includes("PERMISSION_DENIED: metaview.accounts_remove was refused:"))
     assert.ok((declinedRemove.message ?? "").includes(DECLINED_NEXT))
-    await assertAliasesAndServers(third, afterAdd, ["metaview-fixturetemp", "metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(third, afterAdd, addedServers, storedAfterAdd)
     assert.ok(sameJson(third.provider.state, stateBefore), "declined accounts_remove changed provider state")
   } finally {
     await third.cleanup()
@@ -1472,7 +1501,7 @@ test("the packed host validates dynamic account durability, fresh permissions an
 
   let fourth = await startHarness(options)
   try {
-    await assertAliasesAndServers(fourth, afterAdd, ["metaview-fixturetemp", "metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(fourth, afterAdd, addedServers, storedAfterAdd)
     const removeSession = await fourth.session([...OPEN, { action: "metaview.accounts_remove", resource: "*", effect: "ask" }])
     const remover = answerPermissions(fourth.host, removeSession, {
       action: "metaview.accounts_remove",
@@ -1480,7 +1509,9 @@ test("the packed host validates dynamic account durability, fresh permissions an
       alias: "default",
       decision: "once",
       aliasCheck: askRemove,
-      beforeReply: () => expectNoProviderWork(fourth),
+      beforeReply: async () => {
+        await assertAliasesAndServers(fourth, afterAdd, addedServers, storedAfterAdd)
+      },
     })
     let removed: RpcResult
     try {
@@ -1496,20 +1527,20 @@ test("the packed host validates dynamic account durability, fresh permissions an
       removed: true,
       problems: [],
     })
-    await assertAliasesAndServers(fourth, before, ["metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(fourth, before, initialServers, [])
     assert.ok(sameJson(fourth.provider.state, stateBefore), "accounts_remove pretended to change provider state")
 
     const refused = await fourth.rpc("accounts_remove", { alias: "work" }, await fourth.session(OPEN))
     assert.equal(refused.ok, false, "removing a static account must refuse")
     assert.equal(refused.code, "INPUT_INVALID")
-    await assertAliasesAndServers(fourth, before, ["metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(fourth, before, initialServers, [])
   } finally {
     await fourth.cleanup()
   }
 
   const fifth = await startHarness(options)
   try {
-    await assertAliasesAndServers(fifth, before, ["metaview-personal", "metaview-work"])
+    await assertAliasesAndServers(fifth, before, initialServers, [])
     assert.ok(sameJson(fifth.provider.state, stateBefore), "reopening after remove changed provider state")
   } finally {
     await fifth.cleanup()

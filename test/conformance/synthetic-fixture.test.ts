@@ -98,6 +98,29 @@ async function rejectsAdapter(
   assert.ok(sameJson(before, state), `${call.tool} rejection changed state`)
 }
 
+async function rejectsAdapterState(
+  state: Record<string, unknown>,
+  tool: string,
+  args: Readonly<Record<string, unknown>>,
+  account: "work" | "personal" = "personal",
+): Promise<void> {
+  const before = structuredClone(state)
+  const effects: SyntheticEffectInput[] = []
+  const context: SyntheticProviderContext = {
+    state,
+    account,
+    credentials: { work: "synthetic-metaview-work", personal: "synthetic-metaview-personal" },
+    recordEffect(input) {
+      effects.push(input)
+    },
+  }
+  await assert.rejects(() =>
+    callMetaviewMcp({ server: account === "work" ? "metaview-work" : "metaview-personal", account, tool, arguments: structuredClone(args) }, context),
+  )
+  assert.deepEqual(effects, [], `${tool} rejection recorded an effect`)
+  assert.ok(sameJson(before, state), `${tool} rejection changed state`)
+}
+
 const actionCommitMethods = manifest.actions.map((action) => action.commit)
 const mutatingTools = Object.entries(manifest.methods)
   .filter(([method, item]) => method.startsWith("mcp:") && item.class !== "read")
@@ -302,10 +325,23 @@ test("rejects unknown, malformed, wrong-account and wrong-server calls without e
     ["resolve_job_post_suggestion", { job_post_id: "jp-missing" }],
     ["resolve_job_post_suggestion", { base_version_id: "pv-stale" }],
     ["resolve_job_post_suggestion", { base_version_operations_count: 99 }],
+    ["resolve_job_post_suggestion", { job_post_id: "jp-raw-checks" }],
+    ["resolve_job_post_suggestion", { comment_id: "cm-action" }],
+    ["resolve_job_post_suggestion", { job_post_id: "jp-action", comment_id: "cm-old", base_version_id: "pv-action-3", base_version_operations_count: 4 }],
     ["run_job_post_checks", { job_post_id: "jp-personal" }],
     ["run_job_post_checks", { job_post_id: "jp-missing" }],
     ["send_job_post_message", { job_post_id: "jp-personal" }],
     ["send_job_post_message", { job_post_id: "jp-missing" }],
+    ["give_sourcing_feedback", { search_id: "search-missing" }],
+    ["give_sourcing_feedback", { feedbacks: [{ candidate_id: "cand-ats-1", accepted: "YES", text: "Wrong search candidate." }] }],
+    ["post_sourcing_candidates_to_ats", { search_id: "search-missing" }],
+    ["post_sourcing_candidates_to_ats", { candidate_ids: ["cand-ats-1", "cand-missing"] }],
+    ["post_sourcing_candidates_to_ats", { candidate_ids: ["cand-ats-1", "cand-fb-1"] }],
+    ["request_referrals", { search_id: "search-missing" }],
+    ["request_referrals", { candidate_ids: ["cand-ref-1", "cand-missing"] }],
+    ["request_referrals", { candidate_ids: ["cand-ref-1", "cand-ats-1"] }],
+    ["give_application_review_candidate_feedback", { candidate_ids: ["cand-raw-1", "cand-action-1"] }],
+    ["give_application_review_candidate_feedback", { candidate_ids: ["cand-missing"] }],
     ["manage_notes_sources", { conversation_id: "999999" }],
     ["manage_notes_sources", { conversation_id: "9004", action: "remove", source_ids: ["source-missing"] }],
   ] as const) {
@@ -355,8 +391,12 @@ test("rejects unknown, malformed, wrong-account and wrong-server calls without e
     },
   })
   for (const [tool, patch] of [
+    ["resolve_job_post_suggestion", {}],
     ["run_job_post_checks", { job_post_id: "jp-raw-checks" }],
     ["send_job_post_message", { job_post_id: "jp-raw-message" }],
+    ["give_sourcing_feedback", {}],
+    ["post_sourcing_candidates_to_ats", {}],
+    ["request_referrals", {}],
   ] as const) {
     const base = METAVIEW_RAW_MUTATION_ARGUMENTS[tool]
     assert.ok(base !== undefined)
@@ -367,6 +407,178 @@ test("rejects unknown, malformed, wrong-account and wrong-server calls without e
       arguments: { ...base, ...patch },
     }, "personal")
   }
+})
+
+test("validates all personal job post routes and refusals independently with zero side effects", async () => {
+  const initial = createMetaviewFixtureState()
+  const workInitial = structuredClone((initial["accounts"] as Record<string, unknown>)["work"])
+  const raw = METAVIEW_RAW_MUTATION_ARGUMENTS
+  const checkArgs = {
+    title: "Personal raw job post check",
+    prompt: "Check the personal synthetic job post for examples.",
+    check_type: 1,
+    rationale: "Create one personal raw job post check.",
+  }
+  const resolveArgs = {
+    job_post_id: "jp-personal",
+    comment_id: "cm-personal",
+    action: "accept",
+    base_version_id: "pv-personal-1",
+    base_version_operations_count: 1,
+    request_id: "fixture-personal-jp-1",
+    rationale: "Resolve one personal synthetic job post suggestion.",
+  }
+  const checksArgs = {
+    job_post_id: "jp-personal",
+    check_ids: ["check-personal-1", "check-personal-2"],
+    rationale: "Run personal synthetic job post checks.",
+  }
+  const messageArgs = {
+    message: "Refine the personal synthetic job post.",
+    job_post_id: "jp-personal",
+    request_id: "fixture-personal-jobpost-msg",
+    rationale: "Send one personal synthetic job post message.",
+  }
+  const templateArgs = {
+    name: "Personal raw job post template",
+    sections: [
+      {
+        title: "Personal raw job section",
+        content: "Personal raw job section content.",
+        static: true,
+        prompt: null,
+      },
+    ],
+    title: "Personal raw job title instructions",
+    rationale: "Upsert one personal raw job post template.",
+  }
+  const cases = [
+    {
+      tool: "create_job_post_check",
+      args: checkArgs,
+      response: { check_id: "check-1", title: checkArgs.title },
+      target: checkArgs.title,
+      collection: "jobPostChecks",
+      identity: { title: checkArgs.title },
+      after: { id: "check-1", title: checkArgs.title, prompt: checkArgs.prompt, check_type: 1, request: checkArgs },
+    },
+    {
+      tool: "resolve_job_post_suggestion",
+      args: resolveArgs,
+      response: { resolved: true, comment_id: "cm-personal", action: "accept" },
+      target: "cm-personal",
+      collection: "jobPostSuggestions",
+      identity: { comment_id: "cm-personal" },
+      after: {
+        comment_id: "cm-personal",
+        job_post_id: "jp-personal",
+        action: "accept",
+        base_version_id: "pv-personal-1",
+        base_version_operations_count: 1,
+        request_id: "fixture-personal-jp-1",
+        resolved: true,
+        request: resolveArgs,
+      },
+    },
+    {
+      tool: "run_job_post_checks",
+      args: checksArgs,
+      response: { job_post_id: "jp-personal", status: "queued", check_count: 2 },
+      target: "jp-personal",
+      collection: "jobPostCheckRuns",
+      identity: { id: "jp-personal" },
+      after: {
+        id: "jp-personal",
+        job_post_id: "jp-personal",
+        check_ids: ["check-personal-1", "check-personal-2"],
+        status: "queued",
+        request: checksArgs,
+      },
+    },
+    {
+      tool: "send_job_post_message",
+      args: messageArgs,
+      response: {
+        job_post_id: "jp-personal",
+        status: "message_sent",
+        request_id: "fixture-personal-jobpost-msg",
+      },
+      target: "jp-personal",
+      collection: "jobPostMessages",
+      identity: { id: "jp-personal" },
+      after: {
+        id: "jp-personal",
+        job_post_id: "jp-personal",
+        message: messageArgs.message,
+        request_id: messageArgs.request_id,
+        status: "message_sent",
+        request: messageArgs,
+      },
+    },
+    {
+      tool: "upsert_job_post_template",
+      args: templateArgs,
+      response: { template_id: "job-post-template-1", name: templateArgs.name },
+      target: templateArgs.name,
+      collection: "jobPostTemplates",
+      identity: { name: templateArgs.name },
+      after: {
+        id: "job-post-template-1",
+        name: templateArgs.name,
+        sections: templateArgs.sections,
+        title: templateArgs.title,
+        request: templateArgs,
+      },
+    },
+  ] as const
+
+  const states: Record<string, Record<string, unknown>> = {}
+  for (const entry of cases) {
+    const state = createMetaviewFixtureState()
+    const before = structuredClone(state)
+    const result = await callAdapter(entry.tool, entry.args, "personal", state)
+    assert.deepEqual(result.response, entry.response, `${entry.tool} personal reply`)
+    assert.equal(result.effects.length, 1, `${entry.tool} personal effect count`)
+    const expected = {
+      operation: `metaview.${entry.tool}`,
+      account: "personal",
+      target: entry.target,
+      state: {
+        path: ["accounts", "personal", entry.collection],
+        identity: entry.identity,
+        after: entry.after,
+      },
+    }
+    assert.deepEqual(effectProblems(result.effects, before, result.state, expected), [], `${entry.tool} complete independent personal state`)
+    assert.ok(
+      sameJson((result.state["accounts"] as Record<string, unknown>)["work"], workInitial),
+      `${entry.tool} personal write leaked into work`,
+    )
+    states[entry.tool] = state
+  }
+
+  const checkState = states["create_job_post_check"]
+  assert.ok(checkState !== undefined)
+  await rejectsAdapterState(checkState, "create_job_post_check", checkArgs)
+  const templateState = states["upsert_job_post_template"]
+  assert.ok(templateState !== undefined)
+  await rejectsAdapterState(templateState, "upsert_job_post_template", templateArgs)
+  const freshPersonal = createMetaviewFixtureState()
+  await rejectsAdapterState(freshPersonal, "resolve_job_post_suggestion", {
+    ...resolveArgs,
+    comment_id: "cm-raw-suggestion",
+  })
+  await rejectsAdapterState(freshPersonal, "resolve_job_post_suggestion", {
+    ...resolveArgs,
+    base_version_id: "pv-personal-old",
+  })
+  const rawChecks = raw["run_job_post_checks"]
+  const rawMessage = raw["send_job_post_message"]
+  const rawResolve = raw["resolve_job_post_suggestion"]
+  assert.ok(rawChecks !== undefined && rawMessage !== undefined && rawResolve !== undefined)
+  await rejectsAdapterState(freshPersonal, "run_job_post_checks", rawChecks)
+  await rejectsAdapterState(freshPersonal, "send_job_post_message", rawMessage)
+  await rejectsAdapterState(freshPersonal, "resolve_job_post_suggestion", rawResolve)
 })
 
 test("separates notes-source listing reads, rejects no-op removals and honours exact conversation time filters", async () => {

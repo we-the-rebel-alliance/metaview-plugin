@@ -246,7 +246,7 @@ function screenRecord(id: string, label: string): Record<string, unknown> {
   }
 }
 
-function reviewRecord(id: string, label: string, icp: Record<string, unknown>): Record<string, unknown> {
+function reviewRecord(id: string, label: string, icp: Record<string, unknown>, candidates: readonly string[] = []): Record<string, unknown> {
   return {
     id,
     job_title: `Synthetic ${label} Review`,
@@ -261,6 +261,7 @@ function reviewRecord(id: string, label: string, icp: Record<string, unknown>): 
     created_at: "2026-11-01T09:00:00.000Z",
     updated_at: "2026-11-20T09:00:00.000Z",
     icp: clone(icp),
+    candidates: [...candidates],
     decisions: [],
   }
 }
@@ -289,16 +290,39 @@ function workInitialState(): Record<string, unknown> {
       screenRecord("scr-raw-outreach", "raw outreach"),
     ],
     applicationReviews: [
-      reviewRecord("rev-action-decision", "action decision", { version: 2, text: "Initial action decision synthetic ICP." }),
-      reviewRecord("rev-raw-decision", "raw decision", { version: 2, text: "Initial raw decision synthetic ICP." }),
+      reviewRecord("rev-action-decision", "action decision", { version: 2, text: "Initial action decision synthetic ICP." }, [
+        "cand-action-1",
+        "cand-action-2",
+        "cand-action-extra",
+      ]),
+      reviewRecord("rev-raw-decision", "raw decision", { version: 2, text: "Initial raw decision synthetic ICP." }, [
+        "cand-raw-1",
+        "cand-raw-2",
+        "cand-raw-extra",
+      ]),
       reviewRecord("rev-raw-icp", "raw ICP update", { version: 2, text: "Initial raw ICP text." }),
       reviewRecord("rev-raw-restore", "raw ICP restore", { version: 2, text: "Initial restore synthetic ICP." }),
     ],
     jobPosts: [
-      { id: "jp-action", editable: true, current_version_id: "pv-action-3", current_version_operations_count: 4 },
-      { id: "jp-raw", editable: true, current_version_id: "pv-raw-7", current_version_operations_count: 7 },
-      { id: "jp-raw-checks", editable: true, current_version_id: "pv-checks-1", current_version_operations_count: 1 },
-      { id: "jp-raw-message", editable: true, current_version_id: "pv-message-1", current_version_operations_count: 1 },
+      {
+        id: "jp-action",
+        editable: true,
+        current_version_id: "pv-action-3",
+        current_version_operations_count: 4,
+        suggestions: [
+          { comment_id: "cm-action", base_version_id: "pv-action-3", base_version_operations_count: 4 },
+          { comment_id: "cm-old", base_version_id: "pv-action-2", base_version_operations_count: 3 },
+        ],
+      },
+      {
+        id: "jp-raw",
+        editable: true,
+        current_version_id: "pv-raw-7",
+        current_version_operations_count: 7,
+        suggestions: [{ comment_id: "cm-raw-suggestion", base_version_id: "pv-raw-7", base_version_operations_count: 7 }],
+      },
+      { id: "jp-raw-checks", editable: true, current_version_id: "pv-checks-1", current_version_operations_count: 1, suggestions: [] },
+      { id: "jp-raw-message", editable: true, current_version_id: "pv-message-1", current_version_operations_count: 1, suggestions: [] },
     ],
     reports: [reportRecord("rpt-research", "Technical debriefs", false), reportRecord("rpt-pipeline", "Pipeline review", true)],
     aiFields: [
@@ -332,6 +356,28 @@ function workInitialState(): Record<string, unknown> {
         messages: [],
         type: "agent",
         connection_ids: [],
+        candidates: [],
+      },
+      {
+        id: "search-raw-feedback",
+        messages: [],
+        type: "agent",
+        connection_ids: [],
+        candidates: ["cand-fb-1", "cand-fb-2"],
+      },
+      {
+        id: "search-raw-ats",
+        messages: [],
+        type: "agent",
+        connection_ids: [],
+        candidates: ["cand-ats-1", "cand-ats-2", "cand-ats-3"],
+      },
+      {
+        id: "search-raw-referral",
+        messages: [],
+        type: "agent",
+        connection_ids: [],
+        candidates: ["cand-ref-1", "cand-ref-2", "cand-ref-3"],
       },
     ],
     submittedFeedback: [],
@@ -346,8 +392,18 @@ function personalInitialState(): Record<string, unknown> {
     identity: clone(IDENTITIES.personal),
     conversations: PERSONAL_CONVERSATIONS.map((seed) => conversation(seed.id, seed)),
     screens: [screenRecord("scr-personal", "personal")],
-    applicationReviews: [reviewRecord("rev-personal", "personal", { version: 1, text: "Initial personal synthetic ICP." })],
-    jobPosts: [{ id: "jp-personal", editable: true, current_version_id: "pv-personal-1", current_version_operations_count: 1 }],
+    applicationReviews: [
+      reviewRecord("rev-personal", "personal", { version: 1, text: "Initial personal synthetic ICP." }, ["cand-personal-1"]),
+    ],
+    jobPosts: [
+      {
+        id: "jp-personal",
+        editable: true,
+        current_version_id: "pv-personal-1",
+        current_version_operations_count: 1,
+        suggestions: [{ comment_id: "cm-personal", base_version_id: "pv-personal-1", base_version_operations_count: 1 }],
+      },
+    ],
     reports: [reportRecord("rpt-personal", "My interviews", false)],
     aiFields: [],
     jobPostChecks: [],
@@ -868,8 +924,8 @@ function initialScreen(id: string, label: string): Record<string, unknown> {
   return screenRecord(id, label)
 }
 
-function initialReview(id: string, label: string, icpText: string, version = 2): Record<string, unknown> {
-  return reviewRecord(id, label, { version, text: icpText })
+function initialReview(id: string, label: string, icpText: string, version = 2, candidates: readonly string[] = []): Record<string, unknown> {
+  return reviewRecord(id, label, { version, text: icpText }, candidates)
 }
 
 function expectedEffect(
@@ -1040,18 +1096,20 @@ const expectedEffects: Record<string, SyntheticExpectedEffect> = {
       messages: ["Fixture synthetic platform engineer in Amsterdam with Go and Kubernetes."],
       type: "agent",
       connection_ids: [],
+      candidates: [],
       status: "queued",
       request: clone(ACTION_TOOL_ARGUMENTS["commit_sourcing_search"]),
     },
   }),
   "mcp:send_sourcing_message": expectedEffect("send_sourcing_message", "search-raw-existing", collectionPath("sourcingSearches"), {
     identity: { id: "search-raw-existing" },
-    before: { id: "search-raw-existing", messages: [], type: "agent", connection_ids: [] },
+    before: { id: "search-raw-existing", messages: [], type: "agent", connection_ids: [], candidates: [] },
     after: {
       id: "search-raw-existing",
       messages: ["Refine the raw synthetic sourcing search with fixture constraints."],
       type: "agent",
       connection_ids: [],
+      candidates: [],
       request: clone(RAW_MUTATION_ARGUMENTS["send_sourcing_message"]),
     },
   }),
@@ -1107,9 +1165,17 @@ const expectedEffects: Record<string, SyntheticExpectedEffect> = {
     collectionPath("applicationReviews"),
     {
       identity: { id: "rev-action-decision" },
-      before: initialReview("rev-action-decision", "action decision", "Initial action decision synthetic ICP."),
+      before: initialReview("rev-action-decision", "action decision", "Initial action decision synthetic ICP.", 2, [
+        "cand-action-1",
+        "cand-action-2",
+        "cand-action-extra",
+      ]),
       after: {
-        ...initialReview("rev-action-decision", "action decision", "Initial action decision synthetic ICP."),
+        ...initialReview("rev-action-decision", "action decision", "Initial action decision synthetic ICP.", 2, [
+          "cand-action-1",
+          "cand-action-2",
+          "cand-action-extra",
+        ]),
         decisions: [clone(ACTION_TOOL_ARGUMENTS["commit_application_review_decision"])],
       },
     },
@@ -1120,9 +1186,17 @@ const expectedEffects: Record<string, SyntheticExpectedEffect> = {
     collectionPath("applicationReviews"),
     {
       identity: { id: "rev-raw-decision" },
-      before: initialReview("rev-raw-decision", "raw decision", "Initial raw decision synthetic ICP."),
+      before: initialReview("rev-raw-decision", "raw decision", "Initial raw decision synthetic ICP.", 2, [
+        "cand-raw-1",
+        "cand-raw-2",
+        "cand-raw-extra",
+      ]),
       after: {
-        ...initialReview("rev-raw-decision", "raw decision", "Initial raw decision synthetic ICP."),
+        ...initialReview("rev-raw-decision", "raw decision", "Initial raw decision synthetic ICP.", 2, [
+          "cand-raw-1",
+          "cand-raw-2",
+          "cand-raw-extra",
+        ]),
         decisions: [clone(RAW_MUTATION_ARGUMENTS["give_application_review_candidate_feedback"])],
       },
     },
@@ -1495,6 +1569,33 @@ const jobPostOf = (accountState: Record<string, unknown>, id: string): Record<st
   return jobPost
 }
 
+const sourcingSearchOf = (accountState: Record<string, unknown>, id: string, referral = false): Record<string, unknown> => {
+  const searches = listOf(accountState, "sourcingSearches")
+  const referralSearches = referral ? listOf(accountState, "referralSearches") : []
+  const search = [...searches, ...referralSearches].find((entry) => entry["id"] === id)
+  if (search === undefined) throw new Error(`UNAVAILABLE: no synthetic sourcing search ${id} for this account`)
+  return search
+}
+
+const candidateMembership = (search: Record<string, unknown>): Set<string> =>
+  new Set(Array.isArray(search["candidates"]) ? search["candidates"].map(String) : [])
+
+const requireSearchCandidates = (accountState: Record<string, unknown>, searchId: string, candidateIds: readonly string[], referral = false): void => {
+  const search = sourcingSearchOf(accountState, searchId, referral)
+  const members = candidateMembership(search)
+  for (const candidateId of candidateIds) {
+    if (!members.has(candidateId)) {
+      throw new Error(`UNAVAILABLE: candidate ${candidateId} is not in synthetic sourcing search ${searchId} for this account`)
+    }
+  }
+}
+
+const nextSourcingSearchId = (searches: readonly Record<string, unknown>[]): string => {
+  let index = 2
+  while (searches.some((entry) => entry["id"] === `search-${index}`)) index += 1
+  return `search-${index}`
+}
+
 const conversationOf = (accountState: Record<string, unknown>, id: string): Record<string, unknown> => {
   const row = listOf(accountState, "conversations").find((entry) => String(entry["id"]) === id)
   if (row === undefined) throw new Error(`UNAVAILABLE: no synthetic conversation ${id} for this account`)
@@ -1780,7 +1881,7 @@ function applyMutation(
         existing["request"] = copyInput()
         return { target: searchId, response: { search_id: searchId, status: "queued" } }
       }
-      const nextId = `search-${searches.length + 1}`
+      const nextId = nextSourcingSearchId(searches)
       const type = typeof input["type"] === "string" ? input["type"] : "agent"
       const connections = Array.isArray(input["mcp_connection_ids"]) ? clone(input["mcp_connection_ids"]) : []
       searches.push({
@@ -1788,6 +1889,7 @@ function applyMutation(
         messages: [message],
         type,
         connection_ids: connections,
+        candidates: [],
         status: "queued",
         request: copyInput(),
       })
@@ -1807,6 +1909,14 @@ function applyMutation(
       }
       const suggestions = listOf(accountState, "jobPostSuggestions")
       if (suggestions.some((entry) => entry["comment_id"] === commentId)) throw new Error(`UNAVAILABLE: suggestion ${commentId} is already resolved`)
+      const postSuggestions = Array.isArray(jobPost["suggestions"]) ? (jobPost["suggestions"] as Record<string, unknown>[]) : []
+      const suggestion = postSuggestions.find((entry) => entry["comment_id"] === commentId)
+      if (suggestion === undefined) {
+        throw new Error(`UNAVAILABLE: no synthetic suggestion ${commentId} on job post ${jobPostId} for this account`)
+      }
+      if (suggestion["base_version_id"] !== baseVersionId || suggestion["base_version_operations_count"] !== baseCount) {
+        throw new Error(`UNAVAILABLE: stale synthetic suggestion version for ${commentId} on job post ${jobPostId}`)
+      }
       suggestions.push({
         comment_id: commentId,
         job_post_id: jobPostId,
@@ -1897,6 +2007,12 @@ function applyMutation(
       if (decision !== "REJECT" && decision !== "PROGRESS") throw new Error("UNAVAILABLE: invalid decision value")
       const candidateIds = Array.isArray(input["candidate_ids"]) ? input["candidate_ids"] : []
       if (candidateIds.length === 0 || new Set(candidateIds).size !== candidateIds.length) throw new Error("UNAVAILABLE: candidate_ids must be non-empty and unique")
+      const reviewCandidates = new Set(Array.isArray(review["candidates"]) ? review["candidates"].map(String) : [])
+      for (const candidateId of candidateIds) {
+        if (!reviewCandidates.has(String(candidateId))) {
+          throw new Error(`UNAVAILABLE: candidate ${String(candidateId)} is not in synthetic application review ${reviewId}`)
+        }
+      }
       if (decision !== "REJECT" && (input["rejection_reason_id"] !== undefined || input["rejection_email_template_id"] !== undefined)) {
         throw new Error("UNAVAILABLE: rejection fields apply only to REJECT")
       }
@@ -1982,11 +2098,17 @@ function applyMutation(
     case "give_sourcing_feedback": {
       const searchId = stringOf(input["search_id"])
       if (searchId === undefined) throw new Error("UNAVAILABLE: invalid sourcing feedback fixture request: search_id is required")
+      const search = sourcingSearchOf(accountState, searchId)
+      const members = candidateMembership(search)
       const feedbacks = Array.isArray(input["feedbacks"]) ? input["feedbacks"] : []
       if (feedbacks.length === 0) throw new Error("UNAVAILABLE: feedbacks must be non-empty")
       for (const raw of feedbacks) {
         if (!plain(raw)) throw new Error("UNAVAILABLE: each feedback must be an object")
-        if (stringOf(raw["candidate_id"]) === undefined) throw new Error("UNAVAILABLE: each feedback needs candidate_id")
+        const candidateId = stringOf(raw["candidate_id"])
+        if (candidateId === undefined) throw new Error("UNAVAILABLE: each feedback needs candidate_id")
+        if (!members.has(candidateId)) {
+          throw new Error(`UNAVAILABLE: candidate ${candidateId} is not in synthetic sourcing search ${searchId} for this account`)
+        }
         if (!["YES", "MAYBE", "NO"].includes(String(raw["accepted"]))) throw new Error("UNAVAILABLE: feedback accepted must be YES, MAYBE or NO")
       }
       const records = listOf(accountState, "sourcingFeedback")
@@ -2142,6 +2264,13 @@ function applyMutation(
       if (searchId === undefined || candidateIds.length === 0 || candidateIds.length > 50) {
         throw new Error("UNAVAILABLE: post sourcing candidates needs search_id and 1 to 50 candidate_ids")
       }
+      const search = sourcingSearchOf(accountState, searchId)
+      const members = candidateMembership(search)
+      for (const candidateId of candidateIds) {
+        if (!members.has(candidateId)) {
+          throw new Error(`UNAVAILABLE: candidate ${candidateId} is not in synthetic sourcing search ${searchId} for this account`)
+        }
+      }
       const posts = listOf(accountState, "atsPosts")
       if (posts.some((entry) => entry["id"] === searchId)) throw new Error(`UNAVAILABLE: ATS post for ${searchId} already exists`)
       const postingType = input["posting_type"]
@@ -2167,6 +2296,7 @@ function applyMutation(
       const searchId = stringOf(input["search_id"])
       const candidateIds = Array.isArray(input["candidate_ids"]) ? input["candidate_ids"].map(String) : []
       if (searchId === undefined || candidateIds.length === 0) throw new Error("UNAVAILABLE: request_referrals needs search_id and candidate_ids")
+      requireSearchCandidates(accountState, searchId, candidateIds, true)
       const requests = listOf(accountState, "referralRequests")
       if (requests.some((entry) => entry["id"] === searchId)) throw new Error(`UNAVAILABLE: referral request ${searchId} already exists`)
       requests.push({ id: searchId, search_id: searchId, candidate_ids: candidateIds, status: "requested", request: copyInput() })
