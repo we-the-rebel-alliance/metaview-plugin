@@ -13,6 +13,7 @@ import {
   isTrustedSyntheticFixture,
   syntheticProviderFixture as pinnedSyntheticProviderFixture,
   type SyntheticEffectInput,
+  type SyntheticMcpCall,
   type SyntheticProviderContext,
   type SyntheticProviderFixtureSpec,
 } from "@we-the-rebel-alliance/plugin-contract/conformance"
@@ -26,6 +27,7 @@ import {
   METAVIEW_ACTION_INPUTS,
   METAVIEW_ACTION_TOOL_ARGUMENTS,
   METAVIEW_EXPECTED_EFFECTS,
+  METAVIEW_EXPECTED_RESPONSES,
   METAVIEW_INPUTS,
   METAVIEW_MCP_TOOLS,
   METAVIEW_RAW_MUTATION_ARGUMENTS,
@@ -62,6 +64,14 @@ async function callAdapter(
   return { state, effects, response }
 }
 
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    Object.freeze(value)
+    for (const item of Object.values(value as Record<string, unknown>)) deepFreeze(item)
+  }
+  return value
+}
+
 async function rejectsAdapter(
   call: { readonly server: string; readonly account?: string; readonly tool: string; readonly arguments: Record<string, unknown> },
   contextAccount: "work" | "personal" = "work",
@@ -88,115 +98,7 @@ const mutatingTools = Object.entries(manifest.methods)
   .map(([method]) => method.slice("mcp:".length))
   .sort()
 
-const expectedResponses: Readonly<Record<string, unknown>> = {
-  commit_notes: { status: "generation_queued" },
-  "mcp:generate_notes": { status: "generation_queued" },
-  commit_snippet: {
-    conversation_id: 9002,
-    snippet: { snippet_id: "snippet-9002", start_ms: 40000, end_ms: 65000, title: "Fixture action snippet" },
-    snippets_tab_url: "https://app.metaview.ai/conversations/9002/snippets",
-    share_link: null,
-  },
-  "mcp:create_snippet": {
-    conversation_id: 9004,
-    snippet: { snippet_id: "snippet-9004", start_ms: 12000, end_ms: 18000, title: "Fixture raw snippet" },
-    snippets_tab_url: "https://app.metaview.ai/conversations/9004/snippets",
-    share_link: { url: "https://app.metaview.ai/snippets/snippet-9004", scope: "anyone_with_link" },
-  },
-  commit_report_message: {
-    chat_id: "chat-1",
-    status: "message_sent",
-    url: "https://app.metaview.ai/reports/chat-1",
-  },
-  "mcp:send_reports_message": {
-    chat_id: "chat-raw-reports",
-    status: "message_sent",
-    url: "https://app.metaview.ai/reports/chat-raw-reports",
-  },
-  commit_ai_field: { field_id: "AI:field-2", chat_id: "chat-field-2", name: "Fixture action AI field" },
-  "mcp:create_ai_field": { field_id: "AI:existing-raw", chat_id: "chat-existing-raw", name: "Fixture raw AI field update" },
-  commit_sourcing_search: { search_id: "search-2", status: "queued" },
-  "mcp:send_sourcing_message": { search_id: "search-raw-existing", status: "queued" },
-  commit_job_post_suggestion: { resolved: true, comment_id: "cm-action", action: "accept" },
-  "mcp:resolve_job_post_suggestion": { resolved: true, comment_id: "cm-raw-suggestion", action: "reject" },
-  commit_screen_plan: { screen_id: "scr-action-plan", status: "updated", version: 3 },
-  "mcp:update_screen_plan": { screen_id: "scr-raw-plan", status: "updated", version: 3 },
-  commit_screen_outreach: { screen_id: "scr-action-outreach", status: "updated", version: 3 },
-  "mcp:update_screen_outreach": { screen_id: "scr-raw-outreach", status: "updated", version: 3 },
-  commit_application_review_decision: {
-    application_review_id: "rev-action-decision",
-    decision: "PROGRESS",
-    candidate_count: 2,
-    updated_candidate_ids: ["cand-action-1", "cand-action-2"],
-  },
-  "mcp:give_application_review_candidate_feedback": {
-    application_review_id: "rev-raw-decision",
-    decision: "REJECT",
-    candidate_count: 2,
-    updated_candidate_ids: ["cand-raw-1", "cand-raw-2"],
-  },
-  "mcp:create_job_post_check": { check_id: "check-1", title: "Fixture raw job post check" },
-  "mcp:enrich_candidate_contacts": { enrichment_id: "enrichment-1", status: "queued", candidate_count: 2 },
-  "mcp:give_sourcing_feedback": {
-    search_id: "search-raw-feedback",
-    feedback_count: 1,
-    request_refinement: true,
-    recorded: true,
-  },
-  "mcp:manage_candidate_sequence": {
-    action: "add",
-    sequence_id: "seq-raw-candidates",
-    candidate_ids: ["cand-seq-raw-1"],
-    candidate_sequence_ids: ["enrollment-1"],
-  },
-  "mcp:manage_note_template": { action: "create", template_id: "note-template-1", name: "Fixture raw note template" },
-  "mcp:manage_notes_sources": {
-    conversation_id: "9004",
-    action: "add",
-    sources: [
-      { source_id: "source-conversation-9003", kind: "conversation", conversation_id: "9003" },
-      { source_id: "source-document-1", kind: "document", name: "Fixture raw document", content: "Fixture raw notes source content." },
-    ],
-    status: "updated",
-  },
-  "mcp:manage_sequence": { sequence_id: "sequence-1", action: "create", name: "Fixture raw sequence" },
-  "mcp:manage_sourcing_knowledge": {
-    knowledge_id: "knowledge-1",
-    action: "create",
-    name: "Fixture raw sourcing knowledge",
-  },
-  "mcp:post_sourcing_candidates_to_ats": {
-    search_id: "search-raw-ats",
-    posted_candidate_ids: ["cand-ats-1", "cand-ats-2"],
-    job_id: "job-raw-ats",
-    status: "posted",
-  },
-  "mcp:request_referrals": {
-    search_id: "search-raw-referral",
-    requested_candidate_ids: ["cand-ref-1", "cand-ref-2"],
-    status: "requested",
-  },
-  "mcp:restore_application_review_icp": {
-    application_review_id: "rev-raw-restore",
-    icp: { version: 1, text: "Restored synthetic ICP version 1." },
-    status: "restored",
-  },
-  "mcp:run_job_post_checks": { job_post_id: "jp-raw-checks", status: "queued", check_count: 2 },
-  "mcp:send_job_post_message": {
-    job_post_id: "jp-raw-message",
-    status: "message_sent",
-    request_id: "fixture-raw-jobpost-msg",
-  },
-  "mcp:start_referral_search": { search_id: "referral-1", status: "queued" },
-  "mcp:submit_feedback": { feedback_id: "feedback-1", submitted: true },
-  "mcp:update_application_review_icp": {
-    application_review_id: "rev-raw-icp",
-    icp: { version: 3, text: "Fixture raw complete ICP text." },
-    status: "updated",
-  },
-  "mcp:update_application_review_rules": { updated: true, rules: "Fixture raw complete application review rules." },
-  "mcp:upsert_job_post_template": { template_id: "job-post-template-1", name: "Fixture raw job post template" },
-}
+const expectedResponses = METAVIEW_EXPECTED_RESPONSES
 
 test("the programmatic Metaview syntheticProviderFixture is trusted, complete and independently specified", () => {
   assert.equal(isTrustedSyntheticFixture(metaviewSyntheticFixture), true)
@@ -206,6 +108,51 @@ test("the programmatic Metaview syntheticProviderFixture is trusted, complete an
     ["work", "personal"],
   )
   for (const account of metaviewSyntheticFixture.accounts) assert.match(account.credential ?? "", /^synthetic-/)
+  const fixtureState = metaviewSyntheticFixture.state as Record<string, unknown>
+  const accountsState = fixtureState["accounts"] as Record<string, Record<string, unknown>>
+  const workState = accountsState["work"]
+  const personalState = accountsState["personal"]
+  assert.ok(workState !== undefined)
+  assert.ok(personalState !== undefined)
+  assert.deepEqual(workState["identity"], {
+    organization_id: 7,
+    workspace_name: "Synthetic Work Recruiting",
+    user_id: 101,
+    participant_id: "synthetic-participant-work",
+    is_admin: true,
+    is_paying_plan: true,
+    data_access: "Synthetic work fixture identity.",
+  })
+  assert.deepEqual(
+    (workState["conversations"] as Record<string, unknown>[]).map((row) => [
+      row["id"],
+      row["start"],
+      (row["candidate"] as Record<string, unknown>)["value"],
+      (row["candidate"] as Record<string, unknown>)["label"],
+      (row["interviewer"] as Record<string, unknown>)["value"],
+      row["report_id"] ?? null,
+      row["url"],
+    ]),
+    [
+      [9001, "2026-11-18T10:15:00.000Z", "candidate-9001", "Synthetic Candidate 9001", "user-101", "rpt-research", "https://app.metaview.ai/conversations/9001"],
+      [9002, "2026-11-19T08:40:00.000Z", "candidate-9002", "Synthetic Candidate 9002", "user-101", "rpt-research", "https://app.metaview.ai/conversations/9002"],
+      [9003, "2026-11-20T14:05:00.000Z", "candidate-9003", "Synthetic Candidate 9003", "user-102", null, "https://app.metaview.ai/conversations/9003"],
+      [9004, "2026-11-21T09:00:00.000Z", "candidate-9004", "Synthetic Candidate 9004", "user-101", null, "https://app.metaview.ai/conversations/9004"],
+    ],
+  )
+  assert.deepEqual(
+    (personalState["conversations"] as Record<string, unknown>[]).map((row) => [row["id"], row["start"], row["url"]]),
+    [
+      [9101, "2026-11-17T19:05:00.000Z", "https://app.metaview.ai/conversations/9101"],
+      [9102, "2026-11-22T11:30:00.000Z", "https://app.metaview.ai/conversations/9102"],
+    ],
+  )
+  assert.deepEqual((workState["jobPosts"] as Record<string, unknown>[]).map((row) => [row["id"], row["current_version_id"], row["current_version_operations_count"]]), [
+    ["jp-action", "pv-action-3", 4],
+    ["jp-raw", "pv-raw-7", 7],
+    ["jp-raw-checks", "pv-checks-1", 1],
+    ["jp-raw-message", "pv-message-1", 1],
+  ])
 
   const commitMethods = [...actionCommitMethods].sort()
   assert.equal(commitMethods.length, 9)
@@ -346,7 +293,11 @@ test("rejects unknown, malformed, wrong-account and wrong-server calls without e
     ["update_screen_plan", { base_version: 99 }],
     ["update_screen_outreach", { screen_id: "scr-missing" }],
     ["update_screen_outreach", { base_version: 99 }],
+    ["resolve_job_post_suggestion", { job_post_id: "jp-missing" }],
+    ["resolve_job_post_suggestion", { base_version_id: "pv-stale" }],
+    ["resolve_job_post_suggestion", { base_version_operations_count: 99 }],
     ["manage_notes_sources", { conversation_id: "999999" }],
+    ["manage_notes_sources", { conversation_id: "9004", action: "remove", source_ids: ["source-missing"] }],
   ] as const) {
     const base = METAVIEW_RAW_MUTATION_ARGUMENTS[tool]
     assert.ok(base !== undefined)
@@ -357,6 +308,124 @@ test("rejects unknown, malformed, wrong-account and wrong-server calls without e
       arguments: { ...base, ...patch },
     })
   }
+
+  await rejectsAdapter({
+    server: "metaview-work",
+    account: "work",
+    tool: "update_screen_plan",
+    arguments: {
+      screen_id: "scr-raw-plan",
+      base_version: 2,
+      sections: null,
+      role_context: null,
+      company_context: null,
+      rationale: "Send a null-only screen plan update.",
+    },
+  })
+  await rejectsAdapter({
+    server: "metaview-work",
+    account: "work",
+    tool: "update_screen_plan",
+    arguments: {
+      screen_id: "scr-raw-plan",
+      base_version: 2,
+      company_context: "Initial synthetic raw plan company context.",
+      rationale: "Repeat the current company context.",
+    },
+  })
+  await rejectsAdapter({
+    server: "metaview-work",
+    account: "work",
+    tool: "update_screen_outreach",
+    arguments: {
+      screen_id: "scr-raw-outreach",
+      base_version: 2,
+      subject: "Initial synthetic raw outreach subject",
+      rationale: "Repeat the current outreach subject.",
+    },
+  })
+})
+
+test("separates notes-source listing reads, rejects no-op removals and honours exact conversation time filters", async () => {
+  const before = createMetaviewFixtureState()
+  const listArguments = {
+    conversation_id: "9004",
+    action: "list",
+    rationale: "List the raw synthetic notes sources without changing them.",
+  }
+  const listed = await callAdapter("manage_notes_sources", listArguments)
+  assert.deepEqual(listed.response, { conversation_id: "9004", action: "list", sources: [] })
+  assert.deepEqual(listed.effects, [])
+  assert.ok(sameJson(listed.state, before), "a notes source listing changed state")
+
+  const addArguments = METAVIEW_RAW_MUTATION_ARGUMENTS["manage_notes_sources"]
+  assert.ok(addArguments !== undefined)
+  const added = await callAdapter("manage_notes_sources", addArguments)
+  assert.equal(added.effects.length, 1)
+  const addedState = structuredClone(added.state)
+  const afterAdd = await callAdapter("manage_notes_sources", listArguments, "work", added.state)
+  const addedSources = (expectedResponses["mcp:manage_notes_sources"] as { readonly sources: unknown }).sources
+  assert.deepEqual(afterAdd.response, { conversation_id: "9004", action: "list", sources: addedSources })
+  assert.deepEqual(afterAdd.effects, [])
+  assert.ok(sameJson(added.state, addedState), "listing sources after an add changed state")
+  const removeEffects: SyntheticEffectInput[] = []
+  await assert.rejects(() =>
+    callMetaviewMcp(
+      {
+        server: "metaview-work",
+        account: "work",
+        tool: "manage_notes_sources",
+        arguments: {
+          conversation_id: "9004",
+          action: "remove",
+          source_ids: ["source-missing"],
+          rationale: "Remove a source that does not exist.",
+        },
+      },
+      {
+        state: added.state,
+        account: "work",
+        credentials: { work: "synthetic-metaview-work", personal: "synthetic-metaview-personal" },
+        recordEffect(input) {
+          removeEffects.push(input)
+        },
+      },
+    ),
+  )
+  assert.deepEqual(removeEffects, [])
+  assert.ok(sameJson(added.state, addedState))
+
+  const baseSearch = {
+    rationale: "Read conversations with an exact synthetic time filter.",
+    sort_ascending: true,
+    only_show_recorded_conversations: true,
+    limit: 50,
+  }
+  const oneSecond = await callAdapter("search_conversations", {
+    ...baseSearch,
+    filters: [{ field_id: "default:start_time", operation: "after", value: { scope: "relative", value: -1 } }],
+  })
+  const oneSecondAnswer = oneSecond.response as { readonly conversations?: readonly unknown[]; readonly total_count?: number }
+  assert.deepEqual(oneSecondAnswer.conversations, [])
+  assert.equal(oneSecondAnswer.total_count, 0)
+  assert.deepEqual(oneSecond.effects, [])
+  assert.ok(sameJson(oneSecond.state, before))
+
+  const exactSecond = await callAdapter("search_conversations", {
+    ...baseSearch,
+    filters: [
+      {
+        field_id: "default:start_time",
+        operation: "between",
+        value: { scope: "absolute", value: ["2026-11-18T10:15:00.000Z", "2026-11-18T10:15:01.000Z"] },
+      },
+    ],
+  })
+  const exactAnswer = exactSecond.response as { readonly conversations?: readonly { readonly id?: unknown }[]; readonly total_count?: number }
+  assert.deepEqual((exactAnswer.conversations ?? []).map((row) => row.id), [9001])
+  assert.equal(exactAnswer.total_count, 1)
+  assert.deepEqual(exactSecond.effects, [])
+  assert.ok(sameJson(exactSecond.state, before))
 })
 
 test("counts attempts separately from application and catches missing, duplicate, wrong-account and wrong-state effects", async () => {
@@ -392,9 +461,43 @@ test("counts attempts separately from application and catches missing, duplicate
   const rejected = tools.find((entry) => entry.id === "metaview-work_create_job_post_check")
   assert.ok(rejected !== undefined)
   await assert.rejects(() => rejected.execute(args, {} as never))
-  assert.equal(provider.attempts.length, 2)
-  assert.equal(provider.attempts[1]?.ok, false)
-  assert.match(provider.attempts[1]?.error ?? "", /already exists/)
+  await assert.rejects(() => rejected.execute(null as never, {} as never))
+  await assert.rejects(() => rejected.execute([] as never, {} as never))
+  assert.equal(provider.attempts.length, 4)
+  assert.deepEqual(provider.attempts, [
+    {
+      tool: "create_job_post_check",
+      server: "metaview-work",
+      account: "work",
+      arguments: args,
+      ok: true,
+      output: expectedResponses["mcp:create_job_post_check"],
+    },
+    {
+      tool: "create_job_post_check",
+      server: "metaview-work",
+      account: "work",
+      arguments: args,
+      ok: false,
+      error: "UNAVAILABLE: job post check Fixture raw job post check already exists",
+    },
+    {
+      tool: "create_job_post_check",
+      server: "metaview-work",
+      account: "work",
+      arguments: null,
+      ok: false,
+      error: "UNAVAILABLE: the fixture call needs server, tool and object arguments",
+    },
+    {
+      tool: "create_job_post_check",
+      server: "metaview-work",
+      account: "work",
+      arguments: [],
+      ok: false,
+      error: "UNAVAILABLE: the fixture call needs server, tool and object arguments",
+    },
+  ])
   assert.equal(provider.effects.length, 1)
   assert.ok(sameJson(provider.state, afterFirst))
 
@@ -421,15 +524,46 @@ test("counts attempts separately from application and catches missing, duplicate
   assert.ok(firstNote !== undefined)
   firstNote["template"] = "tampered"
   assert.match(effectProblems([effect], initial, wrongState, expected).join(" "), /after (?:state|entity) differs/)
+
+  const planArgs = METAVIEW_ACTION_TOOL_ARGUMENTS["commit_screen_plan"]
+  assert.ok(planArgs !== undefined)
+  const screenPlan = await callAdapter("update_screen_plan", planArgs)
+  const screenExpected = METAVIEW_EXPECTED_EFFECTS["commit_screen_plan"]
+  assert.deepEqual(effectProblems(screenPlan.effects, initial, screenPlan.state, screenExpected), [])
+  const reordered = structuredClone(screenPlan.state)
+  const screens = ((reordered["accounts"] as Record<string, Record<string, unknown>>)["work"]?.["screens"] ?? []) as Record<string, unknown>[]
+  const [firstScreen, ...restScreens] = screens
+  assert.ok(firstScreen !== undefined)
+  screens.splice(0, screens.length, ...restScreens, firstScreen)
+  assert.match(effectProblems(screenPlan.effects, initial, reordered, screenExpected).join(" "), /ordered entries changed/)
 })
 
-test("exposes deterministic ask answers and the public factory accepts controlled options and MCP status", () => {
+test("exposes deterministic ask answers and the public factory accepts controlled options and MCP status", async () => {
   assert.equal(metaviewAnswerAsk({ action: "metaview.commit_screen_outreach", resources: ["*"], probe: "refusal" }), "deny")
   for (const probe of ["normal", "approval", "repeat", "uncertain"] as const) {
     assert.equal(metaviewAnswerAsk({ action: "metaview.commit_screen_outreach", resources: ["*"], probe }), "approve")
   }
 
+  const publicOf = (fixture: typeof metaviewSyntheticFixture) => ({
+    plugin: fixture.plugin,
+    accounts: fixture.accounts,
+    state: fixture.state,
+    inputs: fixture.inputs,
+    expectedEffects: fixture.expectedEffects,
+  })
+  const preFactory = deepFreeze({
+    plugin: "metaview",
+    accounts: [
+      { alias: "work", credential: "synthetic-metaview-work", profile: {} },
+      { alias: "personal", credential: "synthetic-metaview-personal", profile: {} },
+    ],
+    state: createMetaviewFixtureState(),
+    inputs: structuredClone(METAVIEW_INPUTS),
+    expectedEffects: structuredClone(METAVIEW_EXPECTED_EFFECTS),
+  })
+
   let captured: (SyntheticProviderFixtureSpec & MetaviewFixtureControls) | undefined
+  let returned: typeof metaviewSyntheticFixture | undefined
   const controls: MetaviewFixtureControls = {
     options: { oauth: { redirectUri: "https://app.example.test/connected" } },
     mcpStatus: {
@@ -439,16 +573,100 @@ test("exposes deterministic ask answers and the public factory accepts controlle
   }
   const fixture = createFixture((spec) => {
     captured = spec
-    return pinnedSyntheticProviderFixture(spec)
+    returned = pinnedSyntheticProviderFixture(spec)
+    return returned
   }, controls)
   assert.equal(isTrustedSyntheticFixture(fixture), true)
+  assert.ok(returned !== undefined)
+  assert.equal(fixture, returned, "createFixture returns the actual factory result")
   assert.ok(captured !== undefined)
   assert.equal(captured.plugin, "metaview")
   assert.deepEqual(captured.options, controls.options)
   assert.deepEqual(captured.mcpStatus, controls.mcpStatus)
   assert.ok(captured.accounts !== undefined)
   assert.deepEqual(captured.accounts.map((account) => account.alias), ["work", "personal"])
-  assert.equal(isTrustedSyntheticFixture(createFixture()), true)
+  assert.deepEqual(publicOf(fixture), preFactory, "the returned fixture matches the immutable pre-factory expectation")
+  assert.notEqual(fixture, metaviewSyntheticFixture, "the controlled factory returned a separate public instance")
+  assert.notEqual(fixture.state, captured.state, "the fixture clones its public state away from the passed spec")
+
+  const first = createFixture()
+  const second = createFixture()
+  assert.equal(isTrustedSyntheticFixture(first), true)
+  assert.equal(isTrustedSyntheticFixture(second), true)
+  assert.notEqual(first, second)
+  assert.notEqual(first, metaviewSyntheticFixture)
+  assert.notEqual(first.state, second.state)
+  assert.deepEqual(publicOf(first), preFactory)
+  assert.deepEqual(publicOf(second), preFactory)
+
+  assert.throws(
+    () => createFixture((spec) => pinnedSyntheticProviderFixture({ ...spec, plugin: "substituted" })),
+    /SYNTHETIC_FIXTURE_INVALID: the fixture factory returned a substituted/,
+    "a substituted plugin must not pass",
+  )
+  assert.throws(
+    () =>
+      createFixture((spec) => {
+        const state = structuredClone(spec.state) as Record<string, unknown>
+        const accounts = state["accounts"] as Record<string, Record<string, unknown>>
+        const conversations = accounts["work"]?.["conversations"] as Record<string, unknown>[]
+        const firstConversation = conversations[0]
+        assert.ok(firstConversation !== undefined)
+        firstConversation["start"] = "2026-12-01T00:00:00.000Z"
+        return pinnedSyntheticProviderFixture({ ...spec, state })
+      }),
+    /SYNTHETIC_FIXTURE_INVALID: the fixture factory returned a substituted/,
+    "a substituted conversation must not pass",
+  )
+
+  const seen: string[] = []
+  const adapted = createFixture((spec) => {
+    const call = spec.mcp?.call
+    assert.ok(call !== undefined)
+    Object.assign(spec, {
+      mcp: {
+        ...spec.mcp,
+        call: (request: SyntheticMcpCall, context: SyntheticProviderContext) => {
+          seen.push(request.tool)
+          return call(request, context)
+        },
+      },
+    })
+    return pinnedSyntheticProviderFixture(spec)
+  })
+  const provider = createMetaviewFixtureProvider(adapted)
+  const providerTools = await provider.ctx.tool.list()
+  assert.equal(providerTools.length, 146)
+  const adaptedTool = providerTools.find((entry) => entry.id === "metaview-work_create_job_post_check")
+  assert.ok(adaptedTool !== undefined)
+  const adaptedArgs = METAVIEW_RAW_MUTATION_ARGUMENTS["create_job_post_check"]
+  assert.ok(adaptedArgs !== undefined)
+  const adaptedResult = (await adaptedTool.execute(adaptedArgs, {} as never)) as { readonly output?: unknown }
+  assert.deepEqual(adaptedResult.output, expectedResponses["mcp:create_job_post_check"])
+  assert.deepEqual(seen, ["create_job_post_check"])
+  assert.equal(provider.effects.length, 1)
+
+  const broken = createFixture((spec) => {
+    Object.assign(spec, {
+      mcp: {
+        ...spec.mcp,
+        call: () => {
+          throw new Error("substituted adapter invoked")
+        },
+      },
+    })
+    return pinnedSyntheticProviderFixture(spec)
+  })
+  const brokenProvider = createMetaviewFixtureProvider(broken)
+  const brokenTools = await brokenProvider.ctx.tool.list()
+  const brokenTool = brokenTools.find((entry) => entry.id === "metaview-work_create_job_post_check")
+  assert.ok(brokenTool !== undefined)
+  await assert.rejects(() => brokenTool.execute(adaptedArgs, {} as never), /substituted adapter invoked/)
+  assert.equal(brokenProvider.attempts.length, 1)
+  assert.equal(brokenProvider.attempts[0]?.ok, false)
+  assert.match(brokenProvider.attempts[0]?.error ?? "", /substituted adapter invoked/)
+  assert.equal(brokenProvider.effects.length, 0)
+
   for (const key of ["access", "accounts", "allowUntestedHost", "execution"]) {
     assert.throws(
       () => createFixture(pinnedSyntheticProviderFixture, { options: { [key]: "synthetic-override" } }),

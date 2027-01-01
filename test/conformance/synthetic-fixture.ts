@@ -18,6 +18,7 @@ import { readFileSync } from "node:fs"
 import { toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
 import { accountName } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import {
+  isTrustedSyntheticFixture,
   type SyntheticAsk,
   type SyntheticAskDecision,
   type SyntheticEffectInput,
@@ -58,6 +59,39 @@ type FixtureFactory = (spec: MetaviewFixtureSpec) => SyntheticProviderFixture
 
 const plain = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value)
 const clone = <T>(value: T): T => structuredClone(value)
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    Object.freeze(value)
+    for (const item of Object.values(value as Record<string, unknown>)) deepFreeze(item)
+  }
+  return value
+}
+
+function canonicalValue(value: unknown): string {
+  if (value === null) return "null"
+  if (Array.isArray(value)) return `[${value.map((item) => canonicalValue(item)).join(",")}]`
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>
+    return `{${Object.keys(record)
+      .sort()
+      .filter((key) => record[key] !== undefined)
+      .map((key) => `${JSON.stringify(key)}:${canonicalValue(record[key])}`)
+      .join(",")}}`
+  }
+  return JSON.stringify(value)
+}
+
+const sameData = (left: unknown, right: unknown): boolean => canonicalValue(left) === canonicalValue(right)
+
+/** A state without bookkeeping request echoes, so a no-op mutation cannot look like a change. */
+function semanticState(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map((item) => semanticState(item))
+  if (plain(value)) {
+    return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "request").map(([key, item]) => [key, semanticState(item)]))
+  }
+  return value
+}
 
 const IDENTITIES: Readonly<Record<Alias, Record<string, unknown>>> = {
   work: {
@@ -257,6 +291,12 @@ function workInitialState(): Record<string, unknown> {
       reviewRecord("rev-raw-icp", "raw ICP update", { version: 2, text: "Initial raw ICP text." }),
       reviewRecord("rev-raw-restore", "raw ICP restore", { version: 2, text: "Initial restore synthetic ICP." }),
     ],
+    jobPosts: [
+      { id: "jp-action", editable: true, current_version_id: "pv-action-3", current_version_operations_count: 4 },
+      { id: "jp-raw", editable: true, current_version_id: "pv-raw-7", current_version_operations_count: 7 },
+      { id: "jp-raw-checks", editable: true, current_version_id: "pv-checks-1", current_version_operations_count: 1 },
+      { id: "jp-raw-message", editable: true, current_version_id: "pv-message-1", current_version_operations_count: 1 },
+    ],
     reports: [reportRecord("rpt-research", "Technical debriefs", false), reportRecord("rpt-pipeline", "Pipeline review", true)],
     aiFields: [
       {
@@ -304,6 +344,7 @@ function personalInitialState(): Record<string, unknown> {
     conversations: PERSONAL_CONVERSATIONS.map((seed) => conversation(seed.id, seed)),
     screens: [screenRecord("scr-personal", "personal")],
     applicationReviews: [reviewRecord("rev-personal", "personal", { version: 1, text: "Initial personal synthetic ICP." })],
+    jobPosts: [{ id: "jp-personal", editable: true, current_version_id: "pv-personal-1", current_version_operations_count: 1 }],
     reports: [reportRecord("rpt-personal", "My interviews", false)],
     aiFields: [],
     jobPostChecks: [],
@@ -1308,6 +1349,117 @@ const expectedEffects: Record<string, SyntheticExpectedEffect> = {
 
 export const METAVIEW_EXPECTED_EFFECTS = expectedEffects
 
+/** Exact independent raw vendor responses for every action commit and raw mutation route. */
+export const METAVIEW_EXPECTED_RESPONSES: Readonly<Record<string, unknown>> = {
+  commit_notes: { status: "generation_queued" },
+  "mcp:generate_notes": { status: "generation_queued" },
+  commit_snippet: {
+    conversation_id: 9002,
+    snippet: { snippet_id: "snippet-9002", start_ms: 40000, end_ms: 65000, title: "Fixture action snippet" },
+    snippets_tab_url: "https://app.metaview.ai/conversations/9002/snippets",
+    share_link: null,
+  },
+  "mcp:create_snippet": {
+    conversation_id: 9004,
+    snippet: { snippet_id: "snippet-9004", start_ms: 12000, end_ms: 18000, title: "Fixture raw snippet" },
+    snippets_tab_url: "https://app.metaview.ai/conversations/9004/snippets",
+    share_link: { url: "https://app.metaview.ai/snippets/snippet-9004", scope: "anyone_with_link" },
+  },
+  commit_report_message: {
+    chat_id: "chat-1",
+    status: "message_sent",
+    url: "https://app.metaview.ai/reports/chat-1",
+  },
+  "mcp:send_reports_message": {
+    chat_id: "chat-raw-reports",
+    status: "message_sent",
+    url: "https://app.metaview.ai/reports/chat-raw-reports",
+  },
+  commit_ai_field: { field_id: "AI:field-2", chat_id: "chat-field-2", name: "Fixture action AI field" },
+  "mcp:create_ai_field": { field_id: "AI:existing-raw", chat_id: "chat-existing-raw", name: "Fixture raw AI field update" },
+  commit_sourcing_search: { search_id: "search-2", status: "queued" },
+  "mcp:send_sourcing_message": { search_id: "search-raw-existing", status: "queued" },
+  commit_job_post_suggestion: { resolved: true, comment_id: "cm-action", action: "accept" },
+  "mcp:resolve_job_post_suggestion": { resolved: true, comment_id: "cm-raw-suggestion", action: "reject" },
+  commit_screen_plan: { screen_id: "scr-action-plan", status: "updated", version: 3 },
+  "mcp:update_screen_plan": { screen_id: "scr-raw-plan", status: "updated", version: 3 },
+  commit_screen_outreach: { screen_id: "scr-action-outreach", status: "updated", version: 3 },
+  "mcp:update_screen_outreach": { screen_id: "scr-raw-outreach", status: "updated", version: 3 },
+  commit_application_review_decision: {
+    application_review_id: "rev-action-decision",
+    decision: "PROGRESS",
+    candidate_count: 2,
+    updated_candidate_ids: ["cand-action-1", "cand-action-2"],
+  },
+  "mcp:give_application_review_candidate_feedback": {
+    application_review_id: "rev-raw-decision",
+    decision: "REJECT",
+    candidate_count: 2,
+    updated_candidate_ids: ["cand-raw-1", "cand-raw-2"],
+  },
+  "mcp:create_job_post_check": { check_id: "check-1", title: "Fixture raw job post check" },
+  "mcp:enrich_candidate_contacts": { enrichment_id: "enrichment-1", status: "queued", candidate_count: 2 },
+  "mcp:give_sourcing_feedback": {
+    search_id: "search-raw-feedback",
+    feedback_count: 1,
+    request_refinement: true,
+    recorded: true,
+  },
+  "mcp:manage_candidate_sequence": {
+    action: "add",
+    sequence_id: "seq-raw-candidates",
+    candidate_ids: ["cand-seq-raw-1"],
+    candidate_sequence_ids: ["enrollment-1"],
+  },
+  "mcp:manage_note_template": { action: "create", template_id: "note-template-1", name: "Fixture raw note template" },
+  "mcp:manage_notes_sources": {
+    conversation_id: "9004",
+    action: "add",
+    sources: [
+      { source_id: "source-conversation-9003", kind: "conversation", conversation_id: "9003" },
+      { source_id: "source-document-1", kind: "document", name: "Fixture raw document", content: "Fixture raw notes source content." },
+    ],
+    status: "updated",
+  },
+  "mcp:manage_sequence": { sequence_id: "sequence-1", action: "create", name: "Fixture raw sequence" },
+  "mcp:manage_sourcing_knowledge": {
+    knowledge_id: "knowledge-1",
+    action: "create",
+    name: "Fixture raw sourcing knowledge",
+  },
+  "mcp:post_sourcing_candidates_to_ats": {
+    search_id: "search-raw-ats",
+    posted_candidate_ids: ["cand-ats-1", "cand-ats-2"],
+    job_id: "job-raw-ats",
+    status: "posted",
+  },
+  "mcp:request_referrals": {
+    search_id: "search-raw-referral",
+    requested_candidate_ids: ["cand-ref-1", "cand-ref-2"],
+    status: "requested",
+  },
+  "mcp:restore_application_review_icp": {
+    application_review_id: "rev-raw-restore",
+    icp: { version: 1, text: "Restored synthetic ICP version 1." },
+    status: "restored",
+  },
+  "mcp:run_job_post_checks": { job_post_id: "jp-raw-checks", status: "queued", check_count: 2 },
+  "mcp:send_job_post_message": {
+    job_post_id: "jp-raw-message",
+    status: "message_sent",
+    request_id: "fixture-raw-jobpost-msg",
+  },
+  "mcp:start_referral_search": { search_id: "referral-1", status: "queued" },
+  "mcp:submit_feedback": { feedback_id: "feedback-1", submitted: true },
+  "mcp:update_application_review_icp": {
+    application_review_id: "rev-raw-icp",
+    icp: { version: 3, text: "Fixture raw complete ICP text." },
+    status: "updated",
+  },
+  "mcp:update_application_review_rules": { updated: true, rules: "Fixture raw complete application review rules." },
+  "mcp:upsert_job_post_template": { template_id: "job-post-template-1", name: "Fixture raw job post template" },
+}
+
 function stateAccount(root: Record<string, unknown>, account: Alias): Record<string, unknown> {
   const accounts = root["accounts"]
   if (!plain(accounts)) throw new Error("UNAVAILABLE: fixture state has no accounts")
@@ -1351,8 +1503,53 @@ function replaceState(target: Record<string, unknown>, source: Record<string, un
   Object.assign(target, source)
 }
 
+function startTimeFilter(row: Record<string, unknown>, filter: unknown): boolean {
+  if (!plain(filter)) throw new Error("UNAVAILABLE: invalid search_conversations date filter")
+  const field = filter["field_id"]
+  const operation = filter["operation"]
+  const value = filter["value"]
+  if (field !== "default:start_time") {
+    throw new Error(`UNAVAILABLE: the synthetic conversation search has no filter for ${String(field)}`)
+  }
+  if (!plain(value) || (value["scope"] !== "relative" && value["scope"] !== "absolute")) {
+    throw new Error("UNAVAILABLE: invalid search_conversations date filter value")
+  }
+  const start = Date.parse(String(row["start"]))
+  const point = (raw: unknown): number => {
+    if (typeof raw !== "string") throw new Error("UNAVAILABLE: invalid absolute search_conversations date")
+    const parsed = Date.parse(raw)
+    if (!Number.isFinite(parsed)) throw new Error("UNAVAILABLE: invalid absolute search_conversations date")
+    return parsed
+  }
+  if (value["scope"] === "relative") {
+    if (typeof value["value"] !== "number" || !Number.isFinite(value["value"])) {
+      throw new Error("UNAVAILABLE: invalid relative search_conversations date")
+    }
+    const at = METAVIEW_FIXTURE_NOW + value["value"] * 1000
+    if (operation === "after") return start >= at
+    if (operation === "before") return start <= at
+    throw new Error(`UNAVAILABLE: unsupported relative search_conversations operation ${String(operation)}`)
+  }
+  const range = value["value"]
+  if (!Array.isArray(range) || range.length !== 2) throw new Error("UNAVAILABLE: absolute search_conversations dates need a pair")
+  const from = point(range[0])
+  const to = point(range[1])
+  if (operation === "after") return start >= from
+  if (operation === "before") return start <= to
+  if (operation === "between" || operation === "on") return start >= from && start <= to
+  throw new Error(`UNAVAILABLE: unsupported absolute search_conversations operation ${String(operation)}`)
+}
+
 function responseForRead(tool: string, accountState: Record<string, unknown>, input: Record<string, unknown>): unknown {
   if (tool === "get_user_context") return clone(accountState["identity"])
+  if (tool === "manage_notes_sources") {
+    if (input["action"] !== "list") throw new Error("UNAVAILABLE: manage_notes_sources is only a read for action= list")
+    const conversationId = typeof input["conversation_id"] === "string" && input["conversation_id"].trim() !== "" ? input["conversation_id"] : undefined
+    if (conversationId === undefined) throw new Error("UNAVAILABLE: manage_notes_sources needs conversation_id")
+    conversationOf(accountState, conversationId)
+    const existing = listOf(accountState, "notesSources").find((entry) => entry["conversation_id"] === conversationId)
+    return { conversation_id: conversationId, action: "list", sources: clone(existing?.["sources"] ?? []) }
+  }
   if (tool === "search_conversations") {
     const recordedOnly = input["only_show_recorded_conversations"] !== false
     const reportId = typeof input["report_id"] === "string" ? input["report_id"] : undefined
@@ -1365,10 +1562,12 @@ function responseForRead(tool: string, accountState: Record<string, unknown>, in
     const rawLimit = typeof input["limit"] === "number" && input["limit"] >= 1 ? input["limit"] : 20
     const limit = Math.min(50, rawLimit)
     const ascending = input["sort_ascending"] === true
+    const filters = Array.isArray(input["filters"]) ? input["filters"] : []
     const rows = listOf(accountState, "conversations")
       .filter((row) => !recordedOnly || row["has_transcript"] === true)
       .filter((row) => reportId === undefined || row["report_id"] === reportId)
       .filter((row) => requested === undefined || requested.has(String(row["id"])))
+      .filter((row) => filters.every((filter) => startTimeFilter(row, filter)))
       .sort((left, right) => {
         const time = Date.parse(String(left["start"])) - Date.parse(String(right["start"]))
         const byId = Number(left["id"]) - Number(right["id"])
@@ -1588,14 +1787,24 @@ function applyMutation(
     case "resolve_job_post_suggestion": {
       const commentId = stringOf(input["comment_id"])
       if (commentId === undefined) throw new Error("UNAVAILABLE: invalid resolve_job_post_suggestion fixture request: comment_id is required")
+      const jobPostId = stringOf(input["job_post_id"])
+      if (jobPostId === undefined) throw new Error("UNAVAILABLE: invalid resolve_job_post_suggestion fixture request: job_post_id is required")
+      const jobPost = listOf(accountState, "jobPosts").find((entry) => entry["id"] === jobPostId)
+      if (jobPost === undefined) throw new Error(`UNAVAILABLE: no synthetic job post ${jobPostId} for this account`)
+      if (jobPost["editable"] !== true) throw new Error(`UNAVAILABLE: synthetic job post ${jobPostId} is not editable`)
+      const baseVersionId = stringOf(input["base_version_id"])
+      const baseCount = input["base_version_operations_count"]
+      if (baseVersionId !== jobPost["current_version_id"] || baseCount !== jobPost["current_version_operations_count"]) {
+        throw new Error(`UNAVAILABLE: stale synthetic job post version ${String(baseVersionId)}/${String(baseCount)} for ${jobPostId}`)
+      }
       const suggestions = listOf(accountState, "jobPostSuggestions")
       if (suggestions.some((entry) => entry["comment_id"] === commentId)) throw new Error(`UNAVAILABLE: suggestion ${commentId} is already resolved`)
       suggestions.push({
         comment_id: commentId,
-        job_post_id: input["job_post_id"],
+        job_post_id: jobPostId,
         action: input["action"],
-        base_version_id: input["base_version_id"],
-        base_version_operations_count: input["base_version_operations_count"],
+        base_version_id: baseVersionId,
+        base_version_operations_count: baseCount,
         request_id: input["request_id"],
         resolved: true,
         request: copyInput(),
@@ -1609,16 +1818,21 @@ function applyMutation(
       const active = activeVersionOf(screen)
       const baseVersion = input["base_version"]
       if (baseVersion !== active["version"]) throw new Error(`UNAVAILABLE: stale synthetic screen version ${String(baseVersion)} for ${screenId}`)
-      const plan = plain(screen["plan"]) ? (screen["plan"] as Record<string, unknown>) : {}
-      if (input["sections"] !== undefined && input["sections"] !== null) {
+      const previousPlan = plain(screen["plan"]) ? clone(screen["plan"] as Record<string, unknown>) : {}
+      const plan = clone(previousPlan)
+      const hasSections = input["sections"] !== undefined && input["sections"] !== null
+      const hasRole = input["role_context"] !== undefined && input["role_context"] !== null
+      const hasCompany = input["company_context"] !== undefined && input["company_context"] !== null
+      if (!hasSections && !hasRole && !hasCompany) {
+        throw new Error("UNAVAILABLE: update_screen_plan has no plan or context change")
+      }
+      if (hasSections) {
         if (!Array.isArray(input["sections"]) || input["sections"].length === 0) throw new Error("UNAVAILABLE: update_screen_plan sections must be a non-empty list")
         plan["sections"] = clone(input["sections"])
       }
-      if (input["role_context"] !== undefined && input["role_context"] !== null) plan["role_context"] = input["role_context"]
-      if (input["company_context"] !== undefined && input["company_context"] !== null) plan["company_context"] = input["company_context"]
-      if (input["sections"] === undefined && input["role_context"] === undefined && input["company_context"] === undefined) {
-        throw new Error("UNAVAILABLE: update_screen_plan has no plan or context change")
-      }
+      if (hasRole) plan["role_context"] = input["role_context"]
+      if (hasCompany) plan["company_context"] = input["company_context"]
+      if (sameData(plan, previousPlan)) throw new Error("UNAVAILABLE: update_screen_plan would not change the screen plan")
       screen["plan"] = plan
       active["version"] = Number(active["version"]) + 1
       screen["request"] = copyInput()
@@ -1636,7 +1850,8 @@ function applyMutation(
         throw new Error("UNAVAILABLE: update_screen_outreach cannot set and clear a deadline at once")
       }
       if (clearDeadline && input["reject_at_deadline"] === true) throw new Error("UNAVAILABLE: update_screen_outreach cannot clear the deadline and reject at it")
-      const outreach = plain(screen["outreach"]) ? (screen["outreach"] as Record<string, unknown>) : {}
+      const previousOutreach = plain(screen["outreach"]) ? clone(screen["outreach"] as Record<string, unknown>) : {}
+      const outreach = clone(previousOutreach)
       const keys = [
         "subject",
         "body_html",
@@ -1660,6 +1875,7 @@ function applyMutation(
         outreach["reject_at_deadline"] = false
       }
       if (changes === 0) throw new Error("UNAVAILABLE: update_screen_outreach has no field to change")
+      if (sameData(outreach, previousOutreach)) throw new Error("UNAVAILABLE: update_screen_outreach would not change the outreach")
       screen["outreach"] = outreach
       active["version"] = Number(active["version"]) + 1
       screen["request"] = copyInput()
@@ -1863,7 +2079,14 @@ function applyMutation(
         const sourceIds = Array.isArray(input["source_ids"]) ? input["source_ids"].map(String) : []
         if (sourceIds.length === 0 || existing === undefined) throw new Error("UNAVAILABLE: remove needs existing sources and source_ids")
         const held = Array.isArray(existing["sources"]) ? (existing["sources"] as Record<string, unknown>[]) : []
-        existing["sources"] = held.filter((source) => !sourceIds.includes(String(source["source_id"])))
+        for (const sourceId of sourceIds) {
+          if (!held.some((source) => String(source["source_id"]) === sourceId)) {
+            throw new Error(`UNAVAILABLE: no synthetic notes source ${sourceId} for conversation ${conversationId}`)
+          }
+        }
+        const remaining = held.filter((source) => !sourceIds.includes(String(source["source_id"])))
+        if (remaining.length === held.length) throw new Error("UNAVAILABLE: manage_notes_sources remove would not change the sources")
+        existing["sources"] = remaining
         existing["request"] = copyInput()
         return { target: conversationId, response: { conversation_id: conversationId, action: "remove", sources: clone(existing["sources"]), status: "updated" } }
       }
@@ -2070,13 +2293,17 @@ export async function callMetaviewMcp(call: SyntheticMcpCall, context: Synthetic
   const root = context.state as Record<string, unknown>
   const accountState = stateAccount(root, account as Alias)
 
-  if (READ_TOOLS.has(call.tool)) {
+  const readAction = call.tool === "manage_notes_sources" && input["action"] === "list"
+  if (READ_TOOLS.has(call.tool) || readAction) {
     return responseForRead(call.tool, accountState, input)
   }
 
   const draft = clone(root)
   const draftAccount = stateAccount(draft, account as Alias)
   const { target, response } = applyMutation(call.tool, input, draftAccount)
+  if (sameData(semanticState(root), semanticState(draft))) {
+    throw new Error(`UNAVAILABLE: ${call.tool} would not change synthetic provider state`)
+  }
   replaceState(root, draft)
   context.recordEffect({
     operation: `metaview.${call.tool}`,
@@ -2105,6 +2332,8 @@ function optionProblems(value: unknown, where: string): string[] {
   return problems
 }
 
+const fixtureSpecs = new WeakMap<SyntheticProviderFixture, MetaviewFixtureSpec>()
+
 /**
  * Build the fixture with any public `syntheticProviderFixture` factory. Passing a newer contract's factory lets a
  * separate `runConformance` exercise this same fixture without changing the pinned dependency.
@@ -2116,7 +2345,7 @@ export function createFixture(factory: FixtureFactory = syntheticProviderFixture
       throw new Error(`SYNTHETIC_FIXTURE_INVALID: ${problems.join("; ")}. Next step: remove authority, execution and prototype keys from fixture controls.`)
     }
   }
-  return factory({
+  const spec: MetaviewFixtureSpec = {
     plugin: PLUGIN,
     accounts: [
       { alias: "work", credential: "synthetic-metaview-work", profile: {} },
@@ -2132,7 +2361,30 @@ export function createFixture(factory: FixtureFactory = syntheticProviderFixture
     },
     ...(controls.options === undefined ? {} : { options: clone(controls.options) }),
     ...(controls.mcpStatus === undefined ? {} : { mcpStatus: clone(controls.mcpStatus) }),
+  }
+  const expectedPublic = deepFreeze({
+    plugin: spec.plugin,
+    accounts: clone(spec.accounts),
+    state: clone(spec.state),
+    inputs: clone(spec.inputs),
+    expectedEffects: clone(spec.expectedEffects),
   })
+  const result = factory(spec)
+  if (!isTrustedSyntheticFixture(result)) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the fixture factory returned an untrusted value. Next step: return syntheticProviderFixture(spec).")
+  }
+  const returnedPublic = {
+    plugin: result.plugin,
+    accounts: result.accounts,
+    state: result.state,
+    inputs: result.inputs,
+    expectedEffects: result.expectedEffects,
+  }
+  if (!sameData(returnedPublic, expectedPublic)) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the fixture factory returned a substituted plugin, account, state, input or expected-effect value. Next step: return syntheticProviderFixture(spec) unchanged.")
+  }
+  fixtureSpecs.set(result, spec)
+  return result
 }
 
 /** The trusted programmatic fixture, consumable by the public conformance surface. */
@@ -2142,7 +2394,7 @@ export interface MetaviewFixtureAttempt {
   readonly tool: string
   readonly server: string
   readonly account: string
-  readonly arguments: Record<string, unknown>
+  readonly arguments: unknown
   ok: boolean
   error?: string | undefined
   output?: unknown
@@ -2150,15 +2402,23 @@ export interface MetaviewFixtureAttempt {
 
 export interface MetaviewFixtureProvider {
   readonly state: Record<string, unknown>
-  readonly effects: { readonly tool: string; readonly account: string; readonly arguments: Record<string, unknown>; readonly effect: SyntheticEffectInput }[]
+  readonly effects: { readonly tool: string; readonly account: string; readonly arguments: unknown; readonly effect: SyntheticEffectInput }[]
   readonly attempts: MetaviewFixtureAttempt[]
   readonly tools: readonly Record<string, unknown>[]
   readonly ctx: ProviderHost
 }
 
-/** A ProviderHost over mutable fixture state, used by the model-free packed host integration test. */
-export function createMetaviewFixtureProvider(initialState: Record<string, unknown> = createMetaviewFixtureState()): MetaviewFixtureProvider {
-  const state = initialState
+/** A ProviderHost over mutable fixture state, driven through the trusted fixture's own tools and adapter. */
+export function createMetaviewFixtureProvider(fixture: SyntheticProviderFixture = metaviewSyntheticFixture): MetaviewFixtureProvider {
+  if (!isTrustedSyntheticFixture(fixture)) throw new Error("SYNTHETIC_FIXTURE_INVALID: the provider needs a trusted synthetic fixture")
+  const spec = fixtureSpecs.get(fixture)
+  if (spec === undefined) throw new Error("SYNTHETIC_FIXTURE_INVALID: the provider needs a fixture built by createFixture")
+  const mcp = spec.mcp
+  const fixtureCall = mcp?.call
+  if (mcp === undefined || typeof fixtureCall !== "function") {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the fixture has no MCP adapter to consume")
+  }
+  const state = clone(spec.state ?? {})
   const effects: MetaviewFixtureProvider["effects"] = []
   const attempts: MetaviewFixtureAttempt[] = []
   const credentials = { work: "synthetic-metaview-work", personal: "synthetic-metaview-personal" }
@@ -2166,15 +2426,15 @@ export function createMetaviewFixtureProvider(initialState: Record<string, unkno
   const hostTools: { readonly id: string; execute(input: unknown): Promise<unknown> }[] = []
   for (const alias of ALIASES) {
     const server = accountName(PLUGIN, alias)
-    for (const spec of mcpTools) {
-      const id = toolAction(server, spec.name)
+    for (const toolSpec of mcp.tools) {
+      const id = toolAction(server, toolSpec.name)
       const execute = async (rawInput: unknown): Promise<unknown> => {
-        const args = { ...((rawInput ?? {}) as Record<string, unknown>) }
+        const recorded = rawInput === undefined ? undefined : structuredClone(rawInput)
         const attempt: MetaviewFixtureAttempt = {
-          tool: spec.name,
+          tool: toolSpec.name,
           server,
           account: alias,
-          arguments: clone(args),
+          arguments: recorded,
           ok: false,
         }
         attempts.push(attempt)
@@ -2183,11 +2443,11 @@ export function createMetaviewFixtureProvider(initialState: Record<string, unkno
           account: alias,
           credentials,
           recordEffect(effect) {
-            effects.push({ tool: spec.name, account: alias, arguments: clone(args), effect })
+            effects.push({ tool: toolSpec.name, account: alias, arguments: recorded, effect })
           },
         }
         try {
-          const output = await callMetaviewMcp({ server, account: alias, tool: spec.name, arguments: args }, context)
+          const output = await fixtureCall({ server, account: alias, tool: toolSpec.name, arguments: recorded as Readonly<Record<string, unknown>> }, context)
           attempt.ok = true
           attempt.output = clone(output)
           return output
@@ -2198,8 +2458,8 @@ export function createMetaviewFixtureProvider(initialState: Record<string, unkno
       }
       const tool = {
         id,
-        name: spec.name,
-        description: `Synthetic ${spec.name} for ${alias}`,
+        name: toolSpec.name,
+        description: `Synthetic ${toolSpec.name} for ${alias}`,
         input: { type: "object" },
         output: { type: "object" },
         options: { namespace: server, permission: id, codemode: true },

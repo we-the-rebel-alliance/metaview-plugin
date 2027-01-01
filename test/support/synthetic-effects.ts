@@ -44,25 +44,56 @@ export function withoutPath(value: Json, path: readonly string[]): Json {
   return copy
 }
 
+const itemMatches = (item: Json, identity: Readonly<Record<string, Json>>): boolean =>
+  typeof item === "object" && item !== null && !Array.isArray(item) && Object.entries(identity).every(([key, value]) => sameJson((item as Record<string, Json>)[key], value))
+
 function locate(container: Json, identity: Readonly<Record<string, Json>>): { readonly matches: Json[]; readonly remainder: Json } {
-  const matchesIdentity = (item: Json) =>
-    typeof item === "object" && item !== null && !Array.isArray(item) && Object.entries(identity).every(([key, value]) => sameJson((item as Record<string, Json>)[key], value))
   if (Array.isArray(container)) {
     const matches: Json[] = []
     const remainder: Json[] = []
     for (const item of container) {
-      if (matchesIdentity(item)) matches.push(item)
+      if (itemMatches(item, identity)) matches.push(item)
       else remainder.push(item)
     }
     return { matches, remainder }
   }
   if (typeof container === "object" && container !== null) {
     const record = container as Record<string, Json>
-    const matches = Object.values(record).filter(matchesIdentity)
-    const remainder = Object.fromEntries(Object.entries(record).filter(([, item]) => !matchesIdentity(item)))
+    const matches = Object.values(record).filter((item) => itemMatches(item, identity))
+    const remainder = Object.fromEntries(Object.entries(record).filter(([, item]) => !itemMatches(item, identity)))
     return { matches, remainder }
   }
   return { matches: [], remainder: container }
+}
+
+/** The ordered container the transition must produce from the before value. */
+function expectedContainer(before: Json, identity: Readonly<Record<string, Json>>, transition: SyntheticExpectedEffect["state"]): Json {
+  const hasAfter = "after" in transition
+  if (Array.isArray(before)) {
+    const matchCount = before.filter((item) => itemMatches(item, identity)).length
+    if (matchCount > 1) return before
+    if (matchCount === 1) {
+      return before.flatMap((item) => {
+        if (!itemMatches(item, identity)) return [item]
+        return hasAfter ? [transition.after] : []
+      })
+    }
+    return hasAfter ? [...before, transition.after] : before
+  }
+  if (typeof before === "object" && before !== null) {
+    const entries = Object.entries(before as Record<string, Json>)
+    const matched = entries.filter(([, item]) => itemMatches(item, identity))
+    if (matched.length === 1) {
+      return Object.fromEntries(
+        entries.flatMap(([key, item]) => {
+          if (!itemMatches(item, identity)) return [[key, item]]
+          return hasAfter ? [[key, transition.after]] : []
+        }),
+      )
+    }
+    if (matched.length === 0 && hasAfter) return { ...(before as Record<string, Json>), inserted: transition.after }
+  }
+  return before
 }
 
 export function stateProblems(before: Json, after: Json, expected: SyntheticExpectedEffect | undefined): string[] {
@@ -93,6 +124,10 @@ export function stateProblems(before: Json, after: Json, expected: SyntheticExpe
   if ("after" in transition) {
     if (afterSide.matches.length !== 1 || !sameJson(afterSide.matches[0], transition.after)) problems.push("after entity differs")
   } else if (afterSide.matches.length !== 0) problems.push("after entity was present")
+  if (Array.isArray(beforeAt.value) && Array.isArray(afterAt.value)) {
+    const expected = expectedContainer(beforeAt.value, transition.identity, transition)
+    if (!sameJson(afterAt.value, expected)) problems.push("ordered entries changed")
+  }
   return problems
 }
 
