@@ -327,6 +327,34 @@ const ANSWER_SPECIAL_ROWS: Readonly<Record<string, readonly Record<string, unkno
       },
     },
   ],
+  "9836": [
+    {
+      id: 9836,
+      url: "https://app.metaview.ai/conversations/9836",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [
+          { value: "Alpha (Candidate) @0:01-0:03: I did\nnot agree @0:04-0:05: ever.", label: "Transcript" },
+        ],
+      },
+    },
+  ],
+  "9837": [
+    {
+      id: 9837,
+      url: "https://app.metaview.ai/conversations/9837",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [
+          {
+            value:
+              "Dr. Mary-Jane O'Neil (Hiring Manager) @0:01-0:03: first\r\nJosé Álvarez (Candidate) @0:04-0:05: second\nZoë (Interviewer) @0:06-0:07: third",
+            label: "Transcript",
+          },
+        ],
+      },
+    },
+  ],
 }
 
 function answerSearch(alias: "work" | "personal", input: Readonly<Record<string, unknown>>): unknown {
@@ -679,6 +707,55 @@ test("the packed answer entry renders actual packed synthetic host transcript ou
     )
     const malformedAnswer = render({ response: nestedMalformed, conversationId: 9834 })
     assert.equal(malformedAnswer.status, "unavailable")
+
+    const forged = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9836],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic unsupported speaker boundary continuation.",
+      },
+      16,
+    )
+    for (const selector of [
+      { conversationId: 9836 },
+      { conversationId: 9836, quote: "I did" },
+      { quote: "ever." },
+      { speaker: "not agree", quote: "ever." },
+    ]) {
+      const refused = render({ response: forged, ...selector })
+      assert.equal(refused.status, "unavailable")
+      assert.equal(JSON.stringify(refused).includes("I did"), false)
+      assert.equal(JSON.stringify(refused).includes("not agree"), false)
+    }
+
+    const genuineNames = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9837],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic genuine Name (Role) multi-line turns.",
+      },
+      17,
+    )
+    const wholeNames = render({ response: genuineNames, conversationId: 9837 })
+    assert.equal(wholeNames.status, "available")
+    assert.ok(wholeNames.text?.includes("Dr. Mary-Jane O'Neil (Hiring Manager) @0:01-0:03: \"first\""))
+    assert.ok(wholeNames.text?.includes("José Álvarez (Candidate) @0:04-0:05: \"second\""))
+    assert.ok(wholeNames.text?.includes("Zoë (Interviewer) @0:06-0:07: \"third\""))
+    const selectedName = render({
+      response: genuineNames,
+      conversationId: 9837,
+      speaker: "José Álvarez (Candidate)",
+      quote: "second",
+    })
+    assert.equal(selectedName.status, "available")
+    assert.equal(
+      selectedName.text,
+      `José Álvarez (Candidate) @0:04-0:05: "second"\nhttps://app.metaview.ai/conversations/9837`,
+    )
   } finally {
     await host.close()
     for (const key of envKeys) {

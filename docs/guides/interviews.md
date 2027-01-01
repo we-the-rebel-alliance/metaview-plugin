@@ -66,8 +66,9 @@ one account's raw `search_conversations` answer; the published v0.0.11 release d
 `default:transcript`, matches character for character, and returns the exact speaker label, time range, quote and safe
 returned app link. Missing, ambiguous, contradictory, malformed, credential-shaped or unsafe-link evidence returns an
 explicit unavailable answer, and summary text is never used as a verbatim quote. It refuses unsafe display controls,
-fails closed on unsupported multiline continuations while keeping genuine CRLF or LF speaker rows, makes no network
-call, stores nothing and never prints raw provider ids outside the returned safe link.
+requires the provider's `Name (Role) @M:SS-M:SS: text` speaker format, fails closed on unsupported speaker boundaries
+or multiline continuations while keeping genuine names, roles and CRLF or LF speaker rows, makes no network call,
+stores nothing and never prints raw provider ids outside the returned safe link.
 
 The `fetch_candidates` profile includes ATS data only when the workspace connects an ATS and the signed-in account may
 read it. A missing `ats` part means "not available", not "no ATS" and not evidence against the candidate. Never use

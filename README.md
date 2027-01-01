@@ -132,8 +132,9 @@ exact speaker, range, quote and safe returned app link, and never prints raw pro
 no network call or model call, stores nothing, never treats `default:summary` as transcript text, and returns an explicit
 unavailable answer when evidence is missing, ambiguous, contradictory, malformed, credential-shaped or has an unsafe
 returned link. It refuses credential-shaped speaker, quote or id values without echoing them, rejects unsafe display
-controls and presentation overrides, and fails closed on unsupported multiline continuations while keeping genuine
-well-formed CRLF or LF speaker rows.
+controls and presentation overrides, requires the provider's `Name (Role) @M:SS-M:SS: text` speaker format and fails
+closed on unsupported speaker boundaries or multiline continuations while keeping genuine names, roles and CRLF or LF
+speaker rows.
 
 ## Highlights
 

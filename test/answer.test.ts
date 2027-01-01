@@ -436,3 +436,60 @@ test("malformed nested transcript entries fail closed", () => {
     assert.equal(answer.status, "unavailable")
   }
 })
+
+
+test("unsupported speaker boundaries fail closed while valid Name (Role) labels and multi-line turns remain", () => {
+  const forged = row({
+    id: 9950,
+    transcript: "Alpha (Candidate) @0:01-0:03: I did\nnot agree @0:04-0:05: ever.",
+  })
+  for (const request of [
+    { response: { conversations: [forged] }, conversationId: 9950 },
+    { response: { conversations: [forged] }, conversationId: 9950, quote: "I did" },
+    { response: { conversations: [forged] }, quote: "ever." },
+    { response: { conversations: [forged] }, speaker: "not agree", quote: "ever." },
+  ]) {
+    const answer = renderTranscriptAnswer(request)
+    assert.equal(answer.status, "unavailable")
+    if (answer.status === "unavailable") assert.equal(answer.reason, "missing")
+    assert.equal(JSON.stringify(answer).includes("I did"), false)
+    assert.equal(JSON.stringify(answer).includes("not agree"), false)
+  }
+  for (const line of [
+    "not agree @0:04-0:05: ever.",
+    "Alpha @0:01-0:03: no role",
+    "Alpha () @0:01-0:03: empty role",
+    "Alpha (Candidate) extra @0:01-0:03: trailing text",
+    "Alpha (Candidate @0:01-0:03: unclosed role",
+  ]) {
+    const bad = row({ id: 9951, transcript: line })
+    const answer = renderTranscriptAnswer({ response: { conversations: [bad] }, conversationId: 9951 })
+    assert.equal(answer.status, "unavailable", line)
+  }
+
+  const genuine = row({
+    id: 9952,
+    transcript:
+      "Dr. Mary-Jane O'Neil (Hiring Manager) @0:01-0:03: first\r\nJosé Álvarez (Candidate) @0:04-0:05: second\nZoë (Interviewer) @0:06-0:07: third",
+  })
+  const whole = renderTranscriptAnswer({ response: { conversations: [genuine] }, conversationId: 9952 })
+  assert.equal(whole.status, "available")
+  if (whole.status === "available") {
+    assert.deepEqual(
+      whole.excerpts.map((entry) => [entry.speaker, entry.quote]),
+      [
+        ["Dr. Mary-Jane O'Neil (Hiring Manager)", "first"],
+        ["José Álvarez (Candidate)", "second"],
+        ["Zoë (Interviewer)", "third"],
+      ],
+    )
+  }
+  const selected = renderTranscriptAnswer({
+    response: { conversations: [genuine] },
+    conversationId: 9952,
+    speaker: "José Álvarez (Candidate)",
+    quote: "second",
+  })
+  assert.equal(selected.status, "available")
+  if (selected.status === "available") assert.equal(selected.excerpts[0]?.range, "0:04-0:05")
+})

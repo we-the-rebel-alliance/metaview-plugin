@@ -112,13 +112,15 @@ function validRange(minutesStart: string, secondsStart: string, minutesEnd: stri
   return { range: `${minutesStart}:${secondsStart}-${minutesEnd}:${secondsEnd}`, start, end }
 }
 
+const SPEAKER_LABEL = /^\p{L}[\p{L}\p{M}\p{N}'’. -]* \((?:[A-Za-z](?:[A-Za-z .-]*[A-Za-z])?)\)$/u
+
 function parseLine(rawLine: string): { readonly speaker: string; readonly range: string; readonly start: number; readonly end: number; readonly quote: string } | undefined {
   if (hasUnsafeDisplay(rawLine)) return undefined
   // The first " @" is the speaker boundary; any later " @range:" inside the quote stays part of the whole quote.
   const boundary = rawLine.indexOf(" @")
   if (boundary <= 0) return undefined
   const speaker = rawLine.slice(0, boundary)
-  if (speaker.trim() === "") return undefined
+  if (!SPEAKER_LABEL.test(speaker)) return undefined
   const rest = rawLine.slice(boundary + 2)
   const match = /^(\d+):(\d{2})-(\d+):(\d{2}): ([\s\S]+)$/.exec(rest)
   if (match === null) return undefined
@@ -128,13 +130,14 @@ function parseLine(rawLine: string): { readonly speaker: string; readonly range:
   return { speaker, range: parsedRange.range, start: parsedRange.start, end: parsedRange.end, quote }
 }
 
-function parseLines(row: Row, conversationKey: string): { readonly lines: ParsedLine[]; readonly malformed: boolean } {
+function parseLines(row: Row, conversationKey: string): { readonly lines: ParsedLine[]; readonly malformed: boolean; readonly secret: boolean } {
   const fields = plain(row["fields"]) ? row["fields"] : undefined
-  if (fields === undefined) return { lines: [], malformed: false }
+  if (fields === undefined) return { lines: [], malformed: false, secret: false }
   const entries = fields["default:transcript"]
-  if (!Array.isArray(entries)) return { lines: [], malformed: false }
+  if (!Array.isArray(entries)) return { lines: [], malformed: false, secret: false }
   const lines: ParsedLine[] = []
   let malformed = false
+  let secret = false
   for (const entry of entries) {
     if (!plain(entry) || typeof entry["value"] !== "string") {
       malformed = true
@@ -142,6 +145,10 @@ function parseLines(row: Row, conversationKey: string): { readonly lines: Parsed
     }
     for (const rawLine of entry["value"].split(/\r?\n/)) {
       if (rawLine === "") continue
+      if (hasSecret(rawLine)) {
+        secret = true
+        continue
+      }
       const parsed = parseLine(rawLine)
       if (parsed === undefined) {
         malformed = true
@@ -150,7 +157,7 @@ function parseLines(row: Row, conversationKey: string): { readonly lines: Parsed
       lines.push({ row, conversationKey, ...parsed })
     }
   }
-  return { lines, malformed }
+  return { lines, malformed, secret }
 }
 
 interface IdentifiedRow {
@@ -227,6 +234,7 @@ export function renderTranscriptAnswer(request: TranscriptAnswerRequest): Transc
   const parsed: ParsedLine[] = []
   for (const row of availableRows) {
     const result = parseLines(row.row, row.conversationKey)
+    if (result.secret) return unavailable("unsafe-evidence", "the transcript evidence contains credential-shaped text and is refused.")
     if (result.malformed) return unavailable("missing", "the transcript evidence is malformed or unsupported.")
     parsed.push(...result.lines)
   }

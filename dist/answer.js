@@ -9305,12 +9305,13 @@ function validRange(minutesStart, secondsStart, minutesEnd, secondsEnd) {
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end) return void 0;
   return { range: `${minutesStart}:${secondsStart}-${minutesEnd}:${secondsEnd}`, start, end };
 }
+var SPEAKER_LABEL = new RegExp("^\\p{L}[\\p{L}\\p{M}\\p{N}'\u2019. -]* \\((?:[A-Za-z](?:[A-Za-z .-]*[A-Za-z])?)\\)$", "u");
 function parseLine(rawLine) {
   if (hasUnsafeDisplay(rawLine)) return void 0;
   const boundary = rawLine.indexOf(" @");
   if (boundary <= 0) return void 0;
   const speaker = rawLine.slice(0, boundary);
-  if (speaker.trim() === "") return void 0;
+  if (!SPEAKER_LABEL.test(speaker)) return void 0;
   const rest = rawLine.slice(boundary + 2);
   const match = /^(\d+):(\d{2})-(\d+):(\d{2}): ([\s\S]+)$/.exec(rest);
   if (match === null) return void 0;
@@ -9321,11 +9322,12 @@ function parseLine(rawLine) {
 }
 function parseLines(row, conversationKey) {
   const fields = plain(row["fields"]) ? row["fields"] : void 0;
-  if (fields === void 0) return { lines: [], malformed: false };
+  if (fields === void 0) return { lines: [], malformed: false, secret: false };
   const entries = fields["default:transcript"];
-  if (!Array.isArray(entries)) return { lines: [], malformed: false };
+  if (!Array.isArray(entries)) return { lines: [], malformed: false, secret: false };
   const lines = [];
   let malformed = false;
+  let secret = false;
   for (const entry of entries) {
     if (!plain(entry) || typeof entry["value"] !== "string") {
       malformed = true;
@@ -9333,6 +9335,10 @@ function parseLines(row, conversationKey) {
     }
     for (const rawLine of entry["value"].split(/\r?\n/)) {
       if (rawLine === "") continue;
+      if (hasSecret(rawLine)) {
+        secret = true;
+        continue;
+      }
       const parsed = parseLine(rawLine);
       if (parsed === void 0) {
         malformed = true;
@@ -9341,7 +9347,7 @@ function parseLines(row, conversationKey) {
       lines.push({ row, conversationKey, ...parsed });
     }
   }
-  return { lines, malformed };
+  return { lines, malformed, secret };
 }
 function identifyRows(conversations) {
   const rows = [];
@@ -9399,6 +9405,7 @@ function renderTranscriptAnswer(request) {
   const parsed = [];
   for (const row of availableRows) {
     const result = parseLines(row.row, row.conversationKey);
+    if (result.secret) return unavailable("unsafe-evidence", "the transcript evidence contains credential-shaped text and is refused.");
     if (result.malformed) return unavailable("missing", "the transcript evidence is malformed or unsupported.");
     parsed.push(...result.lines);
   }
