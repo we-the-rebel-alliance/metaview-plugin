@@ -198,7 +198,8 @@ another source.
   `@we-the-rebel-alliance/metaview-plugin/answer` (the published v0.0.11 release does not export `./answer`), pass one
   account's raw `search_conversations` answer to its local `renderTranscriptAnswer` with an exact quote, speaker, time
   range or conversation selection, then show its returned text. It is deterministic and read-only, uses only
-  `default:transcript`, returns explicit unavailable text for missing, ambiguous or unsafe-link evidence and never
+  `default:transcript`, returns explicit unavailable text for missing, ambiguous, contradictory, malformed,
+  credential-shaped or unsafe-link evidence without echoing credentials, rejects unsafe display controls and never
   reads a summary as a quote. On other hosts follow the citation rules in this section.
 - Label Metaview's AI notes, summaries, AI fields, check verdicts and scorecards as Metaview's, not as what was said.
 - Report what was said in your own words; quote only when asked, and only transcript text a tool returned. Attribute a

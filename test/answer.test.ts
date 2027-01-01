@@ -240,7 +240,7 @@ test("malformed ranges, bad seconds, reversed chronology and visibly empty evide
     "Alpha (Candidate) 0:01-0:03: missing boundary",
   ]) {
     const invalid = row({ id: 9901, transcript: line })
-    const answer = renderTranscriptAnswer({ response: { conversations: [invalid] }, quote: "out of range seconds" })
+    const answer = renderTranscriptAnswer({ response: { conversations: [invalid] }, conversationId: 9901 })
     assert.equal(answer.status, "unavailable", line)
     if (answer.status === "unavailable") assert.equal(answer.reason, "missing", line)
   }
@@ -276,5 +276,163 @@ test("contradictory link paths, unidentifiable rows and duplicate rows refuse ev
     const duplicate = renderTranscriptAnswer(request)
     assert.equal(duplicate.status, "unavailable")
     if (duplicate.status === "unavailable") assert.equal(duplicate.reason, "ambiguous")
+  }
+})
+
+
+test("unsupported multiline continuation evidence fails closed while genuine CRLF and LF speaker rows remain", () => {
+  const continuation = {
+    conversations: [
+      {
+        id: 9910,
+        url: "https://app.metaview.ai/conversations/9910",
+        has_transcript: true,
+        fields: {
+          "default:transcript": [{ value: "Alpha (Candidate) @0:01-0:03: I did\nnot agree." }],
+        },
+      },
+    ],
+  }
+  for (const request of [
+    { response: continuation, conversationId: 9910 },
+    { response: continuation, quote: "I did" },
+    { response: continuation, quote: "I did\nnot agree." },
+  ]) {
+    const answer = renderTranscriptAnswer(request)
+    assert.equal(answer.status, "unavailable")
+    if (answer.status === "unavailable") {
+      assert.equal(answer.reason, "missing")
+      assert.equal(answer.text.includes("I did"), false)
+    }
+  }
+
+  const multiEntry = {
+    conversations: [
+      {
+        id: 9911,
+        url: "https://app.metaview.ai/conversations/9911",
+        has_transcript: true,
+        fields: {
+          "default:transcript": [{ value: "Alpha (Candidate) @0:01-0:03: first line" }, { value: "not a speaker row" }],
+        },
+      },
+    ],
+  }
+  assert.equal(renderTranscriptAnswer({ response: multiEntry, conversationId: 9911 }).status, "unavailable")
+
+  const genuine = row({
+    id: 9912,
+    transcript: "Alpha (Candidate) @0:01-0:03: first\r\nBeta (Candidate) @0:04-0:05: second\nGamma (Candidate) @0:06-0:07: third",
+  })
+  const whole = renderTranscriptAnswer({ response: { conversations: [genuine] }, conversationId: 9912 })
+  assert.equal(whole.status, "available")
+  if (whole.status === "available") {
+    assert.deepEqual(
+      whole.excerpts.map((entry) => [entry.speaker, entry.range, entry.quote]),
+      [
+        ["Alpha (Candidate)", "0:01-0:03", "first"],
+        ["Beta (Candidate)", "0:04-0:05", "second"],
+        ["Gamma (Candidate)", "0:06-0:07", "third"],
+      ],
+    )
+  }
+  const second = renderTranscriptAnswer({ response: { conversations: [genuine] }, quote: "second" })
+  assert.equal(second.status, "available")
+  if (second.status === "available") assert.equal(second.excerpts[0]?.speaker, "Beta (Candidate)")
+})
+
+test("bare CR, Unicode line separators and presentation overrides are refused", () => {
+  for (const line of [
+    "Alpha (Candidate) @0:01-0:03: I did\rnot agree.",
+    "Alpha (Candidate) @0:01-0:03: I did\u2028not agree.",
+    "Alpha (Candidate) @0:01-0:03: I did\u2029not agree.",
+    "Alpha (Candidate) @0:01-0:03: I did\u0085not agree.",
+    "Alpha (Candidate) @0:01-0:03: I did\u202Enot agree.",
+    "Alpha \u2066(Candidate) @0:01-0:03: I did not agree.",
+    "Alpha (Candidate) @0:01-0:03: I did\u2069not agree.",
+  ]) {
+    const unsafe = row({ id: 9913, transcript: line })
+    for (const request of [
+      { response: { conversations: [unsafe] }, conversationId: 9913 },
+      { response: { conversations: [unsafe] }, quote: "I did\rnot agree." },
+    ]) {
+      const answer = renderTranscriptAnswer(request)
+      assert.equal(answer.status, "unavailable", line)
+      if (answer.status === "unavailable") assert.equal(answer.reason, "missing")
+    }
+  }
+})
+
+test("conflicting lines at the same speaker and equivalent time range refuse before selectors", () => {
+  const conflicting = {
+    conversations: [
+      {
+        id: 9920,
+        url: "https://app.metaview.ai/conversations/9920",
+        has_transcript: true,
+        fields: {
+          "default:transcript": [
+            { value: "Alpha (Candidate) @0:01-0:03: yes" },
+            { value: "Alpha (Candidate) @00:01-00:03: no" },
+          ],
+        },
+      },
+    ],
+  }
+  for (const request of [
+    { response: conflicting, conversationId: 9920 },
+    { response: conflicting, quote: "yes" },
+    { response: conflicting, speaker: "Alpha (Candidate)", range: "0:01-0:03", quote: "yes" },
+    { response: conflicting, quote: "no" },
+  ]) {
+    const answer = renderTranscriptAnswer(request)
+    assert.equal(answer.status, "unavailable")
+    if (answer.status === "unavailable") assert.equal(answer.reason, "ambiguous")
+  }
+})
+
+test("credential-shaped speaker, quote, id and link evidence is refused without echo or alteration", () => {
+  const secret = ["ghp", "12345678"].join("_")
+  const speakerSecret = row({
+    id: 9930,
+    transcript: `${secret} (Candidate) @0:01-0:03: clean quote`,
+  })
+  const quoteSecret = row({
+    id: 9931,
+    transcript: `Alpha (Candidate) @0:01-0:03: ${secret} leaked`,
+  })
+  const idSecret = row({
+    id: secret,
+    transcript: "Alpha (Candidate) @0:01-0:03: clean quote",
+  })
+  for (const request of [
+    { response: { conversations: [speakerSecret] }, conversationId: 9930 },
+    { response: { conversations: [speakerSecret] }, speaker: `${secret} (Candidate)`, quote: "clean quote" },
+    { response: { conversations: [quoteSecret] }, conversationId: 9931 },
+    { response: { conversations: [quoteSecret] }, quote: `${secret} leaked` },
+    { response: { conversations: [idSecret] }, conversationId: secret },
+    { response: { conversations: [idSecret] }, quote: "clean quote" },
+  ]) {
+    const answer = renderTranscriptAnswer(request)
+    assert.equal(answer.status, "unavailable")
+    if (answer.status === "unavailable") assert.equal(answer.reason, "unsafe-evidence")
+    assert.equal(JSON.stringify(answer).includes(secret), false, "credential-shaped evidence is never echoed")
+  }
+})
+
+test("malformed nested transcript entries fail closed", () => {
+  for (const transcript of [[{ value: { nested: "not a string" } }], [{ value: "Alpha (Candidate) @0:01-0:03: ok" }, { value: 7 }], "not an array"]) {
+    const malformed = {
+      conversations: [
+        {
+          id: 9940,
+          url: "https://app.metaview.ai/conversations/9940",
+          has_transcript: true,
+          fields: { "default:transcript": transcript },
+        },
+      ],
+    }
+    const answer = renderTranscriptAnswer({ response: malformed, conversationId: 9940 })
+    assert.equal(answer.status, "unavailable")
   }
 })

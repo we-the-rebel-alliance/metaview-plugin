@@ -51,7 +51,9 @@ and missing evidence stays explicitly unavailable rather than reconstructed. For
 package `./answer` entry `renderTranscriptAnswer` formats cited excerpts locally from one account's raw
 `search_conversations` answer using only `default:transcript`; the published v0.0.11 release does not export `./answer`; it makes no network call, stores nothing, strips any
 query or fragment from the returned link, omits raw provider ids outside that safe link and returns explicit
-unavailable text for missing, ambiguous or unsafe evidence. ATS data is read only when the workspace connector and
+unavailable text for missing, ambiguous, contradictory, malformed, credential-shaped or unsafe evidence. It refuses
+credential-shaped values without echoing them, rejects unsafe display controls and presentation overrides, and fails
+closed on unsupported multiline continuations. ATS data is read only when the workspace connector and
 this account's scope allow it; an absent `ats` part is "not available", never a negative fact about the candidate.
 
 ## Untrusted data

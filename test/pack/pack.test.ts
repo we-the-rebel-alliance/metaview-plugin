@@ -73,6 +73,7 @@ test("the installed tarball exports the plugin's one server entry", { timeout: 3
 })
 
 
+const SYNTHETIC_SECRET = ["ghp", "12345678"].join("_")
 const ANSWER_SIMILAR = "I led the migration by writing the runbook first."
 const ANSWER_OTHER = "I led the migration by writing the checklist first."
 
@@ -228,6 +229,101 @@ const ANSWER_SPECIAL_ROWS: Readonly<Record<string, readonly Record<string, unkno
       has_transcript: true,
       fields: {
         "default:transcript": [{ value: "No Id (Candidate) @0:01-0:03: unidentifiable quote", label: "Transcript" }],
+      },
+    },
+  ],
+  "9827": [
+    {
+      id: 9827,
+      url: "https://app.metaview.ai/conversations/9827",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: `${SYNTHETIC_SECRET} (Candidate) @0:01-0:03: secret speaker quote`, label: "Transcript" }],
+      },
+    },
+  ],
+  "9828": [
+    {
+      id: 9828,
+      url: "https://app.metaview.ai/conversations/9828",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: `Alpha (Candidate) @0:01-0:03: ${SYNTHETIC_SECRET} secret quote`, label: "Transcript" }],
+      },
+    },
+  ],
+  "9829": [
+    {
+      id: SYNTHETIC_SECRET,
+      url: `https://app.metaview.ai/conversations/${SYNTHETIC_SECRET}`,
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "Alpha (Candidate) @0:01-0:03: secret id quote", label: "Transcript" }],
+      },
+    },
+  ],
+  "9830": [
+    {
+      id: 9830,
+      url: "https://app.metaview.ai/conversations/9830",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "Alpha (Candidate) @0:01-0:03: I did\nnot agree.", label: "Transcript" }],
+      },
+    },
+  ],
+  "9831": [
+    {
+      id: 9831,
+      url: "https://app.metaview.ai/conversations/9831",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "Alpha (Candidate) @0:01-0:03: I did\rnot agree.", label: "Transcript" }],
+      },
+    },
+  ],
+  "9832": [
+    {
+      id: 9832,
+      url: "https://app.metaview.ai/conversations/9832",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [
+          { value: "Alpha (Candidate) @0:01-0:03: yes", label: "Transcript" },
+          { value: "Alpha (Candidate) @00:01-00:03: no", label: "Transcript" },
+        ],
+      },
+    },
+  ],
+  "9833": [
+    {
+      id: 9833,
+      url: "https://app.metaview.ai/conversations/9833",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [
+          { value: "Alpha (Candidate) @0:01-0:03: first\r\nBeta (Candidate) @0:04-0:05: second", label: "Transcript" },
+        ],
+      },
+    },
+  ],
+  "9834": [
+    {
+      id: 9834,
+      url: "https://app.metaview.ai/conversations/9834",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: { nested: "not a string" } }],
+      },
+    },
+  ],
+  "9835": [
+    {
+      id: 9835,
+      url: "https://app.metaview.ai/conversations/9835",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "Alpha \u202E(Candidate) @0:01-0:03: bidi quote", label: "Transcript" }],
       },
     },
   ],
@@ -445,6 +541,7 @@ test("the packed answer entry renders actual packed synthetic host transcript ou
     )
     const nested = render({
       response: special,
+      conversationId: "9821",
       quote: "I read Beta (Interviewer) @2:10-2:20: yes",
     })
     assert.equal(nested.status, "available")
@@ -488,6 +585,100 @@ test("the packed answer entry renders actual packed synthetic host transcript ou
     const unidentified = render({ response: unidentifiable, quote: "unidentifiable quote" })
     assert.equal(unidentified.status, "unavailable")
     assert.equal(unidentified.reason, "ambiguous")
+
+    for (const [id, selector] of [
+      [9827, { speaker: `${SYNTHETIC_SECRET} (Candidate)`, quote: "secret speaker quote" }],
+      [9828, { quote: `${SYNTHETIC_SECRET} secret quote` }],
+      [9829, { conversationId: SYNTHETIC_SECRET, quote: "secret id quote" }],
+    ] as const) {
+      const secretResponse = await callRaw(
+        "metaview-work_search_conversations",
+        {
+          conversation_ids: [id],
+          fields: ["default:transcript", "default:summary"],
+          only_show_recorded_conversations: false,
+          rationale: "Read synthetic credential-shaped evidence.",
+        },
+        id,
+      )
+      const refused = render({ response: secretResponse, ...selector })
+      assert.equal(refused.status, "unavailable")
+      assert.equal(refused.reason, "unsafe-evidence")
+      assert.equal(JSON.stringify(refused).includes(SYNTHETIC_SECRET), false)
+    }
+
+    const continuation = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9830],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic multiline continuation evidence.",
+      },
+      10,
+    )
+    const continued = render({ response: continuation, quote: "I did" })
+    assert.equal(continued.status, "unavailable")
+    assert.equal(continued.text?.includes("I did"), false)
+
+    for (const id of [9831, 9835]) {
+      const unsafe = await callRaw(
+        "metaview-work_search_conversations",
+        {
+          conversation_ids: [id],
+          fields: ["default:transcript", "default:summary"],
+          only_show_recorded_conversations: false,
+          rationale: "Read synthetic unsafe display control evidence.",
+        },
+        id,
+      )
+      const refused = render({ response: unsafe, conversationId: id })
+      assert.equal(refused.status, "unavailable")
+      assert.equal(refused.reason, "missing")
+    }
+
+    const conflict = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9832],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic conflicting equivalent ranges.",
+      },
+      13,
+    )
+    for (const selector of [{ quote: "yes" }, { quote: "no" }, { conversationId: 9832 }]) {
+      const refused = render({ response: conflict, ...selector })
+      assert.equal(refused.status, "unavailable")
+      assert.equal(refused.reason, "ambiguous")
+    }
+
+    const genuine = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9833],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic genuine CRLF separated speaker rows.",
+      },
+      14,
+    )
+    const genuineAnswer = render({ response: genuine, quote: "second" })
+    assert.equal(genuineAnswer.status, "available")
+    assert.ok(genuineAnswer.text?.includes("Beta (Candidate) @0:04-0:05: \"second\""))
+
+    const nestedMalformed = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9834],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic malformed nested transcript entry.",
+      },
+      15,
+    )
+    const malformedAnswer = render({ response: nestedMalformed, conversationId: 9834 })
+    assert.equal(malformedAnswer.status, "unavailable")
   } finally {
     await host.close()
     for (const key of envKeys) {

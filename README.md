@@ -130,7 +130,10 @@ if (answer.status === "available") console.log(answer.text)
 It reads only `default:transcript`, matches the exact quote, speaker label, time range and conversation, renders the
 exact speaker, range, quote and safe returned app link, and never prints raw provider ids outside that link. It makes
 no network call or model call, stores nothing, never treats `default:summary` as transcript text, and returns an explicit
-unavailable answer when evidence is missing, ambiguous or has an unsafe returned link.
+unavailable answer when evidence is missing, ambiguous, contradictory, malformed, credential-shaped or has an unsafe
+returned link. It refuses credential-shaped speaker, quote or id values without echoing them, rejects unsafe display
+controls and presentation overrides, and fails closed on unsupported multiline continuations while keeping genuine
+well-formed CRLF or LF speaker rows.
 
 ## Highlights
 
