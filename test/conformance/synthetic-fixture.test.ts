@@ -8,16 +8,17 @@
  * integration lives beside the tests in `test/host/synthetic-fixture.test.ts`.
  */
 import assert from "node:assert/strict"
-import { test } from "node:test"
+import { isDeepStrictEqual } from "node:util"
+import { after, test } from "node:test"
 import {
   isTrustedSyntheticFixture,
   syntheticProviderFixture as pinnedSyntheticProviderFixture,
   type SyntheticEffectInput,
-  type SyntheticMcpCall,
   type SyntheticProviderContext,
   type SyntheticProviderFixtureSpec,
 } from "@we-the-rebel-alliance/plugin-contract/conformance"
 import { manifest } from "../../src/manifest.ts"
+import { disposeFixtureKits, loadFixtureKits, loadObservedFixture } from "../support/observed-fixture.ts"
 import { effectProblems, sameJson } from "../support/synthetic-effects.ts"
 import {
   callMetaviewMcp,
@@ -33,8 +34,13 @@ import {
   METAVIEW_RAW_MUTATION_ARGUMENTS,
   metaviewAnswerAsk,
   metaviewSyntheticFixture,
+  verifyMetaviewObservedFixture,
   type MetaviewFixtureControls,
 } from "./synthetic-fixture.ts"
+
+after(() => {
+  disposeFixtureKits()
+})
 
 interface CallResult {
   readonly state: Record<string, unknown>
@@ -296,6 +302,10 @@ test("rejects unknown, malformed, wrong-account and wrong-server calls without e
     ["resolve_job_post_suggestion", { job_post_id: "jp-missing" }],
     ["resolve_job_post_suggestion", { base_version_id: "pv-stale" }],
     ["resolve_job_post_suggestion", { base_version_operations_count: 99 }],
+    ["run_job_post_checks", { job_post_id: "jp-personal" }],
+    ["run_job_post_checks", { job_post_id: "jp-missing" }],
+    ["send_job_post_message", { job_post_id: "jp-personal" }],
+    ["send_job_post_message", { job_post_id: "jp-missing" }],
     ["manage_notes_sources", { conversation_id: "999999" }],
     ["manage_notes_sources", { conversation_id: "9004", action: "remove", source_ids: ["source-missing"] }],
   ] as const) {
@@ -344,6 +354,19 @@ test("rejects unknown, malformed, wrong-account and wrong-server calls without e
       rationale: "Repeat the current outreach subject.",
     },
   })
+  for (const [tool, patch] of [
+    ["run_job_post_checks", { job_post_id: "jp-raw-checks" }],
+    ["send_job_post_message", { job_post_id: "jp-raw-message" }],
+  ] as const) {
+    const base = METAVIEW_RAW_MUTATION_ARGUMENTS[tool]
+    assert.ok(base !== undefined)
+    await rejectsAdapter({
+      server: "metaview-personal",
+      account: "personal",
+      tool,
+      arguments: { ...base, ...patch },
+    }, "personal")
+  }
 })
 
 test("separates notes-source listing reads, rejects no-op removals and honours exact conversation time filters", async () => {
@@ -429,7 +452,7 @@ test("separates notes-source listing reads, rejects no-op removals and honours e
 })
 
 test("counts attempts separately from application and catches missing, duplicate, wrong-account and wrong-state effects", async () => {
-  const provider = createMetaviewFixtureProvider()
+  const provider = createMetaviewFixtureProvider((await loadObservedFixture()).observation)
   const tools = await provider.ctx.tool.list()
   assert.equal(tools.length, 146)
   const statuses = await provider.ctx.mcp.list()
@@ -538,20 +561,107 @@ test("counts attempts separately from application and catches missing, duplicate
   assert.match(effectProblems(screenPlan.effects, initial, reordered, screenExpected).join(" "), /ordered entries changed/)
 })
 
-test("exposes deterministic ask answers and the public factory accepts controlled options and MCP status", async () => {
+function expectedObservation(spec: SyntheticProviderFixtureSpec & MetaviewFixtureControls) {
+  const serialized: Record<string, unknown> = {
+    plugin: spec.plugin,
+    accounts: structuredClone(spec.accounts ?? []),
+    state: structuredClone(spec.state ?? {}),
+    inputs: structuredClone(spec.inputs ?? {}),
+    expectedEffects: structuredClone(spec.expectedEffects ?? {}),
+    mcpTools: structuredClone(spec.mcp?.tools ?? []),
+    hasFetch: spec.fetch !== undefined,
+    hasAnswerAsk: spec.answerAsk !== undefined,
+    hasMcp: spec.mcp !== undefined,
+    hasMcpCall: spec.mcp?.call !== undefined,
+  }
+  if (spec.uncertain !== undefined) serialized["uncertain"] = structuredClone(spec.uncertain)
+  const adapters: Record<string, unknown> = {}
+  if (spec.fetch !== undefined) adapters["fetch"] = spec.fetch
+  if (spec.answerAsk !== undefined) adapters["answerAsk"] = spec.answerAsk
+  if (spec.mcp?.call !== undefined) adapters["mcpCall"] = spec.mcp.call
+  return { serialized, adapters }
+}
+
+function publicOf(fixture: typeof metaviewSyntheticFixture | Record<string, unknown>) {
+  const record = fixture as Record<string, unknown>
+  return {
+    kind: record["kind"],
+    plugin: record["plugin"],
+    accounts: record["accounts"],
+    state: record["state"],
+    inputs: record["inputs"],
+    expectedEffects: record["expectedEffects"],
+  }
+}
+
+test("records applied state, effect and attempt through an uncertain post-application fault", async () => {
+  const state = createMetaviewFixtureState()
+  const before = structuredClone(state)
+  const effects: SyntheticEffectInput[] = []
+  const args = METAVIEW_RAW_MUTATION_ARGUMENTS["create_job_post_check"]
+  assert.ok(args !== undefined)
+  await assert.rejects(
+    () =>
+      callMetaviewMcp(
+        { server: "metaview-work", account: "work", tool: "create_job_post_check", arguments: args },
+        {
+          state,
+          account: "work",
+          credentials: { work: "synthetic-metaview-work", personal: "synthetic-metaview-personal" },
+          recordEffect(effect) {
+            effects.push(effect)
+            throw new Error("UNAVAILABLE: synthetic post-application fault")
+          },
+        },
+      ),
+    /synthetic post-application fault/,
+  )
+  assert.equal(effects.length, 1)
+  assert.deepEqual(
+    effectProblems(effects, before, state, METAVIEW_EXPECTED_EFFECTS["mcp:create_job_post_check"]),
+    [],
+    "the post-application fault leaves one actual effect and complete applied state",
+  )
+
+  const provider = createMetaviewFixtureProvider((await loadObservedFixture()).observation, {
+    afterEffectFault: (tool) => tool === "create_job_post_check",
+  })
+  const providerBefore = structuredClone(provider.state)
+  const tools = await provider.ctx.tool.list()
+  const tool = tools.find((entry) => entry.id === "metaview-work_create_job_post_check")
+  assert.ok(tool !== undefined)
+  await assert.rejects(() => tool.execute(args, {} as never), /post-effect fault/)
+  assert.deepEqual(provider.attempts, [
+    {
+      tool: "create_job_post_check",
+      server: "metaview-work",
+      account: "work",
+      arguments: args,
+      ok: false,
+      error: "post-effect fault",
+    },
+  ])
+  assert.equal(provider.effects.length, 1)
+  assert.deepEqual(
+    effectProblems(
+      provider.effects.map((entry) => entry.effect),
+      providerBefore,
+      provider.state,
+      METAVIEW_EXPECTED_EFFECTS["mcp:create_job_post_check"],
+    ),
+    [],
+    "the provider attempt failed after one actual effect and complete applied state",
+  )
+})
+
+test("exposes deterministic ask answers and the public factory accepts controlled options and MCP status", () => {
   assert.equal(metaviewAnswerAsk({ action: "metaview.commit_screen_outreach", resources: ["*"], probe: "refusal" }), "deny")
   for (const probe of ["normal", "approval", "repeat", "uncertain"] as const) {
     assert.equal(metaviewAnswerAsk({ action: "metaview.commit_screen_outreach", resources: ["*"], probe }), "approve")
   }
 
-  const publicOf = (fixture: typeof metaviewSyntheticFixture) => ({
-    plugin: fixture.plugin,
-    accounts: fixture.accounts,
-    state: fixture.state,
-    inputs: fixture.inputs,
-    expectedEffects: fixture.expectedEffects,
-  })
   const preFactory = deepFreeze({
+    kind: "synthetic-provider-fixture",
     plugin: "metaview",
     accounts: [
       { alias: "work", credential: "synthetic-metaview-work", profile: {} },
@@ -601,7 +711,7 @@ test("exposes deterministic ask answers and the public factory accepts controlle
 
   assert.throws(
     () => createFixture((spec) => pinnedSyntheticProviderFixture({ ...spec, plugin: "substituted" })),
-    /SYNTHETIC_FIXTURE_INVALID: the fixture factory returned a substituted/,
+    /SYNTHETIC_FIXTURE_INVALID: fixture\.plugin differs/,
     "a substituted plugin must not pass",
   )
   assert.throws(
@@ -615,58 +725,9 @@ test("exposes deterministic ask answers and the public factory accepts controlle
         firstConversation["start"] = "2026-12-01T00:00:00.000Z"
         return pinnedSyntheticProviderFixture({ ...spec, state })
       }),
-    /SYNTHETIC_FIXTURE_INVALID: the fixture factory returned a substituted/,
+    /SYNTHETIC_FIXTURE_INVALID: fixture\.state differs/,
     "a substituted conversation must not pass",
   )
-
-  const seen: string[] = []
-  const adapted = createFixture((spec) => {
-    const call = spec.mcp?.call
-    assert.ok(call !== undefined)
-    Object.assign(spec, {
-      mcp: {
-        ...spec.mcp,
-        call: (request: SyntheticMcpCall, context: SyntheticProviderContext) => {
-          seen.push(request.tool)
-          return call(request, context)
-        },
-      },
-    })
-    return pinnedSyntheticProviderFixture(spec)
-  })
-  const provider = createMetaviewFixtureProvider(adapted)
-  const providerTools = await provider.ctx.tool.list()
-  assert.equal(providerTools.length, 146)
-  const adaptedTool = providerTools.find((entry) => entry.id === "metaview-work_create_job_post_check")
-  assert.ok(adaptedTool !== undefined)
-  const adaptedArgs = METAVIEW_RAW_MUTATION_ARGUMENTS["create_job_post_check"]
-  assert.ok(adaptedArgs !== undefined)
-  const adaptedResult = (await adaptedTool.execute(adaptedArgs, {} as never)) as { readonly output?: unknown }
-  assert.deepEqual(adaptedResult.output, expectedResponses["mcp:create_job_post_check"])
-  assert.deepEqual(seen, ["create_job_post_check"])
-  assert.equal(provider.effects.length, 1)
-
-  const broken = createFixture((spec) => {
-    Object.assign(spec, {
-      mcp: {
-        ...spec.mcp,
-        call: () => {
-          throw new Error("substituted adapter invoked")
-        },
-      },
-    })
-    return pinnedSyntheticProviderFixture(spec)
-  })
-  const brokenProvider = createMetaviewFixtureProvider(broken)
-  const brokenTools = await brokenProvider.ctx.tool.list()
-  const brokenTool = brokenTools.find((entry) => entry.id === "metaview-work_create_job_post_check")
-  assert.ok(brokenTool !== undefined)
-  await assert.rejects(() => brokenTool.execute(adaptedArgs, {} as never), /substituted adapter invoked/)
-  assert.equal(brokenProvider.attempts.length, 1)
-  assert.equal(brokenProvider.attempts[0]?.ok, false)
-  assert.match(brokenProvider.attempts[0]?.error ?? "", /substituted adapter invoked/)
-  assert.equal(brokenProvider.effects.length, 0)
-
   for (const key of ["access", "accounts", "allowUntestedHost", "execution"]) {
     assert.throws(
       () => createFixture(pinnedSyntheticProviderFixture, { options: { [key]: "synthetic-override" } }),
@@ -674,4 +735,253 @@ test("exposes deterministic ask answers and the public factory accepts controlle
       `fixture options must not accept ${key}`,
     )
   }
+})
+
+test("accepts separate genuine factory graphs and rejects every non-data or substituted public descriptor", async () => {
+  const kits = await loadFixtureKits()
+  const reference = deepFreeze({
+    kind: "synthetic-provider-fixture",
+    plugin: "metaview",
+    accounts: [
+      { alias: "work", credential: "synthetic-metaview-work", profile: {} },
+      { alias: "personal", credential: "synthetic-metaview-personal", profile: {} },
+    ],
+    state: createMetaviewFixtureState(),
+    inputs: structuredClone(METAVIEW_INPUTS),
+    expectedEffects: structuredClone(METAVIEW_EXPECTED_EFFECTS),
+  })
+  assert.deepEqual(publicOf(createFixture()), reference)
+
+  for (const kit of [kits.clean, kits.probe]) {
+    let called = 0
+    let arity = 0
+    let produced = false
+    let returned: unknown
+    const factory = function (spec: SyntheticProviderFixtureSpec) {
+      called += 1
+      arity = arguments.length
+      returned = kit.syntheticProviderFixture(spec)
+      produced = true
+      return returned
+    }
+    const foreign = createFixture(factory as never)
+    assert.equal(called, 1, "the supplied factory is called once")
+    assert.equal(arity, 1, "the supplied factory receives one argument")
+    assert.equal(produced, true)
+    assert.equal(foreign, returned)
+    assert.equal(kit.isTrustedSyntheticFixture(foreign), true)
+    assert.equal(isTrustedSyntheticFixture(foreign), false, "trust stays with the originating graph")
+    assert.deepEqual(publicOf(foreign), reference)
+  }
+
+  const rejectCases: readonly {
+    readonly name: string
+    readonly mutate: (value: Record<string, unknown>, state: { getters: number }) => unknown
+  }[] = [
+    { name: "null-accounts", mutate: (value) => Object.freeze({ ...value, accounts: null }) },
+    {
+      name: "hidden-uncertain",
+      mutate: (value) => {
+        const copy = { ...value }
+        Object.defineProperty(copy, "uncertain", { value: Object.freeze({ method: "extra" }) })
+        return Object.freeze(copy)
+      },
+    },
+    { name: "extra-field", mutate: (value) => Object.freeze({ ...value, extra: null }) },
+    {
+      name: "hidden-symbol",
+      mutate: (value) => {
+        const copy = { ...value }
+        Object.defineProperty(copy, Symbol("extra"), { value: true })
+        return Object.freeze(copy)
+      },
+    },
+    { name: "extra-undefined", mutate: (value) => Object.freeze({ ...value, uncertain: undefined }) },
+    { name: "mutable-state", mutate: (value) => Object.freeze({ ...value, state: { ...(value["state"] as object) } }) },
+    {
+      name: "nested-undefined",
+      mutate: (value) => Object.freeze({ ...value, inputs: Object.freeze({ ...(value["inputs"] as object), extra: undefined }) }),
+    },
+    {
+      name: "accessor",
+      mutate: (value, state) => {
+        const copy = { ...value }
+        Object.defineProperty(copy, "plugin", {
+          get() {
+            state.getters += 1
+            return "metaview"
+          },
+          enumerable: true,
+        })
+        return Object.freeze(copy)
+      },
+    },
+    { name: "kind", mutate: (value) => Object.freeze({ ...value, kind: "replacement" }) },
+    { name: "options", mutate: (value) => Object.freeze({ ...value, options: Object.freeze({ unrelated: true }) }) },
+    { name: "mcpStatus", mutate: (value) => Object.freeze({ ...value, mcpStatus: Object.freeze({ unrelated: true }) }) },
+  ]
+  for (const entry of rejectCases) {
+    let called = 0
+    let arity = 0
+    let produced = false
+    const state = { getters: 0 }
+    const factory = function (spec: SyntheticProviderFixtureSpec) {
+      called += 1
+      arity = arguments.length
+      const value = kits.probe.syntheticProviderFixture(spec) as Record<string, unknown>
+      produced = true
+      return entry.mutate(value, state)
+    }
+    assert.throws(
+      () => createFixture(factory as never),
+      /SYNTHETIC_FIXTURE_INVALID/,
+      `${entry.name} must be rejected by public descriptor and value validation`,
+    )
+    assert.equal(called, 1, `${entry.name} called the factory once`)
+    assert.equal(arity, 1, `${entry.name} passed one argument`)
+    assert.equal(produced, true, `${entry.name} returned a produced value`)
+    assert.equal(state.getters, 0, `${entry.name} never invoked an accessor`)
+  }
+
+  const cloneFactory = function (spec: SyntheticProviderFixtureSpec) {
+    const value = kits.probe.syntheticProviderFixture(spec) as Record<string, unknown>
+    return Object.freeze({ ...value })
+  }
+  const clone = createFixture(cloneFactory as never)
+  assert.equal(kits.probe.isTrustedSyntheticFixture(clone), false, "a public copy is not trusted by the originating kit")
+  assert.equal(isTrustedSyntheticFixture(clone), false)
+  assert.deepEqual(publicOf(clone), reference)
+
+  const otherModule = createFixture(kits.clean.syntheticProviderFixture as never)
+  assert.equal(kits.clean.isTrustedSyntheticFixture(otherModule), true)
+  assert.equal(kits.probe.isTrustedSyntheticFixture(otherModule), false)
+  assert.equal(isTrustedSyntheticFixture(otherModule), false)
+  assert.throws(
+    () =>
+      createFixture((spec) =>
+        pinnedSyntheticProviderFixture({ ...spec, uncertain: Object.freeze({ method: "unexpected_method" }) }),
+      ),
+    /SYNTHETIC_FIXTURE_INVALID/,
+    "hidden uncertainty added on the public fixture is rejected",
+  )
+})
+
+test("observes the originating kit's complete serialized fixture and actual adapters and rejects hidden substitutions", async () => {
+  const kits = await loadFixtureKits()
+  const loaded = await loadObservedFixture()
+  assert.equal(loaded.kits.probe.directory, kits.probe.directory)
+  assert.equal(kits.probe.isTrustedSyntheticFixture(loaded.fixture), true)
+  assert.equal(isTrustedSyntheticFixture(loaded.fixture), false)
+  assert.equal(kits.clean.isTrustedSyntheticFixture(loaded.fixture), false)
+  verifyMetaviewObservedFixture(loaded.observation)
+  assert.deepEqual(loaded.observation.serialized, expectedObservation({
+    plugin: "metaview",
+    accounts: [
+      { alias: "work", credential: "synthetic-metaview-work", profile: {} },
+      { alias: "personal", credential: "synthetic-metaview-personal", profile: {} },
+    ],
+    state: createMetaviewFixtureState(),
+    inputs: METAVIEW_INPUTS,
+    expectedEffects: METAVIEW_EXPECTED_EFFECTS,
+    answerAsk: metaviewAnswerAsk,
+    mcp: { tools: METAVIEW_MCP_TOOLS, call: callMetaviewMcp },
+  }).serialized)
+
+  let originalReference: ReturnType<typeof expectedObservation> | undefined
+  let returned: unknown
+  const factory = function (spec: SyntheticProviderFixtureSpec) {
+    originalReference = expectedObservation(spec)
+    assert.equal(spec.mcp?.call, callMetaviewMcp)
+    assert.equal(spec.answerAsk, metaviewAnswerAsk)
+    returned = kits.probe.syntheticProviderFixture(spec)
+    return returned
+  }
+  const fixture = createFixture(factory as never)
+  assert.equal(fixture, returned)
+  const observe = kits.probe.observe
+  assert.ok(observe !== undefined)
+  const observation = observe(fixture)
+  assert.ok(originalReference !== undefined)
+  assert.ok(isDeepStrictEqual(observation.serialized, originalReference.serialized))
+  assert.deepEqual(Object.keys(observation.adapters).sort(), ["answerAsk", "mcpCall"])
+  assert.equal(observation.adapters.answerAsk, originalReference.adapters["answerAsk"])
+  assert.equal(observation.adapters.mcpCall, originalReference.adapters["mcpCall"])
+  assert.equal(observation.adapters.answerAsk, metaviewAnswerAsk)
+  assert.equal(observation.adapters.mcpCall, callMetaviewMcp)
+  verifyMetaviewObservedFixture(observation)
+
+  const answerAsk = observation.adapters.answerAsk
+  const mcpCall = observation.adapters.mcpCall
+  assert.ok(answerAsk !== undefined && mcpCall !== undefined)
+  assert.equal(await answerAsk({ action: "metaview.commit_screen_outreach", resources: ["work:update_screen_outreach"], probe: "refusal" }), "deny")
+  assert.equal(await answerAsk({ action: "metaview.commit_screen_outreach", resources: ["work:update_screen_outreach"], probe: "uncertain" }), "approve")
+  const state = createMetaviewFixtureState()
+  const before = structuredClone(state)
+  const effects: SyntheticEffectInput[] = []
+  const args = METAVIEW_RAW_MUTATION_ARGUMENTS["create_job_post_check"]
+  assert.ok(args !== undefined)
+  const context: SyntheticProviderContext = {
+    state,
+    account: "work",
+    credentials: { work: "synthetic-metaview-work", personal: "synthetic-metaview-personal" },
+    recordEffect(effect) {
+      effects.push(effect)
+    },
+  }
+  const output = await mcpCall(
+    { server: "metaview-work", account: "work", tool: "create_job_post_check", arguments: args },
+    context,
+  )
+  assert.deepEqual(output, expectedResponses["mcp:create_job_post_check"])
+  assert.equal(effects.length, 1)
+  assert.deepEqual(effectProblems(effects, before, state, METAVIEW_EXPECTED_EFFECTS["mcp:create_job_post_check"]), [])
+  const refusedState = structuredClone(state)
+  const refusedEffects: SyntheticEffectInput[] = []
+  await assert.rejects(() =>
+    mcpCall(
+      { server: "foreign-server", account: "work", tool: "create_job_post_check", arguments: args },
+      { ...context, state: refusedState, recordEffect: (effect) => refusedEffects.push(effect) },
+    ),
+  )
+  assert.deepEqual(refusedEffects, [])
+  assert.ok(sameJson(refusedState, state))
+
+  let hiddenReference: ReturnType<typeof expectedObservation> | undefined
+  const hiddenCallback = createFixture(function (spec: SyntheticProviderFixtureSpec) {
+    hiddenReference = expectedObservation(spec)
+    const callSubstitute = async () => null
+    return kits.probe.syntheticProviderFixture({
+      ...spec,
+      mcp: { ...spec.mcp, call: callSubstitute },
+    })
+  } as never)
+  const hiddenObserved = observe(hiddenCallback)
+  assert.ok(hiddenReference !== undefined)
+  assert.ok(isDeepStrictEqual(hiddenObserved.serialized, hiddenReference.serialized))
+  assert.notEqual(hiddenObserved.adapters.mcpCall, hiddenReference.adapters["mcpCall"])
+  assert.notEqual(hiddenObserved.adapters.mcpCall, callMetaviewMcp)
+  assert.throws(() => verifyMetaviewObservedFixture(hiddenObserved), /mcpCall adapter is not the fixture's own callback/)
+  assert.throws(() => createMetaviewFixtureProvider(hiddenObserved), /mcpCall adapter is not the fixture's own callback/)
+
+  let toolsReference: ReturnType<typeof expectedObservation> | undefined
+  const hiddenTools = createFixture(function (spec: SyntheticProviderFixtureSpec) {
+    toolsReference = expectedObservation(spec)
+    const tools = spec.mcp?.tools ?? []
+    return kits.probe.syntheticProviderFixture({
+      ...spec,
+      mcp: { ...spec.mcp, tools: tools.slice(0, -1) },
+    })
+  } as never)
+  const toolsObserved = observe(hiddenTools)
+  assert.ok(toolsReference !== undefined)
+  assert.equal(isDeepStrictEqual(toolsObserved.serialized, toolsReference.serialized), false)
+  assert.throws(() => verifyMetaviewObservedFixture(toolsObserved), /mcpTools differs from the independent reference/)
+  assert.throws(() => createMetaviewFixtureProvider(toolsObserved), /mcpTools differs from the independent reference/)
+
+  const cleanFixture = createFixture(kits.clean.syntheticProviderFixture as never)
+  assert.equal(kits.clean.isTrustedSyntheticFixture(cleanFixture), true)
+  assert.equal(kits.probe.isTrustedSyntheticFixture(cleanFixture), false)
+  assert.throws(() => observe(cleanFixture), /SYNTHETIC_FIXTURE_UNTRUSTED/)
+  assert.throws(() => verifyMetaviewObservedFixture(cleanFixture), /SYNTHETIC_FIXTURE_INVALID/)
+  assert.throws(() => createMetaviewFixtureProvider(cleanFixture as never), /SYNTHETIC_FIXTURE_INVALID/)
 })

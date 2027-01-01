@@ -18,7 +18,6 @@ import { readFileSync } from "node:fs"
 import { toolAction } from "@we-the-rebel-alliance/plugin-contract/access"
 import { accountName } from "@we-the-rebel-alliance/plugin-contract/accounts"
 import {
-  isTrustedSyntheticFixture,
   type SyntheticAsk,
   type SyntheticAskDecision,
   type SyntheticEffectInput,
@@ -39,6 +38,10 @@ export const METAVIEW_FIXTURE_NOW = Date.parse("2026-11-25T09:00:00.000Z")
 const PLUGIN = "metaview"
 const ALIASES = ["work", "personal"] as const
 type Alias = (typeof ALIASES)[number]
+const ACCOUNT_SPECS = [
+  { alias: "work", credential: "synthetic-metaview-work", profile: {} },
+  { alias: "personal", credential: "synthetic-metaview-personal", profile: {} },
+] as const
 
 /** Newer-kit MCP status value, kept local so the pinned dependency needs no newer type. */
 export type MetaviewMcpStatus =
@@ -1486,6 +1489,12 @@ const reviewOf = (accountState: Record<string, unknown>, id: string): Record<str
   return review
 }
 
+const jobPostOf = (accountState: Record<string, unknown>, id: string): Record<string, unknown> => {
+  const jobPost = listOf(accountState, "jobPosts").find((entry) => entry["id"] === id)
+  if (jobPost === undefined) throw new Error(`UNAVAILABLE: no synthetic job post ${id} for this account`)
+  return jobPost
+}
+
 const conversationOf = (accountState: Record<string, unknown>, id: string): Record<string, unknown> => {
   const row = listOf(accountState, "conversations").find((entry) => String(entry["id"]) === id)
   if (row === undefined) throw new Error(`UNAVAILABLE: no synthetic conversation ${id} for this account`)
@@ -1789,8 +1798,7 @@ function applyMutation(
       if (commentId === undefined) throw new Error("UNAVAILABLE: invalid resolve_job_post_suggestion fixture request: comment_id is required")
       const jobPostId = stringOf(input["job_post_id"])
       if (jobPostId === undefined) throw new Error("UNAVAILABLE: invalid resolve_job_post_suggestion fixture request: job_post_id is required")
-      const jobPost = listOf(accountState, "jobPosts").find((entry) => entry["id"] === jobPostId)
-      if (jobPost === undefined) throw new Error(`UNAVAILABLE: no synthetic job post ${jobPostId} for this account`)
+      const jobPost = jobPostOf(accountState, jobPostId)
       if (jobPost["editable"] !== true) throw new Error(`UNAVAILABLE: synthetic job post ${jobPostId} is not editable`)
       const baseVersionId = stringOf(input["base_version_id"])
       const baseCount = input["base_version_operations_count"]
@@ -2170,6 +2178,8 @@ function applyMutation(
       if (jobPostId === undefined || checkIds.length === 0 || checkIds.length > 100) {
         throw new Error("UNAVAILABLE: run_job_post_checks needs job_post_id and check_ids")
       }
+      const jobPost = jobPostOf(accountState, jobPostId)
+      if (jobPost["editable"] !== true) throw new Error(`UNAVAILABLE: synthetic job post ${jobPostId} is not editable`)
       const runs = listOf(accountState, "jobPostCheckRuns")
       if (runs.some((entry) => entry["id"] === jobPostId)) throw new Error(`UNAVAILABLE: job post checks for ${jobPostId} already ran`)
       runs.push({ id: jobPostId, job_post_id: jobPostId, check_ids: checkIds, status: "queued", request: copyInput() })
@@ -2181,6 +2191,10 @@ function applyMutation(
       const jobPostId = stringOf(input["job_post_id"])
       const requestId = stringOf(input["request_id"])
       if (jobPostId === undefined && requestId === undefined) throw new Error("UNAVAILABLE: creating a job post needs request_id")
+      if (jobPostId !== undefined) {
+        const jobPost = jobPostOf(accountState, jobPostId)
+        if (jobPost["editable"] !== true) throw new Error(`UNAVAILABLE: synthetic job post ${jobPostId} is not editable`)
+      }
       const target = jobPostId ?? requestId
       if (target === undefined) throw new Error("UNAVAILABLE: send_job_post_message has no target")
       const messages = listOf(accountState, "jobPostMessages")
@@ -2332,11 +2346,139 @@ function optionProblems(value: unknown, where: string): string[] {
   return problems
 }
 
-const fixtureSpecs = new WeakMap<SyntheticProviderFixture, MetaviewFixtureSpec>()
+function equalData(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true
+  if (typeof left !== typeof right || left === null || right === null) return false
+  if (Array.isArray(left) || Array.isArray(right)) {
+    if (!Array.isArray(left) || !Array.isArray(right) || left.length !== right.length) return false
+    return left.every((item, index) => equalData(item, right[index]))
+  }
+  if (typeof left !== "object" || typeof right !== "object") return false
+  const leftRecord = left as Record<string, unknown>
+  const rightRecord = right as Record<string, unknown>
+  const leftKeys = Object.keys(leftRecord).sort()
+  const rightKeys = Object.keys(rightRecord).sort()
+  if (leftKeys.length !== rightKeys.length || leftKeys.some((key, index) => key !== rightKeys[index])) return false
+  return leftKeys.every((key) => equalData(leftRecord[key], rightRecord[key]))
+}
+
+function publicDataProblems(value: unknown, where: string, active = new Set<object>()): string[] {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return []
+  if (typeof value === "number") return Number.isFinite(value) ? [] : [`${where} is not a finite number`]
+  if (typeof value !== "object") return [`${where} is not JSON public fixture data`]
+  if (active.has(value)) return [`${where} contains a cycle`]
+  const problems: string[] = []
+  if (!Object.isFrozen(value)) problems.push(`${where} is not frozen`)
+  const array = Array.isArray(value)
+  const prototype = Object.getPrototypeOf(value)
+  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) {
+    problems.push(`${where} has an unexpected prototype`)
+    return problems
+  }
+  const keys = Reflect.ownKeys(value)
+  active.add(value)
+  if (array) {
+    if (keys.length !== value.length + 1) problems.push(`${where} has extra or missing array properties`)
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)
+      if (descriptor === undefined) {
+        problems.push(`${where} lacks descriptor for ${String(key)}`)
+        continue
+      }
+      if (!("value" in descriptor)) {
+        problems.push(`${where}.${String(key)} is an accessor`)
+        continue
+      }
+      if (descriptor.configurable || descriptor.writable) problems.push(`${where}.${String(key)} is not read-only and non-configurable`)
+      if (typeof key === "symbol") {
+        problems.push(`${where} has a symbol key`)
+        continue
+      }
+      if (key === "length") {
+        if (descriptor.enumerable) problems.push(`${where}.length is enumerable`)
+        continue
+      }
+      if (!/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length) {
+        problems.push(`${where} has a non-index array key ${key}`)
+        continue
+      }
+      if (!descriptor.enumerable) problems.push(`${where}[${key}] is not enumerable`)
+      problems.push(...publicDataProblems(descriptor.value, `${where}[${key}]`, active))
+    }
+  } else {
+    for (const key of keys) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key)
+      if (descriptor === undefined) {
+        problems.push(`${where} lacks descriptor for ${String(key)}`)
+        continue
+      }
+      if (!("value" in descriptor)) {
+        problems.push(`${where}.${String(key)} is an accessor`)
+        continue
+      }
+      if (descriptor.configurable || descriptor.writable) problems.push(`${where}.${String(key)} is not read-only and non-configurable`)
+      if (typeof key === "symbol") {
+        problems.push(`${where} has a symbol key`)
+        continue
+      }
+      if (!descriptor.enumerable) problems.push(`${where}.${key} is not enumerable`)
+      problems.push(...publicDataProblems(descriptor.value, `${where}.${key}`, active))
+    }
+  }
+  active.delete(value)
+  return problems
+}
+
+function publicFixtureProblems(result: unknown, expected: Readonly<Record<string, unknown>>, controls: MetaviewFixtureControls): string[] {
+  if (typeof result !== "object" || result === null || Array.isArray(result)) return ["the fixture factory returned no public fixture object"]
+  const problems = publicDataProblems(result, "fixture")
+  if (problems.length > 0) return problems
+  const prototype = Object.getPrototypeOf(result)
+  if (prototype !== Object.prototype && prototype !== null) return ["fixture has an unexpected prototype"]
+  const record = result as Record<string, unknown>
+  const ownKeys = Reflect.ownKeys(record)
+  const expectedKeys = new Set(["kind", "plugin", "accounts", "state", "inputs", "expectedEffects"])
+  if (Object.hasOwn(expected, "uncertain")) expectedKeys.add("uncertain")
+  for (const key of ownKeys) {
+    if (typeof key !== "string") return ["fixture has a symbol own key"]
+    if (!expectedKeys.has(key) && key !== "options" && key !== "mcpStatus") return [`fixture has an unexpected own key ${key}`]
+  }
+  for (const key of expectedKeys) {
+    if (!Object.hasOwn(record, key)) return [`fixture lacks the own key ${key}`]
+  }
+  const data: Record<string, unknown> = {}
+  for (const key of ownKeys) {
+    if (typeof key !== "string") continue
+    const descriptor = Object.getOwnPropertyDescriptor(record, key)
+    if (descriptor === undefined || !("value" in descriptor)) return [`fixture.${key} is not a data property`]
+    data[key] = descriptor.value
+  }
+  if (!equalData(data["kind"], "synthetic-provider-fixture")) return ["fixture.kind is not the synthetic provider fixture marker"]
+  for (const key of expectedKeys) {
+    if (!equalData(data[key], expected[key])) return [`fixture.${key} differs from the immutable pre-factory expectation`]
+  }
+  if (Object.hasOwn(data, "options") && !equalData(data["options"], controls.options ?? {})) return ["fixture.options differs from the expected controlled value"]
+  if (Object.hasOwn(data, "mcpStatus") && !equalData(data["mcpStatus"], controls.mcpStatus ?? {})) return ["fixture.mcpStatus differs from the expected controlled value"]
+  return []
+}
+
+function expectedPublicSpec(controls: MetaviewFixtureControls): Record<string, unknown> {
+  return {
+    kind: "synthetic-provider-fixture",
+    plugin: PLUGIN,
+    accounts: clone(ACCOUNT_SPECS),
+    state: createMetaviewFixtureState(),
+    inputs: clone(inputs),
+    expectedEffects: clone(expectedEffects),
+    ...(controls.options === undefined ? {} : { options: clone(controls.options) }),
+    ...(controls.mcpStatus === undefined ? {} : { mcpStatus: clone(controls.mcpStatus) }),
+  }
+}
 
 /**
  * Build the fixture with any public `syntheticProviderFixture` factory. Passing a newer contract's factory lets a
- * separate `runConformance` exercise this same fixture without changing the pinned dependency.
+ * separate `runConformance` exercise this same fixture without changing the pinned dependency. The caller verifies
+ * trust with its own matching public verifier; this wrapper validates the complete frozen public descriptors and data.
  */
 export function createFixture(factory: FixtureFactory = syntheticProviderFixture, controls: MetaviewFixtureControls = {}): SyntheticProviderFixture {
   if (controls.options !== undefined) {
@@ -2345,12 +2487,12 @@ export function createFixture(factory: FixtureFactory = syntheticProviderFixture
       throw new Error(`SYNTHETIC_FIXTURE_INVALID: ${problems.join("; ")}. Next step: remove authority, execution and prototype keys from fixture controls.`)
     }
   }
+  if (controls.mcpStatus !== undefined && !plain(controls.mcpStatus)) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: mcpStatus must be an object. Next step: pass MCP status by server name.")
+  }
   const spec: MetaviewFixtureSpec = {
     plugin: PLUGIN,
-    accounts: [
-      { alias: "work", credential: "synthetic-metaview-work", profile: {} },
-      { alias: "personal", credential: "synthetic-metaview-personal", profile: {} },
-    ],
+    accounts: clone(ACCOUNT_SPECS),
     state: createMetaviewFixtureState(),
     inputs: clone(inputs),
     expectedEffects: clone(expectedEffects),
@@ -2362,33 +2504,104 @@ export function createFixture(factory: FixtureFactory = syntheticProviderFixture
     ...(controls.options === undefined ? {} : { options: clone(controls.options) }),
     ...(controls.mcpStatus === undefined ? {} : { mcpStatus: clone(controls.mcpStatus) }),
   }
-  const expectedPublic = deepFreeze({
-    plugin: spec.plugin,
-    accounts: clone(spec.accounts),
-    state: clone(spec.state),
-    inputs: clone(spec.inputs),
-    expectedEffects: clone(spec.expectedEffects),
-  })
+  const expected = deepFreeze(expectedPublicSpec(controls))
   const result = factory(spec)
-  if (!isTrustedSyntheticFixture(result)) {
-    throw new Error("SYNTHETIC_FIXTURE_INVALID: the fixture factory returned an untrusted value. Next step: return syntheticProviderFixture(spec).")
+  const problems = publicFixtureProblems(result, expected, controls)
+  if (problems.length > 0) {
+    throw new Error(`SYNTHETIC_FIXTURE_INVALID: ${problems.join("; ")}. Next step: return the public factory's frozen fixture unchanged.`)
   }
-  const returnedPublic = {
-    plugin: result.plugin,
-    accounts: result.accounts,
-    state: result.state,
-    inputs: result.inputs,
-    expectedEffects: result.expectedEffects,
-  }
-  if (!sameData(returnedPublic, expectedPublic)) {
-    throw new Error("SYNTHETIC_FIXTURE_INVALID: the fixture factory returned a substituted plugin, account, state, input or expected-effect value. Next step: return syntheticProviderFixture(spec) unchanged.")
-  }
-  fixtureSpecs.set(result, spec)
-  return result
+  return result as SyntheticProviderFixture
 }
 
 /** The trusted programmatic fixture, consumable by the public conformance surface. */
 export const metaviewSyntheticFixture: SyntheticProviderFixture = createFixture()
+
+export interface MetaviewFixtureSerialized {
+  readonly plugin: string
+  readonly accounts: readonly { readonly alias: string; readonly credential?: string; readonly profile?: Readonly<Record<string, unknown>> }[]
+  readonly state: Readonly<Record<string, unknown>>
+  readonly inputs: Readonly<Record<string, Readonly<Record<string, unknown>>>>
+  readonly expectedEffects: Readonly<Record<string, unknown>>
+  readonly uncertain?: { readonly method: string }
+  readonly mcpTools: readonly SyntheticMcpTool[]
+  readonly hasFetch: boolean
+  readonly hasAnswerAsk: boolean
+  readonly hasMcp: boolean
+  readonly hasMcpCall: boolean
+  readonly [key: string]: unknown
+}
+
+export interface MetaviewFixtureAdapters {
+  readonly fetch?: unknown
+  readonly answerAsk?: (ask: SyntheticAsk) => SyntheticAskDecision | Promise<SyntheticAskDecision>
+  readonly mcpCall?: (call: SyntheticMcpCall, context: SyntheticProviderContext) => unknown | Promise<unknown>
+}
+
+export interface MetaviewObservedFixture {
+  readonly serialized: MetaviewFixtureSerialized
+  readonly adapters: MetaviewFixtureAdapters
+}
+
+function expectedSerializedReference(): MetaviewFixtureSerialized & Record<string, unknown> {
+  return {
+    plugin: PLUGIN,
+    accounts: clone(ACCOUNT_SPECS),
+    state: createMetaviewFixtureState(),
+    inputs: clone(inputs),
+    expectedEffects: clone(expectedEffects),
+    mcpTools: clone(mcpTools),
+    hasFetch: false,
+    hasAnswerAsk: true,
+    hasMcp: true,
+    hasMcpCall: true,
+  }
+}
+
+/** Validate the originating kit's complete serialized fixture and actual adapter identities. */
+export function verifyMetaviewObservedFixture(observed: unknown): asserts observed is MetaviewObservedFixture {
+  if (!plain(observed)) throw new Error(`SYNTHETIC_FIXTURE_INVALID: the originating kit observation must be an object.`)
+  const observedKeys = Object.keys(observed).sort()
+  if (observedKeys.length !== 2 || observedKeys[0] !== "adapters" || observedKeys[1] !== "serialized") {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the originating kit observation must hold exactly serialized and adapters.")
+  }
+  const serialized = observed["serialized"]
+  const adapters = observed["adapters"]
+  if (!plain(serialized) || !plain(adapters)) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the originating kit observation must hold serialized and adapters objects.")
+  }
+  const expected = expectedSerializedReference()
+  const serializedKeys = Object.keys(serialized)
+  const expectedKeys = Object.keys(expected)
+  const allowedExtra = new Set(["options", "mcpStatus"])
+  for (const key of serializedKeys) {
+    if (!expectedKeys.includes(key) && !allowedExtra.has(key)) {
+      throw new Error(`SYNTHETIC_FIXTURE_INVALID: the originating kit serialized fixture has an unexpected field ${key}.`)
+    }
+  }
+  for (const key of expectedKeys) {
+    if (!Object.hasOwn(serialized, key)) {
+      throw new Error(`SYNTHETIC_FIXTURE_INVALID: the originating kit serialized fixture lacks ${key}.`)
+    }
+    if (!equalData(serialized[key], expected[key as keyof typeof expected])) {
+      throw new Error(`SYNTHETIC_FIXTURE_INVALID: the originating kit serialized fixture ${key} differs from the independent reference.`)
+    }
+  }
+  for (const key of allowedExtra) {
+    if (Object.hasOwn(serialized, key) && !equalData(serialized[key], {})) {
+      throw new Error(`SYNTHETIC_FIXTURE_INVALID: the originating kit serialized fixture ${key} is not the empty default.`)
+    }
+  }
+  const adapterKeys = Object.keys(adapters).sort()
+  if (adapterKeys.length !== 2 || adapterKeys[0] !== "answerAsk" || adapterKeys[1] !== "mcpCall") {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the originating kit adapters are not the fixture's answerAsk and mcpCall.")
+  }
+  if (adapters["answerAsk"] !== metaviewAnswerAsk) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the originating kit answerAsk adapter is not the fixture's own callback.")
+  }
+  if (adapters["mcpCall"] !== callMetaviewMcp) {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the originating kit mcpCall adapter is not the fixture's own callback.")
+  }
+}
 
 export interface MetaviewFixtureAttempt {
   readonly tool: string
@@ -2408,17 +2621,19 @@ export interface MetaviewFixtureProvider {
   readonly ctx: ProviderHost
 }
 
-/** A ProviderHost over mutable fixture state, driven through the trusted fixture's own tools and adapter. */
-export function createMetaviewFixtureProvider(fixture: SyntheticProviderFixture = metaviewSyntheticFixture): MetaviewFixtureProvider {
-  if (!isTrustedSyntheticFixture(fixture)) throw new Error("SYNTHETIC_FIXTURE_INVALID: the provider needs a trusted synthetic fixture")
-  const spec = fixtureSpecs.get(fixture)
-  if (spec === undefined) throw new Error("SYNTHETIC_FIXTURE_INVALID: the provider needs a fixture built by createFixture")
-  const mcp = spec.mcp
-  const fixtureCall = mcp?.call
-  if (mcp === undefined || typeof fixtureCall !== "function") {
-    throw new Error("SYNTHETIC_FIXTURE_INVALID: the fixture has no MCP adapter to consume")
+export interface MetaviewFixtureProviderOptions {
+  readonly afterEffectFault?: ((tool: string) => boolean | undefined) | undefined
+}
+
+/** A ProviderHost over mutable fixture state, driven through the originating kit's observed tools and adapter. */
+export function createMetaviewFixtureProvider(observed: MetaviewObservedFixture, options: MetaviewFixtureProviderOptions = {}): MetaviewFixtureProvider {
+  verifyMetaviewObservedFixture(observed)
+  const serialized = observed.serialized
+  const fixtureCall = observed.adapters.mcpCall
+  if (typeof fixtureCall !== "function") {
+    throw new Error("SYNTHETIC_FIXTURE_INVALID: the observed fixture has no MCP adapter to consume")
   }
-  const state = clone(spec.state ?? {})
+  const state = clone(serialized.state) as Record<string, unknown>
   const effects: MetaviewFixtureProvider["effects"] = []
   const attempts: MetaviewFixtureAttempt[] = []
   const credentials = { work: "synthetic-metaview-work", personal: "synthetic-metaview-personal" }
@@ -2426,7 +2641,7 @@ export function createMetaviewFixtureProvider(fixture: SyntheticProviderFixture 
   const hostTools: { readonly id: string; execute(input: unknown): Promise<unknown> }[] = []
   for (const alias of ALIASES) {
     const server = accountName(PLUGIN, alias)
-    for (const toolSpec of mcp.tools) {
+    for (const toolSpec of serialized.mcpTools) {
       const id = toolAction(server, toolSpec.name)
       const execute = async (rawInput: unknown): Promise<unknown> => {
         const recorded = rawInput === undefined ? undefined : structuredClone(rawInput)
@@ -2444,6 +2659,9 @@ export function createMetaviewFixtureProvider(fixture: SyntheticProviderFixture 
           credentials,
           recordEffect(effect) {
             effects.push({ tool: toolSpec.name, account: alias, arguments: recorded, effect })
+            if (options.afterEffectFault?.(toolSpec.name) === true) {
+              throw new Error("post-effect fault")
+            }
           },
         }
         try {

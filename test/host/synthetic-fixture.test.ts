@@ -32,6 +32,7 @@ import {
   METAVIEW_RAW_MUTATION_ARGUMENTS,
   type MetaviewFixtureProvider,
 } from "../conformance/synthetic-fixture.ts"
+import { disposeFixtureKits, loadObservedFixture } from "../support/observed-fixture.ts"
 import { effectProblems, sameJson } from "../support/synthetic-effects.ts"
 
 const root = realpathSync(fileURLToPath(new URL("../..", import.meta.url)))
@@ -40,6 +41,7 @@ const ENV_KEYS = ["HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", 
 
 const temporaryDirectories: string[] = []
 after(() => {
+  disposeFixtureKits()
   for (const directory of temporaryDirectories) rmSync(directory, { recursive: true, force: true })
 })
 
@@ -221,7 +223,7 @@ async function startHarness(options: {
   readonly databasePath?: string
 } = {}): Promise<HostHarness> {
   const entry = packedEntry()
-  const provider = options.provider ?? createMetaviewFixtureProvider()
+  const provider = options.provider ?? createMetaviewFixtureProvider((await loadObservedFixture()).observation)
   const initial = createMetaviewFixtureState()
   const directory = options.directory ?? mkdtempSync(join(tmpdir(), "metaview-fixture-project-"))
   if (options.directory === undefined) temporaryDirectories.push(directory)
@@ -751,7 +753,18 @@ function ownerRead(alias: "work" | "personal", output: unknown = IDENTITIES[alia
   }
 }
 
-function assertSearchAttempt(attempt: MetaviewFixtureProvider["attempts"][number] | undefined, alias: "work" | "personal"): void {
+function expectedRelativeFilterValue(anchor: string, asOf: string): number {
+  const anchorMs = Date.parse(anchor)
+  const nowMs = Date.parse(asOf)
+  assert.ok(Number.isFinite(anchorMs) && Number.isFinite(nowMs), "the exact time-filter anchors are valid times")
+  return -Math.max(1, Math.ceil((nowMs - anchorMs) / 1000) + 1)
+}
+
+function assertSearchAttempt(
+  attempt: MetaviewFixtureProvider["attempts"][number] | undefined,
+  alias: "work" | "personal",
+  timing: { readonly anchor: string; readonly asOf: string },
+): void {
   assert.ok(attempt !== undefined, "the owner read and search attempt are both present")
   assert.equal(attempt.tool, "search_conversations")
   assert.equal(attempt.server, accountName("metaview", alias))
@@ -778,22 +791,32 @@ function assertSearchAttempt(attempt: MetaviewFixtureProvider["attempts"][number
   const filters = args["filters"] as unknown[]
   assert.equal(filters.length, 1)
   const filter = filters[0] as Record<string, unknown>
+  assert.deepEqual(Object.keys(filter).sort(), ["field_id", "operation", "value"])
   assert.equal(filter["field_id"], "default:start_time")
   assert.equal(filter["operation"], "after")
   const value = filter["value"] as Record<string, unknown>
+  assert.deepEqual(Object.keys(value).sort(), ["scope", "value"])
   assert.equal(value["scope"], "relative")
   assert.equal(typeof value["value"], "number")
-  assert.ok(Number(value["value"]) < 0)
+  assert.equal(
+    value["value"],
+    expectedRelativeFilterValue(timing.anchor, timing.asOf),
+    "the exact relative time filter matches the response clock and anchor",
+  )
 }
 
-function assertReadAttempts(provider: MetaviewFixtureProvider, sequence: readonly { readonly alias: "work" | "personal"; readonly kind: "owner" | "search"; readonly output?: unknown }[]): void {
+type ExpectedReadAttempt =
+  | { readonly alias: "work" | "personal"; readonly kind: "owner"; readonly output?: unknown }
+  | { readonly alias: "work" | "personal"; readonly kind: "search"; readonly anchor: string; readonly asOf: string }
+
+function assertReadAttempts(provider: MetaviewFixtureProvider, sequence: readonly ExpectedReadAttempt[]): void {
   assert.equal(provider.attempts.length, sequence.length, "the continuous ordered provider attempts")
   for (const [index, expected] of sequence.entries()) {
     const attempt = provider.attempts[index]
     if (expected.kind === "owner") {
       assert.deepEqual(attempt, ownerRead(expected.alias, expected.output))
     } else {
-      assertSearchAttempt(attempt, expected.alias)
+      assertSearchAttempt(attempt, expected.alias, { anchor: expected.anchor, asOf: expected.asOf })
     }
   }
 }
@@ -805,7 +828,7 @@ function assertEventPage(
     readonly events: readonly unknown[]
     readonly more: boolean
   },
-): string {
+): { readonly cursor: string; readonly asOf: string } {
   assert.equal(result.ok, true, result.ok ? "" : `${result.code}: ${result.message}`)
   assert.ok(typeof result.answer === "object" && result.answer !== null && !Array.isArray(result.answer))
   const answer = result.answer as Record<string, unknown>
@@ -827,7 +850,7 @@ function assertEventPage(
     trust: "untrusted",
     plugin: "@we-the-rebel-alliance/metaview-plugin",
   })
-  return String(cursor)
+  return { cursor: String(cursor), asOf: String(asOf) }
 }
 
 function writeSuccess(alias: "work" | "personal", tool: string, args: unknown, output: unknown) {
@@ -1089,6 +1112,76 @@ test("the byte-checked packed entry drives all nine action pairs, declines, appr
   }
 })
 
+test("an uncertain post-application fault leaves applied state and one effect and a replay makes no second write", { timeout: 300_000 }, async () => {
+  const provider = createMetaviewFixtureProvider((await loadObservedFixture()).observation, {
+    afterEffectFault: (tool) => tool === "update_screen_outreach",
+  })
+  const harness = await startHarness({ provider })
+  try {
+    const allow = await harness.session(OPEN)
+    const before = structuredClone(provider.state)
+    const input = METAVIEW_ACTION_INPUTS["metaview.screen-outreach"]
+    assert.ok(input !== undefined)
+    const expectedPlan = ACTION_EXPECTED_PLANS["metaview.screen-outreach"]
+    assert.ok(expectedPlan !== undefined)
+    const preview = await harness.rpc("plan_screen_outreach", { account: "work", ...input }, allow)
+    const planId = assertPlanReply(preview, expectedPlan)
+    const previewAttempts = [ownerRead("work")]
+    assertAttempts(provider, previewAttempts)
+    assert.equal(provider.effects.length, 0)
+    assert.ok(sameJson(provider.state, before))
+
+    const askSession = await harness.session([...OPEN, { action: "metaview.commit_screen_outreach", resource: "*", effect: "ask" }])
+    const approver = answerPermissions(harness.host, askSession, {
+      action: "metaview.commit_screen_outreach",
+      resources: ["work:update_screen_outreach"],
+      alias: "work",
+      decision: "once",
+      beforeReply: () => assertAttempts(provider, previewAttempts),
+    })
+    let uncertainResult: RpcResult
+    try {
+      uncertainResult = await harness.rpc("commit_screen_outreach", { planId }, askSession)
+    } finally {
+      await approver.stop()
+    }
+    assert.equal(approver.replied(), 1, "the uncertain commit awaited one fresh approval")
+    assert.equal(uncertainResult.ok, false, "an uncertain post-application fault must fail closed")
+    assert.equal(uncertainResult.code, "UNAVAILABLE")
+    const uncertainMessage = uncertainResult.message ?? ""
+    assert.ok(uncertainMessage.includes("commit_screen_outreach was dispatched, but its outcome could not be confirmed:"))
+    assert.ok(uncertainMessage.includes("Metaview's update_screen_outreach failed: post-effect fault"), uncertainMessage)
+    const expectedArgs = METAVIEW_ACTION_TOOL_ARGUMENTS["commit_screen_outreach"]
+    assert.ok(expectedArgs !== undefined)
+    assertAttempts(provider, [
+      ...previewAttempts,
+      ownerRead("work"),
+      writeFailure("work", "update_screen_outreach", expectedArgs, "post-effect fault"),
+    ])
+    assert.equal(provider.effects.length, 1)
+    assert.deepEqual(
+      effectProblems(
+        provider.effects.map((entry) => entry.effect),
+        before,
+        provider.state,
+        METAVIEW_EXPECTED_EFFECTS["commit_screen_outreach"],
+      ),
+      [],
+      "the uncertain write still applied exactly one complete expected effect and state",
+    )
+    const stateAfterUncertain = structuredClone(provider.state)
+    const attemptsAfterUncertain = provider.attempts.length
+    const replay = await harness.rpc("commit_screen_outreach", { planId }, allow)
+    assert.equal(replay.ok, false, "the uncertain plan is not replayed as a second accepted operation")
+    assert.equal(replay.code, "PLAN_USED")
+    assert.equal(provider.attempts.length, attemptsAfterUncertain, "the uncertain replay made no second provider attempt")
+    assert.equal(provider.effects.length, 1, "the uncertain replay recorded no second effect")
+    assert.ok(sameJson(provider.state, stateAfterUncertain), "the uncertain replay changed no provider state")
+  } finally {
+    await harness.cleanup()
+  }
+})
+
 test("the packed host drives all 73 declared tools per alias and all 27 raw mutating routes with exact effects and attempts", { timeout: 300_000 }, async () => {
   const harness = await startHarness()
   try {
@@ -1158,22 +1251,71 @@ test("the packed host drives all 73 declared tools per alias and all 27 raw muta
     assert.equal(harness.provider.effects.length, 0, "the notes-source list recorded an effect")
     assert.ok(sameJson(harness.provider.state, listBefore), "the notes-source list changed state")
 
-    const personalArgs = METAVIEW_RAW_MUTATION_ARGUMENTS["create_job_post_check"]
-    assert.ok(personalArgs !== undefined)
-    harness.resetState()
-    const workBefore = structuredClone((harness.provider.state["accounts"] as Record<string, unknown>)["work"])
-    const personalTool = tools.find((entry) => entry.id === "metaview-personal_create_job_post_check")
-    assert.ok(personalTool !== undefined)
-    const personalResult = await personalTool.execute(personalArgs, {
-      ...harness.toolContext("create_job_post_check", index++),
-      sessionID: session,
-    })
-    const personalExpectedResponse = METAVIEW_EXPECTED_RESPONSES["mcp:create_job_post_check"]
-    assert.deepEqual(personalResult.output, personalExpectedResponse, "personal raw reply")
-    assertAttempts(harness.provider, [writeSuccess("personal", "create_job_post_check", personalArgs, personalExpectedResponse)])
-    assert.ok(sameJson((harness.provider.state["accounts"] as Record<string, unknown>)["work"], workBefore), "personal call leaked into work")
-    assert.equal(harness.provider.effects.length, 1)
-    assert.equal(harness.provider.effects[0]?.effect.account, "personal")
+    const personalProvider = createMetaviewFixtureProvider((await loadObservedFixture()).observation)
+    const personalHarness = await startHarness({ provider: personalProvider, access: "ask-changes", includePermission: false })
+    try {
+      const personalTools = await personalHarness.toolDomain.list()
+      const personalArgs = METAVIEW_RAW_MUTATION_ARGUMENTS["create_job_post_check"]
+      assert.ok(personalArgs !== undefined)
+      const personalBefore = personalHarness.resetState()
+      const workBefore = structuredClone((personalProvider.state["accounts"] as Record<string, unknown>)["work"])
+      const personalTool = personalTools.find((entry) => entry.id === "metaview-personal_create_job_post_check")
+      assert.ok(personalTool !== undefined)
+      const personalSession = await personalHarness.session([
+        ...OPEN,
+        { action: "metaview-personal_create_job_post_check", resource: "*", effect: "ask" },
+      ])
+      const personalApprover = answerPermissions(personalHarness.host, personalSession, {
+        action: "metaview-personal_create_job_post_check",
+        resources: ["*"],
+        alias: "personal",
+        decision: "once",
+        beforeReply: () => assertAttempts(personalProvider, []),
+      })
+      let personalResult: { readonly output?: unknown }
+      try {
+        personalResult = await personalTool.execute(personalArgs, {
+          ...personalHarness.toolContext("create_job_post_check", 0),
+          sessionID: personalSession,
+        })
+      } finally {
+        await personalApprover.stop()
+      }
+      assert.equal(personalApprover.replied(), 1, "the personal raw write awaited one fresh approval")
+      const personalExpectedResponse = METAVIEW_EXPECTED_RESPONSES["mcp:create_job_post_check"]
+      assert.deepEqual(personalResult.output, personalExpectedResponse, "personal raw reply")
+      assertAttempts(personalProvider, [writeSuccess("personal", "create_job_post_check", personalArgs, personalExpectedResponse)])
+      assert.equal(personalProvider.effects.length, 1)
+      const personalExpectedEffect = {
+        operation: "metaview.create_job_post_check",
+        account: "personal",
+        target: "Fixture raw job post check",
+        state: {
+          path: ["accounts", "personal", "jobPostChecks"],
+          identity: { title: "Fixture raw job post check" },
+          after: {
+            id: "check-1",
+            title: "Fixture raw job post check",
+            prompt: "Check the synthetic fixture job post for examples.",
+            check_type: 1,
+            request: personalArgs,
+          },
+        },
+      }
+      assert.deepEqual(
+        effectProblems(
+          personalProvider.effects.map((entry) => entry.effect),
+          personalBefore,
+          personalProvider.state,
+          personalExpectedEffect,
+        ),
+        [],
+        "personal raw write complete independent state",
+      )
+      assert.ok(sameJson((personalProvider.state["accounts"] as Record<string, unknown>)["work"], workBefore), "personal call leaked into work")
+    } finally {
+      await personalHarness.cleanup()
+    }
   } finally {
     await harness.cleanup()
   }
@@ -1184,7 +1326,7 @@ test("the packed host validates dynamic account durability, fresh permissions an
   const directory = mkdtempSync(join(tmpdir(), "metaview-fixture-account-project-"))
   temporaryDirectories.push(home, directory)
   const databasePath = join(home, "opencode.sqlite")
-  const provider = createMetaviewFixtureProvider()
+  const provider = createMetaviewFixtureProvider((await loadObservedFixture()).observation)
   const options = { provider, home, directory, databasePath } as const
   const addInput = { alias: "fixturetemp", label: "Fixture temp account" }
 
@@ -1375,17 +1517,22 @@ test("the packed host validates dynamic account durability, fresh permissions an
 })
 
 test("the packed host returns exact nonempty conversation pages across restarts with wrong-owner, wrong-alias and final-cursor refusal checks", { timeout: 300_000 }, async () => {
-  const provider = createMetaviewFixtureProvider()
+  const provider = createMetaviewFixtureProvider((await loadObservedFixture()).observation)
   const directory = mkdtempSync(join(tmpdir(), "metaview-fixture-cursor-"))
   temporaryDirectories.push(directory)
   const stateBefore = structuredClone(provider.state)
-  const reads: { readonly alias: "work" | "personal"; readonly kind: "owner" | "search"; readonly output?: unknown }[] = []
+  const SINCE = "2026-11-01T00:00:00.000Z"
+  const CURSOR_AFTER_9002 = WORK_EVENTS[1]?.occurred_at
+  const CURSOR_AFTER_9004 = WORK_EVENTS[3]?.occurred_at
+  assert.equal(typeof CURSOR_AFTER_9002, "string")
+  assert.equal(typeof CURSOR_AFTER_9004, "string")
+  const reads: ExpectedReadAttempt[] = []
   const first = await startHarness({ provider, directory })
   let cursor = ""
   let cursorAfter = ""
   try {
     const allow = await first.session(OPEN)
-    const missing = await first.rpc("events_list", { source: "conversations", since: "2026-11-01T00:00:00.000Z" }, allow)
+    const missing = await first.rpc("events_list", { source: "conversations", since: SINCE }, allow)
     assert.equal(missing.ok, false)
     assert.equal(missing.code, "ACCOUNT_REQUIRED")
     const unknown = await first.rpc("events_list", { account: "nobodyhere", source: "conversations" }, allow)
@@ -1397,22 +1544,26 @@ test("the packed host returns exact nonempty conversation pages across restarts 
 
     const page = await first.rpc(
       "events_list",
-      { account: "work", source: "conversations", since: "2026-11-01T00:00:00.000Z", limit: 2 },
+      { account: "work", source: "conversations", since: SINCE, limit: 2 },
       allow,
     )
-    cursor = assertEventPage(page, { account: "work", events: WORK_EVENTS.slice(0, 2), more: true })
-    reads.push({ alias: "work", kind: "owner" }, { alias: "work", kind: "search" })
+    const pageRecord = assertEventPage(page, { account: "work", events: WORK_EVENTS.slice(0, 2), more: true })
+    cursor = pageRecord.cursor
+    reads.push({ alias: "work", kind: "owner" }, { alias: "work", kind: "search", anchor: SINCE, asOf: pageRecord.asOf })
     assertReadAttempts(provider, reads)
     assert.equal(provider.effects.length, 0)
     assert.ok(sameJson(provider.state, stateBefore))
 
     const personalPage = await first.rpc(
       "events_list",
-      { account: "personal", source: "conversations", since: "2026-11-01T00:00:00.000Z", limit: 10 },
+      { account: "personal", source: "conversations", since: SINCE, limit: 10 },
       allow,
     )
-    assertEventPage(personalPage, { account: "personal", events: PERSONAL_EVENTS, more: false })
-    reads.push({ alias: "personal", kind: "owner" }, { alias: "personal", kind: "search" })
+    const personalRecord = assertEventPage(personalPage, { account: "personal", events: PERSONAL_EVENTS, more: false })
+    reads.push(
+      { alias: "personal", kind: "owner" },
+      { alias: "personal", kind: "search", anchor: SINCE, asOf: personalRecord.asOf },
+    )
     assertReadAttempts(provider, reads)
     assert.equal(provider.effects.length, 0)
     assert.ok(sameJson(provider.state, stateBefore))
@@ -1428,19 +1579,26 @@ test("the packed host returns exact nonempty conversation pages across restarts 
       { account: "work", source: "conversations", cursor, limit: 2 },
       allow,
     )
-    cursorAfter = assertEventPage(resumed, { account: "work", events: WORK_EVENTS.slice(2, 4), more: false })
+    const resumedRecord = assertEventPage(resumed, { account: "work", events: WORK_EVENTS.slice(2, 4), more: false })
+    cursorAfter = resumedRecord.cursor
     assert.notEqual(cursorAfter, cursor, "the two page cursors are distinguishable")
-    reads.push({ alias: "work", kind: "owner" }, { alias: "work", kind: "search" })
+    reads.push(
+      { alias: "work", kind: "owner" },
+      { alias: "work", kind: "search", anchor: String(CURSOR_AFTER_9002), asOf: resumedRecord.asOf },
+    )
     assertReadAttempts(provider, reads)
 
     const fresh = await second.rpc(
       "events_list",
-      { account: "work", source: "conversations", since: "2026-11-01T00:00:00.000Z", limit: 10 },
+      { account: "work", source: "conversations", since: SINCE, limit: 10 },
       allow,
     )
-    const freshCursor = assertEventPage(fresh, { account: "work", events: WORK_EVENTS, more: false })
-    assert.equal(freshCursor, cursorAfter, "the full page ends at the same final cursor")
-    reads.push({ alias: "work", kind: "owner" }, { alias: "work", kind: "search" })
+    const freshRecord = assertEventPage(fresh, { account: "work", events: WORK_EVENTS, more: false })
+    assert.equal(freshRecord.cursor, cursorAfter, "the full page ends at the same final cursor")
+    reads.push(
+      { alias: "work", kind: "owner" },
+      { alias: "work", kind: "search", anchor: SINCE, asOf: freshRecord.asOf },
+    )
     assertReadAttempts(provider, reads)
 
     const wrongAlias = await second.rpc(
@@ -1491,10 +1649,48 @@ test("the packed host returns exact nonempty conversation pages across restarts 
       { account: "work", source: "conversations", cursor: cursorAfter, limit: 2 },
       allow,
     )
-    const finalCursor = assertEventPage(finalPage, { account: "work", events: [], more: false })
-    assert.equal(finalCursor, cursorAfter, "resuming the final cursor after another restart keeps the final cursor")
-    reads.push({ alias: "work", kind: "owner" }, { alias: "work", kind: "search" })
+    const finalRecord = assertEventPage(finalPage, { account: "work", events: [], more: false })
+    assert.equal(finalRecord.cursor, cursorAfter, "resuming the final cursor after another restart keeps the final cursor")
+    reads.push(
+      { alias: "work", kind: "owner" },
+      { alias: "work", kind: "search", anchor: String(CURSOR_AFTER_9004), asOf: finalRecord.asOf },
+    )
     assertReadAttempts(provider, reads)
+
+    const finalWrongAlias = await third.rpc(
+      "events_list",
+      { account: "personal", source: "conversations", cursor: cursorAfter, limit: 2 },
+      allow,
+    )
+    assert.equal(finalWrongAlias.ok, false)
+    assert.equal(finalWrongAlias.code, "CURSOR_INVALID")
+    assert.ok((finalWrongAlias.message ?? "").includes("the cursor belongs to another plugin, source, account or scope"))
+    reads.push({ alias: "personal", kind: "owner" })
+    assertReadAttempts(provider, reads)
+
+    const workAccount = (provider.state["accounts"] as Record<string, Record<string, unknown>>)["work"]
+    assert.ok(workAccount !== undefined)
+    const identity = workAccount["identity"] as Record<string, unknown>
+    const originalParticipant = identity["participant_id"]
+    identity["participant_id"] = "synthetic-participant-work-other"
+    try {
+      const finalWrongOwner = await third.rpc(
+        "events_list",
+        { account: "work", source: "conversations", cursor: cursorAfter, limit: 2 },
+        allow,
+      )
+      assert.equal(finalWrongOwner.ok, false)
+      assert.equal(finalWrongOwner.code, "CURSOR_INVALID")
+      assert.ok((finalWrongOwner.message ?? "").includes("the cursor belongs to another signed-in owner for this account"))
+      reads.push({
+        alias: "work",
+        kind: "owner",
+        output: { ...IDENTITIES.work, participant_id: "synthetic-participant-work-other" },
+      })
+      assertReadAttempts(provider, reads)
+    } finally {
+      identity["participant_id"] = originalParticipant
+    }
     assert.equal(provider.effects.length, 0)
     assert.ok(sameJson(provider.state, stateBefore))
   } finally {
@@ -1581,11 +1777,15 @@ test("the packed host exposes raw mutating route declines and approvals through 
     }
     harness.resetState()
     const readSession = await harness.session(OPEN)
-    const read = await harness.rpc("events_list", { account: "work", source: "conversations", since: "2026-11-01T00:00:00.000Z", limit: 1 }, readSession)
+    const readSince = "2026-11-01T00:00:00.000Z"
+    const read = await harness.rpc("events_list", { account: "work", source: "conversations", since: readSince, limit: 1 }, readSession)
     assert.equal(read.ok, true, read.ok ? "" : `${read.code}: ${read.message}`)
+    const readAsOf = (read.answer as Record<string, unknown>)["asOf"]
+    assert.equal(typeof readAsOf, "string")
+    assert.ok(Number.isFinite(Date.parse(String(readAsOf))))
     assertReadAttempts(harness.provider, [
       { alias: "work", kind: "owner" },
-      { alias: "work", kind: "search" },
+      { alias: "work", kind: "search", anchor: readSince, asOf: String(readAsOf) },
     ])
     assert.equal(harness.provider.effects.length, 0, "the read after raw mutations recorded an effect")
   } finally {
@@ -1604,6 +1804,7 @@ test("the packed host routes a personal action to the personal server and refuse
     const personalScreen = (personalAccount["screens"] as Record<string, unknown>[]).find((screen) => screen["id"] === "scr-personal")
     assert.ok(personalScreen !== undefined)
 
+    const personalBefore = structuredClone(harness.provider.state)
     const preview = await harness.rpc("plan_screen_outreach", PERSONAL_OUTREACH_INPUT, allow)
     const planId = assertPlanReply(preview, PERSONAL_OUTREACH_PLAN)
     const personalUpdateArgs = {
@@ -1613,11 +1814,40 @@ test("the packed host routes a personal action to the personal server and refuse
       rationale: "Update one screening outreach because the signed-in user asked for it.",
     }
     const personalRawResponse = { screen_id: "scr-personal", status: "updated", version: 3 }
+    const personalScreenAfter = structuredClone(personalScreen)
+    ;(personalScreenAfter["active_version"] as Record<string, unknown>)["version"] = 3
+    ;(personalScreenAfter["outreach"] as Record<string, unknown>)["subject"] = "Personal synthetic subject"
+    personalScreenAfter["request"] = structuredClone(personalUpdateArgs)
+    const personalExpectedEffect = {
+      operation: "metaview.update_screen_outreach",
+      account: "personal",
+      target: "scr-personal",
+      state: {
+        path: ["accounts", "personal", "screens"],
+        identity: { id: "scr-personal" },
+        before: structuredClone(personalScreen),
+        after: personalScreenAfter,
+      },
+    }
     assertAttempts(harness.provider, [ownerRead("personal")])
     assert.equal(harness.provider.effects.length, 0)
     assert.ok(sameJson((harness.provider.state["accounts"] as Record<string, unknown>)["work"], workInitial), "personal preview leaked into work")
 
-    const committed = await harness.rpc("commit_screen_outreach", { planId }, allow)
+    const commitSession = await harness.session([...OPEN, { action: "metaview.commit_screen_outreach", resource: "*", effect: "ask" }])
+    const committer = answerPermissions(harness.host, commitSession, {
+      action: "metaview.commit_screen_outreach",
+      resources: ["personal:update_screen_outreach"],
+      alias: "personal",
+      decision: "once",
+      beforeReply: () => assertAttempts(harness.provider, [ownerRead("personal")]),
+    })
+    let committed: RpcResult
+    try {
+      committed = await harness.rpc("commit_screen_outreach", { planId }, commitSession)
+    } finally {
+      await committer.stop()
+    }
+    assert.equal(committer.replied(), 1, "the personal action commit awaited one fresh approval")
     assertCommitReply(committed, PERSONAL_OUTREACH_COMMIT)
     assertAttempts(harness.provider, [
       ownerRead("personal"),
@@ -1625,15 +1855,16 @@ test("the packed host routes a personal action to the personal server and refuse
       writeSuccess("personal", "update_screen_outreach", personalUpdateArgs, personalRawResponse),
     ])
     assert.equal(harness.provider.effects.length, 1)
-    assert.deepEqual(harness.provider.effects[0]?.effect.operation, "metaview.update_screen_outreach")
-    assert.equal(harness.provider.effects[0]?.effect.account, "personal")
-    assert.equal(harness.provider.effects[0]?.effect.target, "scr-personal")
-    const personalAfter = (harness.provider.state["accounts"] as Record<string, Record<string, unknown>>)["personal"]
-    assert.ok(personalAfter !== undefined)
-    const updated = (personalAfter["screens"] as Record<string, unknown>[]).find((screen) => screen["id"] === "scr-personal")
-    assert.ok(updated !== undefined)
-    assert.equal((updated["active_version"] as Record<string, unknown>)["version"], 3)
-    assert.equal((updated["outreach"] as Record<string, unknown>)["subject"], "Personal synthetic subject")
+    assert.deepEqual(
+      effectProblems(
+        harness.provider.effects.map((entry) => entry.effect),
+        personalBefore,
+        harness.provider.state,
+        personalExpectedEffect,
+      ),
+      [],
+      "personal action commit complete independent state",
+    )
     assert.ok(sameJson((harness.provider.state["accounts"] as Record<string, unknown>)["work"], workInitial), "personal action leaked into work")
 
     const markedState = structuredClone(harness.provider.state)
@@ -1659,17 +1890,34 @@ test("the packed host routes a personal action to the personal server and refuse
       writeSuccess("personal", "update_screen_outreach", personalUpdateArgs, personalRawResponse),
       ownerRead("personal"),
     ])
-    const badCommit = await harness.rpc("commit_notes", { planId: badPlanId }, allow)
+    const badCommitSession = await harness.session([...OPEN, { action: "metaview.commit_notes", resource: "*", effect: "ask" }])
+    const attemptsBeforeBadCommit = [
+      ownerRead("personal"),
+      ownerRead("personal"),
+      writeSuccess("personal", "update_screen_outreach", personalUpdateArgs, personalRawResponse),
+      ownerRead("personal"),
+    ]
+    const badCommitApprover = answerPermissions(harness.host, badCommitSession, {
+      action: "metaview.commit_notes",
+      resources: ["personal:generate_notes"],
+      alias: "personal",
+      decision: "once",
+      beforeReply: () => assertAttempts(harness.provider, attemptsBeforeBadCommit),
+    })
+    let badCommit: RpcResult
+    try {
+      badCommit = await harness.rpc("commit_notes", { planId: badPlanId }, badCommitSession)
+    } finally {
+      await badCommitApprover.stop()
+    }
+    assert.equal(badCommitApprover.replied(), 1, "the failed personal commit still awaited one fresh approval")
     assert.equal(badCommit.ok, false, "a work-only conversation must fail on the personal vendor")
     assert.equal(badCommit.code, "UNAVAILABLE")
     assert.ok((badCommit.message ?? "").includes("UNAVAILABLE: commit_notes was dispatched, but its outcome could not be confirmed:"))
     assert.ok((badCommit.message ?? "").includes("Metaview's generate_notes failed: UNAVAILABLE: no synthetic conversation 9001 for this acco"))
     assert.ok((badCommit.message ?? "").includes("Do not retry automatically. Reconcile the outcome from the provider, then use an authorised status lookup before deciding."))
     assertAttempts(harness.provider, [
-      ownerRead("personal"),
-      ownerRead("personal"),
-      writeSuccess("personal", "update_screen_outreach", personalUpdateArgs, personalRawResponse),
-      ownerRead("personal"),
+      ...attemptsBeforeBadCommit,
       ownerRead("personal"),
       writeFailure(
         "personal",
