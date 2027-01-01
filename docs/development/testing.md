@@ -13,7 +13,7 @@ npm run check
 |---|---|
 | `npm run lint` | Biome's recommended lint rules pass |
 | `npm run typecheck` | the sources and tests typecheck under strict settings |
-| `npm run bundle` | `dist/index.js` is built from `src/index.ts` with esbuild, and CI fails when the committed file differs |
+| `npm run bundle` | `dist/index.js` and `dist/answer.js` are built from `src/index.ts` and `src/answer.ts` with esbuild, and CI fails when the committed files differ |
 | `npm test` | the unit, host, pack and fixture tests |
 | `npx plugin-kit check` | conformance T0 and T1, the doc file set, the forbidden patterns and no bundled kit |
 | `npx plugin-kit docs --check` | every generated doc section matches the manifest |
@@ -38,9 +38,10 @@ npm run check
 | `test/host.test.ts` | the 2.6.7 host and the untested status for other releases |
 | `test/host/skills.test.ts` | every `skills/*/SKILL.md` is registered, and every alias's server, on the real OpenCode 2.6.7 host |
 | `test/host/events.test.ts` | `events_list` answers over the RPC door, past the page schema's pattern keywords |
-| `test/host/raw-routes.test.ts` | raw `group_conversations` and `get_chart_data` answer across the two synthetic accounts with recorded-only defaults (3 work and 1 personal) and with unrecorded rows included (4 and 2), and `search_conversations` surfaces exact transcript lines with conversation, speaker and range plus the missing-transcript case through the embedded OpenCode 2.6.7 SDK tool domain |
+| `test/host/raw-routes.test.ts` | raw `group_conversations` and `get_chart_data` answer across the two synthetic accounts with recorded-only defaults (3 work and 1 personal) and with unrecorded rows included (4 and 2), and `search_conversations` surfaces exact transcript lines with conversation, speaker and range plus the missing-transcript case through the embedded OpenCode 2.6.7 SDK tool domain, rendered through the local answer formatter |
+| `test/answer.test.ts` | the shipped local answer formatter: exact speaker, range, quote and safe returned link from actual transcript fields, near-identical passages kept apart, ambiguous or missing evidence explicitly unavailable, no summary as verbatim, no raw ids outside the link, separate accounts and no network call |
 | `test/account-events.test.ts` | a changed account writes its one event and an unchanged status writes none |
-| `test/pack/pack.test.ts` | the packed tarball's files, an install with scripts disabled and the server entry it exports |
+| `test/pack/pack.test.ts` | the packed tarball's files, an install with scripts disabled, the server entry it exports and actual packed synthetic host transcript outputs rendered through the packed `./answer` entry |
 | `test/unit/docs.test.ts` | the install tag, the supported host and beta version wherever they are named, the changelog and the docs layout |
 | `test/unit/lockfile.test.ts` | the contract's `git+https` pin and no `cross-spawn` inside GHSA-ghv9-86vm-4v8m |
 | `test/unit/notice.test.ts` | every package in the bundle has its heading and licence text in NOTICE |
@@ -59,7 +60,7 @@ action declarations carry combined effects `notify` (9), `spend` (4) and `irreve
 |---|---|
 | Declined screening outreach | `plan_screen_outreach`, `commit_screen_outreach`: `test/synthetic-verification.test.ts` uses `access: "ask-changes"` through the registered `act` route and checks a real confirmation with `metadata.required: true` and no saved answer, zero provider attempts, zero mutations, zero state transitions and zero changed signals on a UUID screen; `test/actions.test.ts` and `test/fixture.test.ts` cover the preview and commit contract. |
 | Accepted outreach and replay | `commit_screen_outreach`: `test/synthetic-verification.test.ts` validates the account, payload and active version in the provider double, applies one state transition to the UUID screen with the resulting outreach state, loses the response as `UNAVAILABLE`, then refuses a replay as `PLAN_USED` with no second attempt or transition; `test/actions.test.ts` covers the failed-write path for the other commits. |
-| Exact quote provenance and missing evidence | `events_list`, `conversations_list`, `mcp:search_conversations`: `test/synthetic-verification.test.ts` keeps similar passages and summaries out of recorded-only metadata answers; `test/host/raw-routes.test.ts` checks the structural raw transcript response keeps similar passages on distinct conversation ids and speakers with exact range and text, keeps summary text separate from transcript text, and leaves a missing transcript unrecorded with no transcript field or link; `test/skills-content.test.ts` and `test/unit/docs.test.ts` require the shipped guidance for displayed quotes. Plugin-side results are approved independently of model-produced displayed quotes. |
+| Exact quote provenance and missing evidence | `events_list`, `conversations_list`, `mcp:search_conversations`, `@we-the-rebel-alliance/metaview-plugin/answer`: `test/synthetic-verification.test.ts` keeps similar passages and summaries out of recorded-only metadata answers; `test/host/raw-routes.test.ts` checks the structural raw transcript response keeps similar passages on distinct conversation ids and speakers with exact range and text, keeps summary text separate from transcript text, and leaves a missing transcript unrecorded with no transcript field or link; `test/answer.test.ts` and `test/pack/pack.test.ts` verify the shipped local `renderTranscriptAnswer` on actual host and packed host outputs, including ambiguous, summary, unsafe-link, raw id and cross-account cases; `test/skills-content.test.ts` and `test/unit/docs.test.ts` require the shipped route guidance. |
 | Conversation feed counts | `events_list`: `test/synthetic-verification.test.ts` reads through the registered RPC route across overlapping raw pages and a fresh restart and returns the recorded-only alias totals (work 3, personal 1) with the unrecorded rows absent; separate explicit-false inclusive reads of the double return the inclusive totals (work 4, personal 2); it refuses a cross-account cursor and keeps account rows separate. |
 | Raw aggregate tools | `mcp:group_conversations`, `mcp:get_chart_data`: `test/host/raw-routes.test.ts` calls both raw routes on the embedded OpenCode 2.6.7 SDK tool domain for the two synthetic vendor accounts, checks the recorded-only default counts (work 3, personal 1), the unrecorded-inclusive counts (work 4, personal 2, matching the fixture) and account call separation; `test/manifest.test.ts` and `test/skills-content.test.ts` keep them class `read` with `effect: "ask"` and record that they are pass-through vendor tools with no plugin handler. |
 
@@ -70,11 +71,11 @@ action declarations carry combined effects `notify` (9), `spend` (4) and `irreve
 | `T1.rpc-confirmation` (9) | `test/synthetic-verification.test.ts` covers the declined outreach commit at a real `ask-changes` confirmation over the registered `act` route; `test/beta-scenarios.test.ts` covers declined and confirmed plans over real `act`; `test/unit/policy.test.ts` covers the access levels for every method. |
 | `T1.synthetic-fixture` (1) | `fixtures/conformance.json` is the generated synthetic double with `accounts.real: false`; `test/synthetic-verification.test.ts` counts the provider double's calls and effects for the sweep paths. |
 
-Plugin-side results are verified independently of model-produced displayed quotes. The outstanding displayed-quote
-integration requirement is to verify an actual agent answer quotes only returned transcript text character for
-character with its cited conversation, speaker and time range, leaves missing evidence explicitly unavailable and never
-presents a summary as verbatim text. That requires an agent or model integration outside these plugin tests; these
-tests make no LLM turn and use no fake answer implementation.
+The displayed-answer plugin path is shipped and verified locally: the package `./answer` entry formats exact cited
+transcript responses deterministically without a network call, model turn or fabricated answer. The remaining
+integration requirement is outside plugin control: a compatible host or agent must call `renderTranscriptAnswer` for
+its displayed quotes and not emit unformatted prose; verifying an actual model answer uses that route requires an agent
+integration outside these plugin tests. These tests make no LLM turn and use no fake answer implementation.
 
 The conformance CLI cannot import a programmatic fixture, so these local regressions map the unproven paths without
 changing the release report's unproven list.

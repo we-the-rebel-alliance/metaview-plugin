@@ -115,6 +115,8 @@ cursor to the account and scope. `status` reads each alias's identity on demand 
 
 ## Build
 
-`scripts/build.mjs` bundles `src/index.ts` into `dist/index.js` with esbuild through `npm run bundle`. `@opencode/*`
-stays external, because OpenCode provides it; the contract modules are bundled, so an install needs no build. `dist/` is
-generated and committed, and CI runs `npm run bundle && git diff --exit-code dist/` so a stale bundle fails.
+`scripts/build.mjs` bundles `src/index.ts` into `dist/index.js` and the read-only `src/answer.ts` into `dist/answer.js`
+with esbuild through `npm run bundle`. `@opencode/*` stays external, because OpenCode provides it; the contract modules
+are bundled, so an install needs no build. The `./answer` entry is a pure local formatter for transcript fields already
+returned to the same host; it has no network, storage or model call. `dist/` is generated and committed, and CI runs
+`npm run bundle && git diff --exit-code dist/` so a stale bundle fails.
