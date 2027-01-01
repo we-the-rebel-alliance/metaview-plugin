@@ -32,6 +32,8 @@ npm run check
 | `test/actions.test.ts` | the nine preview and commit pairs, each commit's one vendor tool and parameters, the structured free and unknown-price credit preview costs, and the plan a commit must read |
 | `test/beta-scenarios.test.ts` | synthetic conversations, personal metadata filtering, scope and account mismatches, whole-source consent, declined and confirmed changes, paid previews disclosing unknown credits, replay, a failed write with no retry, workspace-only snippets, raw mutation and paid-read policy and the feed's one bus signal |
 | `test/synthetic-verification.test.ts` | the counted provider double: a screening outreach update declined at a real `ask-changes` confirmation, an accepted outreach update whose response is lost and replayed with one validated state transition, similar passages and summaries kept out of metadata answers, and the registered recorded-only conversation feed returning 3 work and 1 personal rows across overlapping pages, absence of the unrecorded rows, and a fresh restart, with the inclusive explicit-false reads checked separately and accounts apart |
+| `test/conformance/synthetic-fixture.test.ts` | the trusted programmatic Metaview fixture: two synthetic aliases, all 73 declared vendor tools, all 27 mutating raw routes and all 9 action commits with independent operation, account, target and before/after state transitions, exact vendor arguments and responses, malformed and wrong-account/server refusals with zero effects or state, attempt counting and wrong-answer controls, and opt-in newer-kit factory options and MCP status without widening pinned permissions |
+| `test/host/synthetic-fixture.test.ts` | the byte-checked packed server entry on OpenCode 2.6.7 with local synthetic vendor tools: all nine action previews, declined asks, approved asks and replays with zero second attempts, the complete 73-tool inventory per alias, all 27 raw mutating routes, plugin MCP guard declines and approvals, dynamic account host state with complete alias lists and unchanged sibling identities without provider calls, and two nonempty conversation cursor pages across restart with wrong-owner and wrong-alias refusals |
 | `test/sign-in.test.ts` | the neutral presentation sidecar, neutral and alternate-brand screens, synthetic host scope rendering, callbacks and wrong-account attempts |
 | `test/skills-content.test.ts` | declared tool references and the shipped skill guidance on routing, personal data, aggregates, ATS scope, confirmation, ranking, sharing, raw mutation classes and truthful scope reporting |
 | `test/grants.test.ts` | the contract's recorded action-grant fixture: one valid and the four refusals the contract names, verified with a synthetic test public key only |
@@ -70,6 +72,31 @@ action declarations carry combined effects `notify` (9), `spend` (4) and `irreve
 | `T1.replay-safe` (9) | `test/synthetic-verification.test.ts` covers the uncertain and replayed outreach commit; `test/actions.test.ts` and `test/beta-scenarios.test.ts` cover all nine plans and commits; `test/fixture.test.ts` replays every recorded action answer. |
 | `T1.rpc-confirmation` (9) | `test/synthetic-verification.test.ts` covers the declined outreach commit at a real `ask-changes` confirmation over the registered `act` route; `test/beta-scenarios.test.ts` covers declined and confirmed plans over real `act`; `test/unit/policy.test.ts` covers the access levels for every method. |
 | `T1.synthetic-fixture` (1) | `fixtures/conformance.json` is the generated synthetic double with `accounts.real: false`; `test/synthetic-verification.test.ts` counts the provider double's calls and effects for the sweep paths. |
+
+The issue #236 programmatic fixture covers the same 20 historical gaps independently with synthetic samples and local
+transports only:
+
+| Historical gap | Fixture evidence |
+|---|---|
+| `T1.cursor-persistence` (1) | `test/host/synthetic-fixture.test.ts` reads two nonempty distinguishable `events_list` pages (9001 to 9002, then 9003 to 9004) across a fresh host restart, checks no lost ids, and refuses a work cursor under `personal` and under a different signed-in owner as `CURSOR_INVALID`. |
+| `T1.synthetic-fixture` (1) | `test/conformance/synthetic-fixture.test.ts` proves the trusted `syntheticProviderFixture` value, 36 exact expected effects and state transitions, 73 declared tools, 27 mutating arguments and `createFixture` with an injected public factory plus opt-in newer-kit options and MCP status. |
+| `T1.rpc-confirmation` (9) | `test/host/synthetic-fixture.test.ts` previews every action over the packed RPC door, declines its ask with one prompt, `PERMISSION_DENIED`, zero provider attempts, zero effects and unchanged state, then approves its ask with one exact write attempt and the expected effect and state. |
+| `T1.replay-safe` (9) | `test/host/synthetic-fixture.test.ts` replays every approved action plan over the packed RPC door and receives the identical answer with zero second attempts, zero new effects and unchanged state. |
+
+`test/conformance/synthetic-fixture.ts` exports `createFixture(factory = syntheticProviderFixture)`; the optional
+second argument passes newer-kit `options` and `mcpStatus` controls only when a caller supplies them. The fixture
+lists all 73 vendor tools, gives exact positive arguments for all 27 mutating tools, and declares expected effects for
+the nine action commits and 27 raw mutations only. Dynamic account add and remove are host-state writes, so the
+fixture supplies their positive inputs for RPC confirmation and does not fabricate provider effects for them. The
+packed host test validates their actual host state, complete alias lists before and after and both sibling identities
+with zero provider attempts or effects.
+
+These are direct fixture and packed host tests, not a generic `runConformance` report and not a release qualification.
+The pinned contract v0.8.3 conformance worker cannot accept a programmatic fixture through the CLI, cannot list the
+fixture mock MCP tools in the host tool context the Metaview provider reads, and treats dynamic account writes as direct
+provider mutations. Those generic conformance checks still require shared host support before they can measure this
+plugin's MCP-backed routes; the fixture and direct host tests document and exercise the provider contract locally until
+that support exists.
 
 The displayed-answer plugin path is shipped in the development tree and next release and verified locally: the package
 `./answer` entry formats exact cited transcript responses deterministically without a network call, model turn or
