@@ -59,6 +59,9 @@ account, and nine writes that preview a change before a person confirms it.
   every hiring decision to the person.
 - Change Metaview through its own tools, with per-alias access rules generated into every agent.
 - Keep several Metaview workspaces apart, one alias per workspace, each with its own sign-in.
+- Render exact cited transcript excerpts locally for compatible hosts on the development tree and next release through
+  the package `./answer` entry, with no network call and explicit unavailable answers for missing, ambiguous or unsafe
+  evidence; the published v0.0.11 release does not export `./answer`.
 
 ## Contract
 
@@ -85,7 +88,8 @@ account, and nine writes that preview a change before a person confirms it.
 - **Not for:** the contract between a plugin and its host, which `plugin-contract` holds; OpenCode's engine, sign-in
   and MCP client, which OpenCode holds; or the Metaview product itself, its recording, transcription and interview
   experience, which Metaview holds. This repository is Metaview's tools and its declared metadata sources for an OpenCode
-  session alone, not an MCP server or a client library for other software to import.
+  session alone, not an MCP server or a client library for other software to import; the `./answer` entry is a local
+  deterministic formatter for transcript fields already returned to the same host, not a network or MCP client.
 - **Publishes:** `v0.0.11` is a release for OpenCode 2.6.7. A release tag carries the packed plugin tarball
   (manifest `capabilities.version` 2, on plugin-contract v0.8.3), its conformance report and `SHA256SUMS`;
   nothing is published to npm.
@@ -105,6 +109,32 @@ Use `./icon.svg`, `./icon-128.png` or `./icon-256.png` for the plugin. Supply yo
 The host chooses an available account method and owns connection state; `probe` confirms the signed-in owner and
 workspace from `get_user_context` and reports no OAuth scopes. The plugin declares no scope descriptions, so scope
 names stay unknown rather than claimed verified.
+
+### Cited transcript answers
+
+The development tree and next release export a small read-only formatter at `./answer` for compatible hosts; the
+published v0.0.11 release does not export `./answer`. Pass one account's raw `search_conversations` answer and an exact
+quote, speaker, time range or conversation selection:
+
+```js
+import { renderTranscriptAnswer } from "@we-the-rebel-alliance/metaview-plugin/answer"
+
+const answer = renderTranscriptAnswer({
+  response: rawSearchConversationsAnswer,
+  conversationId: 9001,
+  quote: "I led the migration by writing the runbook first.",
+})
+if (answer.status === "available") console.log(answer.text)
+```
+
+It reads only `default:transcript`, matches the exact quote, speaker label, time range and conversation, renders the
+exact speaker, range, quote and safe returned app link, and never prints raw provider ids outside that link. It makes
+no network call or model call, stores nothing, never treats `default:summary` as transcript text, and returns an explicit
+unavailable answer when evidence is missing, ambiguous, contradictory, malformed, credential-shaped or has an unsafe
+returned link. It refuses credential-shaped speaker, quote or id values without echoing them, rejects unsafe display
+controls and presentation overrides, requires the provider's `Name (Role) @M:SS-M:SS: text` speaker format and fails
+closed on unsupported speaker boundaries or multiline continuations while keeping genuine names, roles and CRLF or LF
+speaker rows.
 
 ## Highlights
 

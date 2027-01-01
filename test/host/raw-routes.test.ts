@@ -18,6 +18,7 @@ import { Plugin } from "@opencode/plugin"
 import { load, resolve } from "@opencode/plugin/host"
 import { OpenCode } from "@opencode/sdk"
 import { waitForActivation } from "@we-the-rebel-alliance/plugin-contract/kit"
+import { renderTranscriptAnswer } from "../../src/answer.ts"
 
 const root = fileURLToPath(new URL("../..", import.meta.url))
 const SIMILAR_PASSAGE = "I led the migration by writing the runbook first."
@@ -564,6 +565,21 @@ test("raw aggregate routes and cited transcript responses on the embedded OpenCo
     assert.equal(missing.url, null)
     assert.equal(missing.fields?.["default:transcript"], undefined, "a missing transcript is not fabricated")
     assert.equal(missing.fields?.["default:summary"]?.[0]?.value, "Metaview summary only: no captured transcript is available.")
+
+    const rendered = renderTranscriptAnswer({ response, conversationId: "9801", quote: SIMILAR_PASSAGE })
+    assert.equal(rendered.status, "available")
+    if (rendered.status === "available") {
+      assert.equal(
+        rendered.text,
+        `Synthetic Candidate Alpha (Candidate) @12:10-12:25: "${SIMILAR_PASSAGE}"\nhttps://app.metaview.ai/conversations/9801`,
+      )
+    }
+    const ambiguous = renderTranscriptAnswer({ response, quote: SIMILAR_PASSAGE })
+    assert.equal(ambiguous.status, "unavailable")
+    if (ambiguous.status === "unavailable") assert.equal(ambiguous.reason, "ambiguous")
+    const absent = renderTranscriptAnswer({ response, conversationId: "9804", quote: "Metaview summary only: no captured transcript is available." })
+    assert.equal(absent.status, "unavailable")
+    if (absent.status === "unavailable") assert.equal(absent.reason, "missing")
   } finally {
     await host.close()
     isolated.restore()
