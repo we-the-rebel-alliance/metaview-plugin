@@ -203,3 +203,78 @@ test("accounts stay separate and private text stays local without network, stora
     globalThis.fetch = originalFetch
   }
 })
+
+
+test("the first speaker boundary keeps a nested speaker-like quote whole", () => {
+  const nested = row({
+    id: 9900,
+    transcript: "Alpha (Candidate) @0:01-0:03: I read Beta (Interviewer) @2:10-2:20: yes",
+  })
+  const answer = renderTranscriptAnswer({
+    response: { conversations: [nested] },
+    quote: "I read Beta (Interviewer) @2:10-2:20: yes",
+  })
+  assert.equal(answer.status, "available")
+  if (answer.status !== "available") return
+  assert.deepEqual(answer.excerpts, [
+    {
+      speaker: "Alpha (Candidate)",
+      range: "0:01-0:03",
+      quote: "I read Beta (Interviewer) @2:10-2:20: yes",
+      link: "https://app.metaview.ai/conversations/9900",
+    },
+  ])
+  assert.equal(
+    answer.text,
+    `Alpha (Candidate) @0:01-0:03: "I read Beta (Interviewer) @2:10-2:20: yes"\nhttps://app.metaview.ai/conversations/9900`,
+  )
+})
+
+test("malformed ranges, bad seconds, reversed chronology and visibly empty evidence are refused", () => {
+  for (const line of [
+    "Alpha (Candidate) @0:60-1:00: out of range seconds",
+    "Alpha (Candidate) @1:00-0:30: reversed chronology",
+    "Alpha (Candidate) @0:01-0:01: zero length chronology",
+    "Alpha (Candidate) @0:1-0:03: malformed seconds",
+    "Alpha (Candidate) @0:01-0:03:    ",
+    "Alpha (Candidate) 0:01-0:03: missing boundary",
+  ]) {
+    const invalid = row({ id: 9901, transcript: line })
+    const answer = renderTranscriptAnswer({ response: { conversations: [invalid] }, quote: "out of range seconds" })
+    assert.equal(answer.status, "unavailable", line)
+    if (answer.status === "unavailable") assert.equal(answer.reason, "missing", line)
+  }
+})
+
+test("contradictory link paths, unidentifiable rows and duplicate rows refuse even on quote-only selectors", () => {
+  const contradictory = row({
+    id: 1,
+    url: "https://app.metaview.ai/conversations/2",
+    transcript: `Alpha (Candidate) @0:01-0:03: ${SIMILAR_PASSAGE}`,
+  })
+  const badLink = renderTranscriptAnswer({ response: { conversations: [contradictory] }, quote: SIMILAR_PASSAGE })
+  assert.equal(badLink.status, "unavailable")
+  if (badLink.status === "unavailable") assert.equal(badLink.reason, "unsafe-link")
+
+  const good = row({ id: 5, transcript: `Alpha (Candidate) @0:01-0:03: ${SIMILAR_PASSAGE}` })
+  const missingId = { url: "https://app.metaview.ai/conversations/6", has_transcript: true, fields: good.fields }
+  const unidentifiable = renderTranscriptAnswer({ response: { conversations: [missingId, good] }, quote: SIMILAR_PASSAGE })
+  assert.equal(unidentifiable.status, "unavailable")
+  if (unidentifiable.status === "unavailable") assert.equal(unidentifiable.reason, "ambiguous")
+
+  const duplicateWithTranscript = row({ id: 7, transcript: `Alpha (Candidate) @0:01-0:03: ${SIMILAR_PASSAGE}` })
+  const duplicateWithoutTranscript = row({
+    id: 7,
+    hasTranscript: false,
+    url: null,
+    summary: `Metaview summary: ${SIMILAR_PASSAGE}`,
+  })
+  for (const request of [
+    { response: { conversations: [duplicateWithTranscript, duplicateWithoutTranscript] }, quote: SIMILAR_PASSAGE },
+    { response: { conversations: [duplicateWithTranscript, duplicateWithoutTranscript] }, conversationId: 7, quote: SIMILAR_PASSAGE },
+  ]) {
+    const duplicate = renderTranscriptAnswer(request)
+    assert.equal(duplicate.status, "unavailable")
+    if (duplicate.status === "unavailable") assert.equal(duplicate.reason, "ambiguous")
+  }
+})

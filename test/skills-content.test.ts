@@ -247,5 +247,5 @@ test("the skills require exact quote provenance, explicit missing evidence and n
   has(brief, /Match each displayed quote character for character to the cited conversation, speaker label and time range/, "exact quote provenance in candidate brief")
   has(brief, /Missing\s+evidence stays explicitly unavailable/, "missing evidence in candidate brief")
   has(brief, /a Metaview summary or AI note is never presented as verbatim text\s+or as a quote/, "summary is not verbatim in candidate brief")
-  has(brief, /`\.\/answer` entry `renderTranscriptAnswer`/, "candidate brief names the local answer entry")
+  has(brief, /`\.\/answer` entry\s+`renderTranscriptAnswer`/, "candidate brief names the local answer entry")
 })

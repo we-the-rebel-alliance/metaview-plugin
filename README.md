@@ -59,8 +59,9 @@ account, and nine writes that preview a change before a person confirms it.
   every hiring decision to the person.
 - Change Metaview through its own tools, with per-alias access rules generated into every agent.
 - Keep several Metaview workspaces apart, one alias per workspace, each with its own sign-in.
-- Render exact cited transcript excerpts locally for compatible hosts through the package `./answer` entry, with no
-  network call and explicit unavailable answers for missing, ambiguous or unsafe evidence.
+- Render exact cited transcript excerpts locally for compatible hosts on the development tree and next release through
+  the package `./answer` entry, with no network call and explicit unavailable answers for missing, ambiguous or unsafe
+  evidence; the published v0.0.11 release does not export `./answer`.
 
 ## Contract
 
@@ -111,8 +112,9 @@ names stay unknown rather than claimed verified.
 
 ### Cited transcript answers
 
-The installed package exports a small read-only formatter at `./answer` for compatible hosts. Pass one account's raw
-`search_conversations` answer and an exact quote, speaker, time range or conversation selection:
+The development tree and next release export a small read-only formatter at `./answer` for compatible hosts; the
+published v0.0.11 release does not export `./answer`. Pass one account's raw `search_conversations` answer and an exact
+quote, speaker, time range or conversation selection:
 
 ```js
 import { renderTranscriptAnswer } from "@we-the-rebel-alliance/metaview-plugin/answer"

@@ -194,7 +194,8 @@ another source.
   conversation and speaker before showing it, and keep distinct source ids distinct when passages sound similar. When
   evidence is missing or a transcript is unavailable, say so explicitly and name what remains unknown; never fill the
   gap with a reconstructed quote or present a summary as verbatim text.
-- On compatible hosts that can load the plugin package entry `@we-the-rebel-alliance/metaview-plugin/answer`, pass one
+- On compatible hosts running the development tree or next release that can load the plugin package entry
+  `@we-the-rebel-alliance/metaview-plugin/answer` (the published v0.0.11 release does not export `./answer`), pass one
   account's raw `search_conversations` answer to its local `renderTranscriptAnswer` with an exact quote, speaker, time
   range or conversation selection, then show its returned text. It is deterministic and read-only, uses only
   `default:transcript`, returns explicit unavailable text for missing, ambiguous or unsafe-link evidence and never

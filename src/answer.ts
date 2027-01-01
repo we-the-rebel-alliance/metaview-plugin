@@ -45,8 +45,8 @@ function unavailable(reason: "input" | "missing" | "ambiguous" | "unsafe-link", 
   return { status: "unavailable", reason, text: `${UNAVAILABLE} ${detail}` }
 }
 
-/** A returned app link on Metaview's one app host, with any query or fragment stripped and only a conversation path. */
-function safeLink(value: unknown): string | undefined {
+/** A returned app link on Metaview's one app host, matching the same conversation id with query and fragment stripped. */
+function safeLink(value: unknown, conversationId: string): string | undefined {
   if (typeof value !== "string") return undefined
   const raw = value.trim()
   if (raw === "" || raw.length > MAX_LINK_CHARS) return undefined
@@ -55,8 +55,9 @@ function safeLink(value: unknown): string | undefined {
     if (url.protocol !== "https:" || url.hostname !== "app.metaview.ai" || url.username !== "" || url.password !== "" || url.port !== "") {
       return undefined
     }
-    if (!/^\/conversations\/[A-Za-z0-9._-]+\/?$/.test(url.pathname)) return undefined
-    return `https://app.metaview.ai${url.pathname.replace(/\/$/, "")}`
+    const match = /^\/conversations\/([A-Za-z0-9._-]+)\/?$/.exec(url.pathname)
+    if (match === null || match[1] !== conversationId) return undefined
+    return `https://app.metaview.ai/conversations/${match[1]}`
   } catch {
     return undefined
   }
@@ -70,29 +71,72 @@ interface ParsedLine {
   readonly quote: string
 }
 
-const TRANSCRIPT_LINE = /^(.+) @(\d+:\d{2}-\d+:\d{2}): ([\s\S]+)$/
+function validRange(minutesStart: string, secondsStart: string, minutesEnd: string, secondsEnd: string): string | undefined {
+  const startSeconds = Number(secondsStart)
+  const endSeconds = Number(secondsEnd)
+  if (!Number.isSafeInteger(startSeconds) || !Number.isSafeInteger(endSeconds) || startSeconds > 59 || endSeconds > 59) return undefined
+  const startMinutes = Number(minutesStart)
+  const endMinutes = Number(minutesEnd)
+  if (!Number.isSafeInteger(startMinutes) || !Number.isSafeInteger(endMinutes)) return undefined
+  const start = startMinutes * 60 + startSeconds
+  const end = endMinutes * 60 + endSeconds
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end) return undefined
+  return `${minutesStart}:${secondsStart}-${minutesEnd}:${secondsEnd}`
+}
 
-function parseLines(row: Row): ParsedLine[] {
+function parseLine(rawLine: string): { readonly speaker: string; readonly range: string; readonly quote: string } | undefined {
+  // The first " @" is the speaker boundary; any later " @range:" inside the quote stays part of the whole quote.
+  const boundary = rawLine.indexOf(" @")
+  if (boundary <= 0) return undefined
+  const speaker = rawLine.slice(0, boundary)
+  if (speaker.trim() === "") return undefined
+  const rest = rawLine.slice(boundary + 2)
+  const match = /^(\d+):(\d{2})-(\d+):(\d{2}): ([\s\S]+)$/.exec(rest)
+  if (match === null) return undefined
+  const range = validRange(match[1] ?? "", match[2] ?? "", match[3] ?? "", match[4] ?? "")
+  const quote = match[5] ?? ""
+  if (range === undefined || quote.trim() === "") return undefined
+  return { speaker, range, quote }
+}
+
+function parseLines(row: Row, conversationKey: string): ParsedLine[] {
   const fields = plain(row["fields"]) ? row["fields"] : undefined
   if (fields === undefined) return []
   const entries = fields["default:transcript"]
   if (!Array.isArray(entries)) return []
-  const conversationKey = typeof row["id"] === "string" || typeof row["id"] === "number" ? String(row["id"]) : ""
   const lines: ParsedLine[] = []
   for (const entry of entries) {
     if (!plain(entry) || typeof entry["value"] !== "string") continue
     for (const rawLine of entry["value"].split(/\r?\n/)) {
       if (rawLine === "") continue
-      const match = TRANSCRIPT_LINE.exec(rawLine)
-      if (match === null) continue
-      const speaker = match[1]
-      const range = match[2]
-      const quote = match[3]
-      if (speaker === undefined || range === undefined || quote === undefined) continue
-      lines.push({ row, conversationKey, speaker, range, quote })
+      const parsed = parseLine(rawLine)
+      if (parsed === undefined) continue
+      lines.push({ row, conversationKey, ...parsed })
     }
   }
   return lines
+}
+
+interface IdentifiedRow {
+  readonly row: Row
+  readonly conversationKey: string
+}
+
+function identifyRows(conversations: readonly unknown[]): { readonly rows: IdentifiedRow[] } | { readonly problem: string } {
+  const rows: IdentifiedRow[] = []
+  const seen = new Set<string>()
+  for (const raw of conversations) {
+    if (!plain(raw)) return { problem: "the answer contains a conversation row that is not an object." }
+    const id = raw["id"]
+    const conversationKey = typeof id === "string" || (typeof id === "number" && Number.isFinite(id)) ? String(id) : ""
+    if (conversationKey === "" || conversationKey.trim() === "") {
+      return { problem: "a conversation row has no identifiable id." }
+    }
+    if (seen.has(conversationKey)) return { problem: "the answer contains duplicate conversation rows; refusing to choose between them." }
+    seen.add(conversationKey)
+    rows.push({ row: raw, conversationKey })
+  }
+  return { rows }
 }
 
 function selector(value: unknown): string | undefined | false {
@@ -132,17 +176,17 @@ export function renderTranscriptAnswer(request: TranscriptAnswerRequest): Transc
     return unavailable("input", "pass an exact quote, speaker, time range or conversation to select transcript evidence.")
   }
 
-  const rows = request.response["conversations"].filter(plain)
-  let candidates = rows
+  const identified = identifyRows(request.response["conversations"])
+  if ("problem" in identified) return unavailable("ambiguous", identified.problem)
+  let candidates = identified.rows
   if (conversationId !== undefined) {
-    candidates = rows.filter((row) => (typeof row["id"] === "string" || typeof row["id"] === "number" ? String(row["id"]) : "") === conversationId)
+    candidates = identified.rows.filter((row) => row.conversationKey === conversationId)
     if (candidates.length === 0) return unavailable("missing", "no conversation in this answer matches the requested selection.")
-    if (candidates.length > 1) return unavailable("ambiguous", "more than one conversation row matches the requested selection.")
   }
 
-  const availableRows = candidates.filter((row) => row["has_transcript"] === true)
+  const availableRows = candidates.filter((row) => row.row["has_transcript"] === true)
   const parsed: ParsedLine[] = []
-  for (const row of availableRows) parsed.push(...parseLines(row))
+  for (const row of availableRows) parsed.push(...parseLines(row.row, row.conversationKey))
   if (parsed.length === 0) {
     return unavailable(
       "missing",
@@ -173,7 +217,7 @@ export function renderTranscriptAnswer(request: TranscriptAnswerRequest): Transc
 
   const excerpts: CitedTranscriptExcerpt[] = []
   for (const line of matches) {
-    const link = safeLink(line.row["url"])
+    const link = safeLink(line.row["url"], line.conversationKey)
     if (link === undefined) return unavailable("unsafe-link", "the returned link is not a safe Metaview app link.")
     excerpts.push({ speaker: line.speaker, range: line.range, quote: line.quote, link })
   }

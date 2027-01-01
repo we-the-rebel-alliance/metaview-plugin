@@ -161,18 +161,90 @@ interface AnswerToolDomain {
   list(): Promise<readonly AnswerToolDefinition[]>
 }
 
+const ANSWER_SPECIAL_ROWS: Readonly<Record<string, readonly Record<string, unknown>[]>> = {
+  "9821": [
+    {
+      id: 9821,
+      url: "https://app.metaview.ai/conversations/9821",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [
+          { value: "Alpha (Candidate) @0:01-0:03: I read Beta (Interviewer) @2:10-2:20: yes", label: "Transcript" },
+        ],
+      },
+    },
+  ],
+  "9822": [
+    {
+      id: 9822,
+      url: "https://app.metaview.ai/conversations/9822",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "Alpha (Candidate) @0:60-1:00: bad seconds", label: "Transcript" }],
+      },
+    },
+  ],
+  "9823": [
+    {
+      id: 9823,
+      url: "https://app.metaview.ai/conversations/9823",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "Alpha (Candidate) @0:01-0:03:    ", label: "Transcript" }],
+      },
+    },
+  ],
+  "9824": [
+    {
+      id: 9824,
+      url: "https://app.metaview.ai/conversations/2",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: `Alpha (Candidate) @0:01-0:03: ${ANSWER_OTHER}`, label: "Transcript" }],
+      },
+    },
+  ],
+  "9825": [
+    {
+      id: 9825,
+      url: "https://app.metaview.ai/conversations/9825",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "Duplicate Speaker (Candidate) @0:01-0:03: duplicate quote", label: "Transcript" }],
+      },
+    },
+    {
+      id: 9825,
+      url: null,
+      has_transcript: false,
+      fields: {
+        "default:summary": [{ value: "Metaview summary only: no captured transcript is available.", label: "Metaview summary" }],
+      },
+    },
+  ],
+  "9826": [
+    {
+      url: "https://app.metaview.ai/conversations/9826",
+      has_transcript: true,
+      fields: {
+        "default:transcript": [{ value: "No Id (Candidate) @0:01-0:03: unidentifiable quote", label: "Transcript" }],
+      },
+    },
+  ],
+}
+
 function answerSearch(alias: "work" | "personal", input: Readonly<Record<string, unknown>>): unknown {
   const recordedOnly = input["only_show_recorded_conversations"] !== false
   const available = recordedOnly ? ANSWER_ROWS[alias].filter((row) => row.hasTranscript) : ANSWER_ROWS[alias]
   const requested = Array.isArray(input["conversation_ids"]) ? input["conversation_ids"].map(String) : undefined
-  const rows = requested === undefined ? available : available.filter((row) => requested.includes(String(row.id)))
   const fields = Array.isArray(input["fields"]) ? input["fields"].map(String) : []
-  return {
-    field_definitions: [
-      { field_id: "default:transcript", name: "Transcript", type: "text" },
-      { field_id: "default:summary", name: "Summary", type: "text" },
-    ],
-    conversations: rows.map((row) => ({
+  const normalRows = requested === undefined ? available : available.filter((row) => requested.includes(String(row.id)))
+  const specialRows =
+    requested === undefined
+      ? []
+      : requested.flatMap((id) => ANSWER_SPECIAL_ROWS[id] ?? []).map((row) => ({ ...row }))
+  const rows = [
+    ...normalRows.map((row) => ({
       id: row.id,
       url: row.hasTranscript ? `https://app.metaview.ai/conversations/${row.id}` : null,
       has_transcript: row.hasTranscript,
@@ -183,6 +255,14 @@ function answerSearch(alias: "work" | "personal", input: Readonly<Record<string,
         ...(fields.includes("default:summary") ? { "default:summary": [{ value: row.summary, label: "Metaview summary" }] } : {}),
       },
     })),
+    ...specialRows,
+  ]
+  return {
+    field_definitions: [
+      { field_id: "default:transcript", name: "Transcript", type: "text" },
+      { field_id: "default:summary", name: "Summary", type: "text" },
+    ],
+    conversations: rows,
     total_count: rows.length,
     has_more: false,
   }
@@ -352,6 +432,62 @@ test("the packed answer entry renders actual packed synthetic host transcript ou
     assert.equal(personal.text?.includes("conversations/9801"), false)
     assert.equal(work.text?.includes("candidate-9801"), false)
     assert.equal(work.text?.includes("Synthetic summary"), false)
+
+    const special = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9821, 9822, 9823, 9824],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic boundary, malformed and contradictory-link cases.",
+      },
+      3,
+    )
+    const nested = render({
+      response: special,
+      quote: "I read Beta (Interviewer) @2:10-2:20: yes",
+    })
+    assert.equal(nested.status, "available")
+    assert.equal(
+      nested.text,
+      `Alpha (Candidate) @0:01-0:03: "I read Beta (Interviewer) @2:10-2:20: yes"\nhttps://app.metaview.ai/conversations/9821`,
+    )
+    const malformed = render({ response: special, conversationId: "9822", quote: "bad seconds" })
+    assert.equal(malformed.status, "unavailable")
+    assert.equal(malformed.reason, "missing")
+    const empty = render({ response: special, conversationId: "9823", quote: "empty evidence" })
+    assert.equal(empty.status, "unavailable")
+    assert.equal(empty.reason, "missing")
+    const contradictory = render({ response: special, conversationId: 9824, quote: ANSWER_OTHER })
+    assert.equal(contradictory.status, "unavailable")
+    assert.equal(contradictory.reason, "unsafe-link")
+
+    const duplicate = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9825],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic duplicate-row case with opposite transcript flags.",
+      },
+      4,
+    )
+    const duplicated = render({ response: duplicate, quote: "duplicate quote" })
+    assert.equal(duplicated.status, "unavailable")
+    assert.equal(duplicated.reason, "ambiguous")
+    const unidentifiable = await callRaw(
+      "metaview-work_search_conversations",
+      {
+        conversation_ids: [9826],
+        fields: ["default:transcript", "default:summary"],
+        only_show_recorded_conversations: false,
+        rationale: "Read synthetic row without an identifiable id.",
+      },
+      5,
+    )
+    const unidentified = render({ response: unidentifiable, quote: "unidentifiable quote" })
+    assert.equal(unidentified.status, "unavailable")
+    assert.equal(unidentified.reason, "ambiguous")
   } finally {
     await host.close()
     for (const key of envKeys) {

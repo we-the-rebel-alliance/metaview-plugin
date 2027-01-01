@@ -60,9 +60,9 @@ sound similar. Never rebuild a quote from a summary or present an AI note or sum
 When evidence is missing or a transcript is unavailable, say so explicitly and name what remains unknown. Name the
 filters, window and coverage, including that a member account may miss rounds colleagues ran.
 
-For compatible hosts that can load the installed package entry, `renderTranscriptAnswer` from
-`@we-the-rebel-alliance/metaview-plugin/answer` renders a deterministic local answer from one account's raw
-`search_conversations` answer. Pass an exact quote, speaker, time range or conversation selection; it reads only
+For compatible hosts on the development tree or next release that can load the installed package entry,
+`renderTranscriptAnswer` from `@we-the-rebel-alliance/metaview-plugin/answer` renders a deterministic local answer from
+one account's raw `search_conversations` answer; the published v0.0.11 release does not export `./answer`. Pass an exact quote, speaker, time range or conversation selection; it reads only
 `default:transcript`, matches character for character, and returns the exact speaker label, time range, quote and safe
 returned app link. Missing, ambiguous or unsafe-link evidence returns an explicit unavailable answer, and summary text
 is never used as a verbatim quote. It makes no network call, stores nothing and never prints raw provider ids outside

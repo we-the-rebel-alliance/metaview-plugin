@@ -71,8 +71,9 @@ action declarations carry combined effects `notify` (9), `spend` (4) and `irreve
 | `T1.rpc-confirmation` (9) | `test/synthetic-verification.test.ts` covers the declined outreach commit at a real `ask-changes` confirmation over the registered `act` route; `test/beta-scenarios.test.ts` covers declined and confirmed plans over real `act`; `test/unit/policy.test.ts` covers the access levels for every method. |
 | `T1.synthetic-fixture` (1) | `fixtures/conformance.json` is the generated synthetic double with `accounts.real: false`; `test/synthetic-verification.test.ts` counts the provider double's calls and effects for the sweep paths. |
 
-The displayed-answer plugin path is shipped and verified locally: the package `./answer` entry formats exact cited
-transcript responses deterministically without a network call, model turn or fabricated answer. The remaining
+The displayed-answer plugin path is shipped in the development tree and next release and verified locally: the package
+`./answer` entry formats exact cited transcript responses deterministically without a network call, model turn or
+fabricated answer; the published v0.0.11 release does not export `./answer`. The remaining
 integration requirement is outside plugin control: a compatible host or agent must call `renderTranscriptAnswer` for
 its displayed quotes and not emit unformatted prose; verifying an actual model answer uses that route requires an agent
 integration outside these plugin tests. These tests make no LLM turn and use no fake answer implementation.

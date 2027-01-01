@@ -47,9 +47,9 @@ Aggregate tools such as `group_conversations` and `get_chart_data` answer about 
 evidence of what one named candidate said or did, and they never become a ranking. Cite an individual only from that
 conversation's transcript or notes, with its link and time range, and match every displayed quote character for
 character to the cited conversation and speaker. A summary or AI note is never presented as verbatim transcript text,
-and missing evidence stays explicitly unavailable rather than reconstructed. For compatible hosts, the package
-`./answer` entry `renderTranscriptAnswer` formats cited excerpts locally from one account's raw
-`search_conversations` answer using only `default:transcript`; it makes no network call, stores nothing, strips any
+and missing evidence stays explicitly unavailable rather than reconstructed. For compatible hosts on the development tree or next release, the
+package `./answer` entry `renderTranscriptAnswer` formats cited excerpts locally from one account's raw
+`search_conversations` answer using only `default:transcript`; the published v0.0.11 release does not export `./answer`; it makes no network call, stores nothing, strips any
 query or fragment from the returned link, omits raw provider ids outside that safe link and returns explicit
 unavailable text for missing, ambiguous or unsafe evidence. ATS data is read only when the workspace connector and
 this account's scope allow it; an absent `ats` part is "not available", never a negative fact about the candidate.
