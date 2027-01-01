@@ -32,6 +32,8 @@ npm run check
 | `test/actions.test.ts` | the nine preview and commit pairs, each commit's one vendor tool and parameters, the structured free and unknown-price credit preview costs, and the plan a commit must read |
 | `test/beta-scenarios.test.ts` | synthetic conversations, personal metadata filtering, scope and account mismatches, whole-source consent, declined and confirmed changes, paid previews disclosing unknown credits, replay, a failed write with no retry, workspace-only snippets, raw mutation and paid-read policy and the feed's one bus signal |
 | `test/synthetic-verification.test.ts` | the counted provider double: a screening outreach update declined at a real `ask-changes` confirmation, an accepted outreach update whose response is lost and replayed with one validated state transition, similar passages and summaries kept out of metadata answers, and the registered recorded-only conversation feed returning 3 work and 1 personal rows across overlapping pages, absence of the unrecorded rows, and a fresh restart, with the inclusive explicit-false reads checked separately and accounts apart |
+| `test/conformance/synthetic-fixture.test.ts` | the trusted programmatic Metaview fixture: two synthetic aliases, all 73 declared vendor tools, all 27 mutating raw routes and all 9 action commits with independent operation, account, target and ordered before/after state transitions, exact vendor arguments and responses, malformed, wrong-account/server, missing or stale job post, suggestion/post/version and review-candidate binding, sourcing-search candidate membership, cross-account job-post ownership, all personal job post routes and refusals, null-only or no-op update, notes-source read and exact time-filter controls with zero effects or state on refusal, continuous ordered attempt records including rejected and malformed calls, factory return substitution controls against the immutable pre-factory expectation, exact recursive frozen public own-data descriptors, separate genuine factory graphs, originating-kit complete serialised data and actual adapter identity/behaviour, hidden callback, tool, uncertainty and ownership substitutions, separate public instances, a post-application fault leaving one actual effect, state and failed attempt, and opt-in newer-kit options and MCP status without widening pinned permissions |
+| `test/host/synthetic-fixture.test.ts` | the byte-checked packed server entry on OpenCode 2.6.7 with local synthetic vendor tools: exact independent preview, commit, replay and raw replies, all nine action previews, declined asks, approved asks and replays with awaited exact permission prompts and continuous ordered attempts, the complete 73-tool inventory per alias, all 27 raw mutating routes, plugin MCP guard declines and approvals with specific permission denials, fresh personal raw and action approvals with complete independent state, durable dynamic account alias storage and server registrations checked before permission, after approval and after reopening from a file database across declined and approved add and remove operations with fresh permissions and no provider work, exact full conversation events across three host restarts including exact relative time filters, final-cursor resume and wrong-owner/wrong-alias refusals on both page and final cursors, an uncertain post-application fault whose replay makes no second write, and personal action routing with the refused work-only commit's rejected provider attempt |
 | `test/sign-in.test.ts` | the neutral presentation sidecar, neutral and alternate-brand screens, synthetic host scope rendering, callbacks and wrong-account attempts |
 | `test/skills-content.test.ts` | declared tool references and the shipped skill guidance on routing, personal data, aggregates, ATS scope, confirmation, ranking, sharing, raw mutation classes and truthful scope reporting |
 | `test/grants.test.ts` | the contract's recorded action-grant fixture: one valid and the four refusals the contract names, verified with a synthetic test public key only |
@@ -70,6 +72,42 @@ action declarations carry combined effects `notify` (9), `spend` (4) and `irreve
 | `T1.replay-safe` (9) | `test/synthetic-verification.test.ts` covers the uncertain and replayed outreach commit; `test/actions.test.ts` and `test/beta-scenarios.test.ts` cover all nine plans and commits; `test/fixture.test.ts` replays every recorded action answer. |
 | `T1.rpc-confirmation` (9) | `test/synthetic-verification.test.ts` covers the declined outreach commit at a real `ask-changes` confirmation over the registered `act` route; `test/beta-scenarios.test.ts` covers declined and confirmed plans over real `act`; `test/unit/policy.test.ts` covers the access levels for every method. |
 | `T1.synthetic-fixture` (1) | `fixtures/conformance.json` is the generated synthetic double with `accounts.real: false`; `test/synthetic-verification.test.ts` counts the provider double's calls and effects for the sweep paths. |
+
+The issue #236 programmatic fixture covers the same 20 historical gaps independently with synthetic samples and local
+transports only:
+
+| Historical gap | Fixture evidence |
+|---|---|
+| `T1.cursor-persistence` (1) | `test/host/synthetic-fixture.test.ts` reads exact full `events_list` pages (9001 to 9002, then 9003 to 9004 across a restart), resumes the final cursor after another restart with no further events, checks the ordered owner and search attempts read only the active alias, and refuses a work cursor under `personal` and under a different signed-in owner as `CURSOR_INVALID`. The direct fixture test also proves an exact one-second `default:start_time` filter returns no conversations and a one-second absolute window returns only its match. |
+| `T1.synthetic-fixture` (1) | `test/conformance/synthetic-fixture.test.ts` proves the trusted `syntheticProviderFixture` value, 36 exact expected effects and ordered state transitions, 73 declared tools, 27 mutating arguments, notes-source list reads without effects, no-op and stale-version refusals, continuous attempt records, adapter consumption through the fixture factory, and `createFixture` matching an immutable complete pre-factory expectation against substituted plugin or conversation returns, with opt-in newer-kit options and MCP status. |
+| `T1.rpc-confirmation` (9) | `test/host/synthetic-fixture.test.ts` previews every action over the packed RPC door with its complete independent plan reply, declines its ask with one awaited exact prompt (action, resource, alias, decision), `PERMISSION_DENIED`, the specific declined next step, no earlier dispatch and zero provider attempts, effects or state change, then approves its fresh ask with one exact write attempt and the expected effect and state. Raw MCP guard prompts are checked the same way with a `Permission.DeclinedError` refusal. Dynamic account add and remove are also reopened from durable storage after declined and approved prompts with zero provider attempts, effects or state change. |
+| `T1.replay-safe` (9) | `test/host/synthetic-fixture.test.ts` replays every approved action plan over the packed RPC door and receives the identical complete commit answer with zero second attempts, zero new effects, unchanged state and the same continuous ordered attempt record. |
+
+`test/conformance/synthetic-fixture.ts` exports `createFixture(factory = syntheticProviderFixture)`; the optional
+second argument passes newer-kit `options` and `mcpStatus` controls only when a caller supplies them. It calls the
+supplied factory once with one argument and validates the immutable pre-factory public expectation through exact
+recursive frozen own-data descriptors, without claiming the caller's trust check. `createFixture()` trusts its own
+matching verifier; tests in `test/support/observed-fixture.ts` copy the exact installed contract distribution into a
+disposable clean graph and a disposable instrumented graph with a test-only export of that copy's own
+`serializeSyntheticFixture`, leaving dependencies and public exports untouched. Those tests verify the originating
+kit's complete serialised data, actual adapter identities and callback behaviour, and fail on hidden callback, tool,
+uncertainty or ownership substitutions. `createMetaviewFixtureProvider(observation)` consumes only the observed
+serialised tools and adapter and exposes an opt-in post-effect fault for the uncertain replay proof.
+
+The fixture lists all 73 vendor tools, gives exact positive arguments for all 27 mutating tools, and declares expected
+effects for the nine action commits and 27 raw mutations only. Dynamic account add and remove are host-state writes,
+so the fixture supplies their positive inputs for RPC confirmation and does not fabricate provider effects for them. The
+packed host test validates their actual host state, complete alias and server lists before and after, both sibling
+identities, awaited exact permission prompts and durable state reopened from a file database across declined and
+approved add and remove operations with zero provider attempts or effects. It also checks the personal refused commit
+records its rejected provider attempt in the continuous ordered attempt list.
+
+These are direct fixture and packed host tests, not a generic `runConformance` report and not a release qualification.
+The pinned contract v0.8.3 conformance worker cannot accept a programmatic fixture through the CLI, cannot list the
+fixture mock MCP tools in the host tool context the Metaview provider reads, and treats dynamic account writes as direct
+provider mutations. Those generic conformance checks still require shared host support before they can measure this
+plugin's MCP-backed routes; the fixture and direct host tests document and exercise the provider contract locally until
+that support exists.
 
 The displayed-answer plugin path is shipped in the development tree and next release and verified locally: the package
 `./answer` entry formats exact cited transcript responses deterministically without a network call, model turn or
