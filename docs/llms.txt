@@ -1,0 +1,46 @@
+# metaview-plugin
+
+> Metaview recruiting interviews, transcripts, AI notes, candidates and reports through Metaview's own MCP tools, with free metadata sources and nine typed preview-then-commit changes.
+
+## Core repository files
+
+- [README.md](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/README.md): Contract, features, install tag, quick start and development commands.
+- [AGENTS.md](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/AGENTS.md): Repository layout, commands and rules for coding agents.
+- [CONTRIBUTING.md](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/CONTRIBUTING.md): Contribution workflow and local checks.
+- [CHANGELOG.md](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/CHANGELOG.md): Release history.
+- [LICENSE](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/LICENSE): MIT licence.
+- [NOTICE](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/NOTICE): Third-party notices.
+- [skills/metaview/SKILL.md](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/skills/metaview/SKILL.md): Agent instructions for reading Metaview data.
+- [skills/metaview-candidate-brief/SKILL.md](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/skills/metaview-candidate-brief/SKILL.md): Agent instructions for interview prep, debriefs and candidate briefs.
+- [skills/metaview-write/SKILL.md](https://github.com/we-the-rebel-alliance/metaview-plugin/blob/master/skills/metaview-write/SKILL.md): Agent instructions for previewing and committing Metaview changes.
+
+## Getting started
+
+- [Overview](./): Documentation home and where to start.
+- [Installation](getting-started/installation/): Add the plugin to OpenCode and sign in to Metaview.
+- [Quick start](getting-started/quickstart/): Sign in and ask the first question about an interview.
+
+## Guides
+
+- [Reading an interview](guides/interviews/): Read conversations, transcripts, notes, candidates and reports through Metaview tools.
+- [Writing changes](guides/changes/): Preview and commit the nine typed writes.
+- [Troubleshooting](guides/troubleshooting/): Diagnose sign-in, permission, grant and provider failures.
+
+## Reference
+
+- [Contract](reference/contract/): What the repository is for, what it publishes, what it consumes and who runs it.
+- [Capabilities](capabilities/): Every method, source, action and Metaview tool the manifest declares.
+- [Configuration](configuration/): The options and their defaults.
+- [Accounts](accounts/): Several workspaces at once, each signed in separately.
+- [Automations](automations/): Follow new conversations with a cursor in OpenCode automation state.
+- [Security](security/): What leaves the machine, personal-data rules and credit handling.
+- [Errors](reference/errors/): The common failure codes and the next step; the full code table is generated in the README.
+- [Inter attribution](fonts/inter/ATTRIBUTION/): Self-hosted Inter font attribution.
+- [OpenMono attribution](fonts/openmono/ATTRIBUTION/): Self-hosted OpenMono font attribution.
+
+## Development
+
+- [Architecture](development/architecture/): Layers, handlers, the provider client and the permission model.
+- [Testing](development/testing/): How the Node test, conformance, host and pack suites run.
+- [CI](development/ci/): The runners, pinned actions and jobs that gate a pull request.
+- [Release](development/release/): Tags, packed artefacts, checksums and conformance reports.

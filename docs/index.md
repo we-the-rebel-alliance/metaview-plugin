@@ -10,13 +10,14 @@ Metaview workspaces can be signed in at once, one account alias per workspace.
 
 ## How it fits together
 
-```mermaid
-flowchart LR
-  Agent["OpenCode agent"] --> Plugin["Metaview plugin"]
-  Plugin -->|"status, probe, events_list"| Reads["Metadata reads"]
-  Plugin -->|"MCP tools"| MCP["Metaview's MCP server, one per alias"]
-  MCP --> Metaview["Your Metaview workspace"]
-```
+The table reads as directed links from the source to the target.
+
+| Source | Through | Target |
+|---|---|---|
+| OpenCode agent | leads to | Metaview plugin |
+| Metaview plugin | `status`, `probe`, `events_list` | Metadata reads |
+| Metaview plugin | MCP tools | Metaview's MCP server, one per alias |
+| Metaview's MCP server, one per alias | reads | Your Metaview workspace |
 
 OpenCode holds every credential and owns sign-in. The plugin stores no token, verifies only the signed-in owner and
 workspace through `probe` (not OAuth scopes), and reads a conversation's content through Metaview's own tools under
