@@ -328,8 +328,14 @@ test("the ci workflow calls the reusable plugin CI and the required ci check nee
 test("the CI calls the organisation's repository standards check, and the required check needs it", () => {
   const ci = workflow(".github/workflows/ci.yml")
   const standards = job(ci, "repo-check")
-  assert.equal(standards.uses, `${REUSABLE}/reusable-repository-check.yml@master`, "ci.yml does not call the repository standard at master")
-  assert.deepEqual(standards.with, { runner: "boxd-public", kind: "plugin" })
+  assert.equal(standards.uses, `${REUSABLE}/reusable-repository-check-v2.yml@1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1`, "ci.yml does not call the pinned repository standard v2")
+  assert.deepEqual(standards.with, {
+    runner: "boxd-public",
+    kind: "plugin",
+    scripts_ref: "1d5cdcc4ce63e6419b3a53ed2f0ce13aa1f173d1",
+    check_site_assets: true,
+    check_llms: true,
+  })
   assert.ok(needsOf(job(ci, "ci")).includes("repo-check"), "the required check does not need repo-check")
 })
 
